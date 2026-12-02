@@ -1,38 +1,11 @@
 # Nimbus Support Assistant
 
-Nimbus is a secure AI support assistant for the official FastAPI documentation.
-It answers documentation questions with citations, enforces server-side access
-rules, and drafts support tickets that a user must explicitly confirm before
-submission.
+**Start here to check progress.** The [project checklist](docs/HANDOFF.md) lists completed steps, evidence for each result and the next experiment. The [project log](docs/PROJECT_LOG.md) keeps the dated history.
 
-## Capstone goals
+Nimbus searches the official Learn React documentation and returns source passages. Its FastAPI backend verifies signed tokens and applies audience and region filters in PostgreSQL. Guests can search public global docs. Authenticated users can also search the fictional Nimbus Cloud policies allowed in their region.
 
-- Demonstrate that hybrid retrieval beats a keyword-only baseline.
-- Keep R1 and R2 content strictly isolated.
-- Keep p95 query latency below 6 seconds and average cost below $0.006/query.
-- Prove the system with retrieval, safety, access-control, and ticket-agent evals.
+The [manifest](docs/corpus-manifest.json) pins the English Learn React guides from [reactjs/react.dev](https://github.com/reactjs/react.dev). The current index contains 51 React pages and 38 synthetic Nimbus Cloud pages. Search uses PostgreSQL full-text ranking. A [local answer prototype](evals/README.md#local-answer-prototype) now sends retrieved passages to Ollama. Its answers and citations are experimental. Keyword and vector combinations have been tested offline. Claim-level citation validation, streaming chat and confirmed ticket submission are planned.
 
-## Corpus
+See the [API setup](apps/api/README.md), [ingestion and evaluation commands](evals/README.md), [data card](docs/data-card.md), and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
-- Source: `https://github.com/fastapi/fastapi`
-- Documentation: `https://fastapi.tiangolo.com/`
-- License: MIT
-- Pinned snapshot: `05e6df7e906c3decba377c37548019973f40bf15` (selected 2026-11-22)
-- Manifest: `docs/corpus-manifest.json`
-- Reproducibility rule: ingestion uses the pinned Git commit, not the moving
-  `master` branch.
-
-## Initial layout
-
-- `apps/api/` - FastAPI backend
-- `apps/web/` - Next.js client
-- `infra/` - Docker Compose and service configuration
-- `docs/` - [project log](docs/PROJECT_LOG.md), architecture decisions, data
-  card, evaluation evidence, and demo notes
-
-## Status
-
-The FastAPI documentation corpus is loaded, and a PostgreSQL keyword-retrieval
-baseline with a small synthetic evaluation set is in place. Embeddings and
-answer generation are the next major RAG stages. See the
-[project log](docs/PROJECT_LOG.md) for progress and the next steps.
+The capstone targets p95 query latency under 6 seconds, average cost below $0.006 per query, and a measured improvement over keyword search with hybrid retrieval.

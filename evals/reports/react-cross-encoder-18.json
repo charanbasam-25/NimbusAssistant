@@ -1,0 +1,374 @@
+{
+  "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+  "results": [
+    {
+      "id": "real-so-73456759",
+      "gold": [
+        "20d824cb-5a20-4d30-9fbd-34a4138257bf"
+      ],
+      "dense": [
+        4
+      ],
+      "reranked": [
+        12
+      ],
+      "top_five": [
+        "5850cb60-e136-4c18-8633-a8b5458f320a",
+        "997c213d-9c7f-49ce-8dfb-1b9bf5191267",
+        "890a11bb-bda2-427a-ba0c-fe0434631fb6",
+        "9313f901-9ed7-4f4b-9e9e-105162b3d936",
+        "6459edbc-cd0f-419a-b0bb-6b294ebf0bab"
+      ]
+    },
+    {
+      "id": "real-so-68887710",
+      "gold": [
+        "204e7615-3556-43ef-8128-3bbc1d834da9",
+        "b0b8decc-eea4-4e71-8d15-8569cb388a5a"
+      ],
+      "dense": [
+        1,
+        4
+      ],
+      "reranked": [
+        3,
+        4
+      ],
+      "top_five": [
+        "0b3f4ec5-6ea7-4e5a-b574-2b8951b8c48e",
+        "91f92dcb-90fc-4466-8e0c-7a4299720c69",
+        "204e7615-3556-43ef-8128-3bbc1d834da9",
+        "b0b8decc-eea4-4e71-8d15-8569cb388a5a",
+        "d876652f-23d1-4748-a585-4edb1bf9e8b7"
+      ]
+    },
+    {
+      "id": "real-so-71802544",
+      "gold": [
+        "a6888177-a595-4d94-9c6a-7fff37c6ee3c",
+        "0859f6c2-dee6-430b-95ae-eb15253515b4"
+      ],
+      "dense": [
+        2,
+        3
+      ],
+      "reranked": [
+        1,
+        4
+      ],
+      "top_five": [
+        "a6888177-a595-4d94-9c6a-7fff37c6ee3c",
+        "17a01948-85b9-4061-bc49-af4322c4b303",
+        "84248433-9579-46d0-ad11-7c4165c7c1d2",
+        "0859f6c2-dee6-430b-95ae-eb15253515b4",
+        "87ad311e-3acf-465e-8804-6abd78f25a26"
+      ]
+    },
+    {
+      "id": "real-so-73931643",
+      "gold": [
+        "5ba6ea83-a99c-4344-9aea-5d672b89c9dd",
+        "503d76ea-0ca1-4820-80a3-b1c3102974d2"
+      ],
+      "dense": [
+        1,
+        5
+      ],
+      "reranked": [
+        1,
+        15
+      ],
+      "top_five": [
+        "5ba6ea83-a99c-4344-9aea-5d672b89c9dd",
+        "c220b7fe-b93c-409a-b971-b823f6d90e13",
+        "17a2e659-5407-4889-8dd6-52957a54f083",
+        "22437642-f302-48f6-985a-528cf5ee806f",
+        "4dac890a-ba29-481c-bbbe-149655d12542"
+      ]
+    },
+    {
+      "id": "real-so-22876978",
+      "gold": [
+        "5539ab76-2eba-43d6-bdc5-53bd88414a3f"
+      ],
+      "dense": [
+        null
+      ],
+      "reranked": [
+        null
+      ],
+      "top_five": [
+        "18f600ff-876b-43e0-b542-6464c9ca7ab4",
+        "bcca0996-629b-4aa5-9f1b-fd9e809f1f2a",
+        "c98a05ba-7a20-4ef5-9d64-f52e0114fd6a",
+        "d53e15ee-eb6f-4465-af13-83af3c7ed52e",
+        "fa58896b-86d4-4d81-ae91-c85c58910018"
+      ],
+      "expanded_rank": [
+        106
+      ],
+      "expanded_count": 190,
+      "expanded_pages": 10
+    },
+    {
+      "id": "real-so-31048953",
+      "gold": [
+        "762053bf-b1c8-4011-8a0c-6c0ed8d78cc1"
+      ],
+      "dense": [
+        1
+      ],
+      "reranked": [
+        1
+      ],
+      "top_five": [
+        "762053bf-b1c8-4011-8a0c-6c0ed8d78cc1",
+        "3364d192-bfa6-4525-a869-2c80eca184f3",
+        "26bc765a-7d94-452c-8c7e-c87d8285d5e0",
+        "a7a14585-1b27-4822-9d08-542b16a1ce0b",
+        "da0449f5-96fc-46d2-af41-084c22f8e389"
+      ]
+    },
+    {
+      "id": "real-so-28889826",
+      "gold": [
+        "bb2b60f6-2a1b-4cc0-b9ea-9f22435c59a5"
+      ],
+      "dense": [
+        14
+      ],
+      "reranked": [
+        7
+      ],
+      "top_five": [
+        "c59c239e-018a-4108-a251-6797079e90ce",
+        "495b9606-d509-4f7d-8826-73034bd2b2a6",
+        "6969fe8c-d2e5-4567-977f-79673e5190f6",
+        "fa60afd3-7d7f-430a-864f-be259a26720c",
+        "44530b22-1b22-4ac1-8b6f-6c1fa7abbf6c"
+      ]
+    },
+    {
+      "id": "real-so-29810914",
+      "gold": [
+        "23665592-8a4f-413d-89e4-7dfb04772938",
+        "cd0059f7-940c-41ef-a3db-a4cdff137dfe"
+      ],
+      "dense": [
+        1,
+        4
+      ],
+      "reranked": [
+        8,
+        7
+      ],
+      "top_five": [
+        "b21c644f-ff72-4793-a5fd-e7b5eab596f5",
+        "7255fc55-dc29-435b-a627-94e54b375abf",
+        "d41d405b-2cb7-4969-919f-bd07b08df449",
+        "d30c704d-8517-4076-b679-23df533f1508",
+        "32b0b4f1-8b0f-4991-99a2-148bdc360d96"
+      ]
+    },
+    {
+      "id": "real-so-55840294",
+      "gold": [
+        "cc2e905d-f8d3-464f-b470-b9b4c59a8fbf"
+      ],
+      "dense": [
+        19
+      ],
+      "reranked": [
+        19
+      ],
+      "top_five": [
+        "84ace676-9b03-4c0e-9f4b-722db15b9cd6",
+        "617ca9c7-59d0-43b3-a313-9f8912f8e02c",
+        "3b47f6ec-40d6-463c-a46c-03c7ebde336b",
+        "c4c55137-fdef-41c1-937c-e78d31782833",
+        "5d088e66-cc62-4dfd-8a2c-2e8596a8718e"
+      ]
+    },
+    {
+      "id": "real-so-43040721",
+      "gold": [
+        "2d23f088-5b7f-4ab7-9ecc-6fddcb492aef"
+      ],
+      "dense": [
+        2
+      ],
+      "reranked": [
+        4
+      ],
+      "top_five": [
+        "a5dbc48e-bd9d-43a0-afdb-542017694915",
+        "5a0e8b03-717a-45c3-88cf-d6e1c46015a5",
+        "cc745b03-d33c-4922-b9ea-e0666f15a10e",
+        "2d23f088-5b7f-4ab7-9ecc-6fddcb492aef",
+        "83d08669-27fc-4643-b361-6d606b1c6f12"
+      ]
+    },
+    {
+      "id": "real-so-35537229",
+      "gold": [
+        "81b56939-3420-4f57-af00-6d63aa9e5831"
+      ],
+      "dense": [
+        1
+      ],
+      "reranked": [
+        19
+      ],
+      "top_five": [
+        "93600225-32fd-4fb1-bb36-9d4ea6f35d5f",
+        "0fb1b8c2-560d-42d2-8fa1-29392a188522",
+        "2706372a-a36e-42c2-ba2d-e3858fb04886",
+        "5f6227f3-b401-48f0-91b8-9ba5e548197d",
+        "f93a10ed-02ac-47ff-be85-c3f2bc75287b"
+      ]
+    },
+    {
+      "id": "real-so-31284169",
+      "gold": [
+        "a24aed8e-7ede-4b14-8553-b490bf170940"
+      ],
+      "dense": [
+        3
+      ],
+      "reranked": [
+        6
+      ],
+      "top_five": [
+        "bcca0996-629b-4aa5-9f1b-fd9e809f1f2a",
+        "18f600ff-876b-43e0-b542-6464c9ca7ab4",
+        "4791d109-5c3b-43d4-87bd-ff546c5f041e",
+        "24c52488-438e-46b1-b896-3b902b5b50d4",
+        "c84a535a-d875-4b24-8c50-9cc10c4c5500"
+      ]
+    },
+    {
+      "id": "real-so-43441856",
+      "gold": [
+        "61beee43-c97f-4855-bf5e-764babd9cb3c",
+        "60a25863-2bfe-4881-aee8-629230fc33a6"
+      ],
+      "dense": [
+        1,
+        3
+      ],
+      "reranked": [
+        15,
+        13
+      ],
+      "top_five": [
+        "9d0c320e-561e-4dea-b7fb-51c922cb2b21",
+        "c367f583-a4da-4ac5-862c-a3e2fadba101",
+        "6621dd1a-225d-441a-88fd-511ad8dddebf",
+        "61aaf37b-29b1-4648-a96c-e3dae4eab107",
+        "6be37dfe-ee60-4def-917f-3c7bcfa8de7a"
+      ]
+    },
+    {
+      "id": "real-so-56871384",
+      "gold": [
+        "2238af17-82d1-4756-8379-123550ae1d23"
+      ],
+      "dense": [
+        1
+      ],
+      "reranked": [
+        1
+      ],
+      "top_five": [
+        "2238af17-82d1-4756-8379-123550ae1d23",
+        "43470736-e879-496a-b99d-fe44d8bba897",
+        "eac0780d-7553-4005-9928-02900a304eb4",
+        "6559aefe-f9d7-497a-a938-4d8a4fca7278",
+        "ff747406-6ca7-4c1d-9eb3-c4e4ab85e3f8"
+      ]
+    },
+    {
+      "id": "real-so-53650468",
+      "gold": [
+        "1d59f795-67e8-4bbe-8ae5-a004d8bdae2f"
+      ],
+      "dense": [
+        1
+      ],
+      "reranked": [
+        1
+      ],
+      "top_five": [
+        "1d59f795-67e8-4bbe-8ae5-a004d8bdae2f",
+        "21adee18-3243-4840-81f9-3a3f96a2e9bd",
+        "216b3cff-1fe5-4659-b724-aecdf0f05d57",
+        "c8650f88-f6b3-4948-ac18-56ede77650b6",
+        "1112e8b9-3c26-4040-9d99-406f93a3dd9e"
+      ]
+    },
+    {
+      "id": "real-so-33846682",
+      "gold": [
+        "4e4f04dc-1fcf-4045-b0e7-2ff8580a4d64",
+        "5ae1d94d-634a-4acc-affc-cf70b9b71ee4"
+      ],
+      "dense": [
+        1,
+        2
+      ],
+      "reranked": [
+        4,
+        16
+      ],
+      "top_five": [
+        "b21c644f-ff72-4793-a5fd-e7b5eab596f5",
+        "7255fc55-dc29-435b-a627-94e54b375abf",
+        "d41d405b-2cb7-4969-919f-bd07b08df449",
+        "4e4f04dc-1fcf-4045-b0e7-2ff8580a4d64",
+        "32b0b4f1-8b0f-4991-99a2-148bdc360d96"
+      ]
+    },
+    {
+      "id": "real-so-54633690",
+      "gold": [
+        "71de69f5-cb58-4f51-b4d8-233e9f87b78f",
+        "a172b23f-e42c-41c6-8af3-48927459a36f"
+      ],
+      "dense": [
+        1,
+        5
+      ],
+      "reranked": [
+        15,
+        4
+      ],
+      "top_five": [
+        "f376f024-d5c4-471e-b013-84e99de96a9b",
+        "b7b1256b-c01c-4924-b239-19b77bcf586f",
+        "474263de-eb43-4bfc-ab89-cb72d2fa1a95",
+        "a172b23f-e42c-41c6-8af3-48927459a36f",
+        "9c394f3c-8e00-4525-b31b-d5c867013dfa"
+      ]
+    },
+    {
+      "id": "real-so-36326612",
+      "gold": [
+        "21f8de77-5120-4e5f-87f3-f7d7caa8a886"
+      ],
+      "dense": [
+        2
+      ],
+      "reranked": [
+        1
+      ],
+      "top_five": [
+        "21f8de77-5120-4e5f-87f3-f7d7caa8a886",
+        "91529eb7-8597-43c1-adc0-a453d3935603",
+        "204e7615-3556-43ef-8128-3bbc1d834da9",
+        "099f597a-4a87-4ce2-9efc-1b7fa4feb192",
+        "3da5c013-76d0-44dc-a23c-70cca01a73ea"
+      ]
+    }
+  ]
+}

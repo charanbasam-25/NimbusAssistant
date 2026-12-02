@@ -17,9 +17,9 @@ def _candidate(source_id: str, confirmed: bool, answerable: bool) -> str:
     label = {
         "source_id": source_id,
         "source_url": f"https://stackoverflow.com/q/{source_id}",
-        "query": "How does FastAPI validate request data?",
+        "query": "How does React update state?",
         "answerable": answerable,
-        "relevant_source_paths": ["tutorial/body.md"] if answerable else [],
+        "relevant_source_paths": ["state-as-a-snapshot.md"] if answerable else [],
         "slice": "general",
         "provenance": "real",
         "license": "CC BY-SA 4.0",
@@ -63,12 +63,13 @@ def test_builder_rejects_confirmed_candidate_with_no_label_json(tmp_path) -> Non
         confirmed_records([batch])
 
 
-def test_prepared_batch_has_25_parseable_candidate_labels() -> None:
-    batch = Path(__file__).resolve().parent / "labeling" / "batch-01.md"
+@pytest.mark.parametrize(("filename", "count"), [("react-pilot.md", 5), ("react-batch-02.md", 20)])
+def test_prepared_batch_has_parseable_candidate_labels(filename: str, count: int) -> None:
+    batch = Path(__file__).resolve().parent / "labeling" / filename
     content = batch.read_text(encoding="utf-8")
     sections = re.findall(r"(?ms)^### Candidate\b.*?(?=^### Candidate\b|\Z)", content)
 
-    assert len(sections) == 25
+    assert len(sections) == count
     for section in sections:
         blocks = re.findall(r"```json\s*(.*?)\s*```", section, flags=re.DOTALL)
         assert len(blocks) == 1
@@ -78,7 +79,7 @@ def test_prepared_batch_has_25_parseable_candidate_labels() -> None:
 
 def test_dataset_validator_checks_paths_pii_and_overlap(tmp_path) -> None:
     report = tmp_path / "report.json"
-    report.write_text(json.dumps({"files": [{"source_path": "tutorial/body.md"}]}))
+    report.write_text(json.dumps({"files": [{"source_path": "state-as-a-snapshot.md"}]}))
     synthetic = tmp_path / "synthetic.jsonl"
     synthetic.write_text('{"id":"synthetic-1"}\n')
     answerable = tmp_path / "answerable.jsonl"
@@ -86,8 +87,8 @@ def test_dataset_validator_checks_paths_pii_and_overlap(tmp_path) -> None:
     unanswerable.write_text("")
     row = {
         "id": "real-so-123",
-        "query": "How does FastAPI validate request data?",
-        "relevant_source_paths": ["tutorial/body.md"],
+        "query": "How does React update state?",
+        "relevant_source_paths": ["state-as-a-snapshot.md"],
         "persona": "guest",
         "slice": "general",
         "provenance": "real",
@@ -111,7 +112,7 @@ def test_dataset_validator_checks_paths_pii_and_overlap(tmp_path) -> None:
 
 def test_dataset_validator_rejects_unknown_paths_and_duplicate_ids(tmp_path) -> None:
     report = tmp_path / "report.json"
-    report.write_text(json.dumps({"files": [{"source_path": "tutorial/body.md"}]}))
+    report.write_text(json.dumps({"files": [{"source_path": "state-as-a-snapshot.md"}]}))
     synthetic = tmp_path / "synthetic.jsonl"
     synthetic.write_text('{"id":"same-id"}\n')
     answerable = tmp_path / "answerable.jsonl"

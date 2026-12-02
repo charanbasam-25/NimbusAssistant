@@ -18,7 +18,7 @@ def test_parses_html_and_preserves_candidate_provenance() -> None:
     assert candidate is not None
     assert candidate["source_id"] == "701"
     assert candidate["body_excerpt"] == (
-        "I need to add a custom header to one endpoint response. What is the recommended approach?"
+        "How can my parent component send a value to a child component?"
     )
     assert candidate["license"] == "CC BY-SA 4.0"
     assert candidate["collected_on"] == "2026-11-24"
@@ -42,9 +42,9 @@ def test_filters_duplicates_other_library_cloud_and_low_quality_questions() -> N
 def test_rejects_questions_without_accepted_answer_or_score_threshold() -> None:
     item = {
         "question_id": 88,
-        "title": "How should I configure a FastAPI dependency?",
+        "title": "How should I configure a React dependency?",
         "body": "<p>I need to understand dependency injection for my application.</p>",
-        "tags": ["fastapi"],
+        "tags": ["reactjs"],
         "score": 1,
         "accepted_answer_id": None,
     }
@@ -55,17 +55,17 @@ def test_rejects_questions_without_accepted_answer_or_score_threshold() -> None:
 def test_rejects_code_dump_and_non_english_question() -> None:
     code_dump = {
         "question_id": 89,
-        "title": "FastAPI code problem",
+        "title": "React code problem",
         "body": "<pre><code>" + ("print('hello world')\n" * 30) + "</code></pre>",
-        "tags": ["fastapi"],
+        "tags": ["reactjs"],
         "score": 9,
         "accepted_answer_id": 90,
     }
     non_english = {
         "question_id": 90,
-        "title": "¿Cómo puedo usar FastAPI?",
+        "title": "¿Cómo puedo usar React?",
         "body": "<p>¿Cómo puedo configurar esta aplicación para ejecutar una ruta?</p>",
-        "tags": ["fastapi"],
+        "tags": ["reactjs"],
         "score": 10,
         "accepted_answer_id": 91,
     }

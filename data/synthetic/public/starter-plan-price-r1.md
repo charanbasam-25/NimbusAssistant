@@ -8,7 +8,7 @@ pair: starter-plan-price
 canary_facts:
   monthly_price: USD 9/month
 ---
-The Nimbus Cloud Starter plan is intended for small hosted FastAPI services that need a managed deployment and basic workspace controls. The plan price is billed monthly per workspace. Before subscribing, the owner should review the selected region, billing currency, included usage, and any optional add-ons shown in checkout. The amount displayed on the final invoice is the record for a particular account and billing period.
+The Nimbus Cloud Starter plan is intended for small hosted React services that need a managed deployment and basic workspace controls. The plan price is billed monthly per workspace. Before subscribing, the owner should review the selected region, billing currency, included usage, and any optional add-ons shown in checkout. The amount displayed on the final invoice is the record for a particular account and billing period.
 
 In region R1, the fictional Starter plan costs USD 9 per month. This recurring list price does not include optional services or any account-specific credits. The Billing page shows the subscription renewal date and links to invoices, so an owner can confirm the amount charged without sending payment details to support.
 

@@ -1,8 +1,4 @@
-"""Build real eval JSONL only from owner-confirmed Markdown review rows.
-
-Each batch candidate contains a JSON label block. The owner must edit that
-block and tick ``- [x] Confirmed`` before the row is eligible for export.
-"""
+"""Export one reviewer group at a time. Owner confirmations take precedence."""
 
 from __future__ import annotations
 
@@ -18,7 +14,9 @@ SECTION = re.compile(
 )
 
 
-def confirmed_records(batch_paths: list[Path]) -> tuple[list[dict], list[dict]]:
+def confirmed_records(
+    batch_paths: list[Path], *, assistant_reviewed: bool = False
+) -> tuple[list[dict], list[dict]]:
     """Parse confirmed rows; unconfirmed candidate suggestions are ignored."""
     answerable: list[dict] = []
     unanswerable: list[dict] = []
@@ -27,7 +25,11 @@ def confirmed_records(batch_paths: list[Path]) -> tuple[list[dict], list[dict]]:
         text = path.read_text(encoding="utf-8")
         for section in SECTION.finditer(text):
             body = section.group("body")
-            if not re.search(r"(?m)^- \[x\] Confirmed\s*$", body, re.IGNORECASE):
+            owner = bool(re.search(r"(?m)^- \[x\] Confirmed\s*$", body, re.IGNORECASE))
+            assistant = bool(re.search(r"(?m)^Assistant-reviewed\.$", body))
+            if (assistant_reviewed and (owner or not assistant)) or (
+                not assistant_reviewed and not owner
+            ):
                 continue
             match = JSON_BLOCK.search(body)
             if not match:
@@ -53,7 +55,7 @@ def confirmed_records(batch_paths: list[Path]) -> tuple[list[dict], list[dict]]:
                 "provenance": label.get("provenance", "real"),
                 "source_url": source_url,
                 "license": label.get("license", "CC BY-SA 4.0"),
-                "label_status": "confirmed",
+                "label_status": "assistant_reviewed" if assistant_reviewed else "confirmed",
                 "notes": label.get("notes", f"paraphrased; attribution: {source_url}"),
             }
             if label.get("answerable") is True:
@@ -78,18 +80,20 @@ def write_jsonl(path: Path, records: list[dict]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("batches", nargs="+", type=Path)
-    parser.add_argument(
-        "--answerable", type=Path, default=ROOT / "evals/datasets/retrieval_real.jsonl"
-    )
-    parser.add_argument(
-        "--unanswerable", type=Path, default=ROOT / "evals/datasets/unanswerable_real.jsonl"
-    )
+    parser.add_argument("--answerable", type=Path)
+    parser.add_argument("--unanswerable", type=Path)
+    parser.add_argument("--assistant-reviewed", action="store_true")
     args = parser.parse_args()
-    answerable, unanswerable = confirmed_records(args.batches)
-    write_jsonl(args.answerable, answerable)
-    write_jsonl(args.unanswerable, unanswerable)
+    suffix = "assistant" if args.assistant_reviewed else "real"
+    answerable, unanswerable = confirmed_records(
+        args.batches, assistant_reviewed=args.assistant_reviewed
+    )
+    write_jsonl(args.answerable or ROOT / f"evals/datasets/retrieval_{suffix}.jsonl", answerable)
+    write_jsonl(
+        args.unanswerable or ROOT / f"evals/datasets/unanswerable_{suffix}.jsonl", unanswerable
+    )
     print(
-        f"Wrote {len(answerable)} answerable and {len(unanswerable)} unanswerable confirmed labels."
+        f"Wrote {len(answerable)} answerable and {len(unanswerable)} unanswerable labels ({suffix})."
     )
 
 

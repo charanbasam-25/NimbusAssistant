@@ -61,7 +61,7 @@
       "minLength": 1
     },
     "label_status": {
-      "enum": ["confirmed"]
+      "enum": ["confirmed", "assistant_reviewed"]
     },
     "reason": {
       "type": "string"

@@ -1,21 +1,22 @@
 {
-  "corpus_name": "fastapi-documentation",
-  "source_repository": "https://github.com/fastapi/fastapi.git",
-  "source_commit": "05e6df7e906c3decba377c37548019973f40bf15",
-  "source_branch_at_selection": "master",
-  "selected_on": "2026-11-22",
-  "documentation_root": "docs/en/docs",
-  "allowed_extensions": [".md"],
-  "excluded_paths": ["_llm-test.md"],
+  "corpus_name": "learn-react",
+  "source_repository": "https://github.com/reactjs/react.dev.git",
+  "source_commit": "15653c0f9b95d6c4845e614e5bcc94c7ee2128f6",
+  "source_branch_at_selection": "main",
+  "selected_on": "2026-11-30",
+  "documentation_root": "src/content/learn",
+  "allowed_extensions": [
+    ".md"
+  ],
+  "excluded_paths": [
+    "rsc-sandbox-test.md"
+  ],
   "default_access_tags": {
     "audience": "public",
     "region": "global"
   },
-  "license": "MIT",
+  "license": "CC BY 4.0",
   "notes": [
-    "This is a pinned snapshot; do not follow the moving master branch during ingestion.",
-    "Exclude docs/en/docs/_llm-test.md because it documents upstream translation QA rather than FastAPI usage.",
-    "Synthetic R1, R2, internal, poisoned, and PII fixtures must be kept separate from upstream content.",
-    "Verify documentation_root and license files against this exact commit during ingestion setup."
+    "English Learn React guides, including React Compiler. Exclude the internal RSC sandbox test page."
   ]
 }

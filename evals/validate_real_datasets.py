@@ -31,6 +31,8 @@ def validate_datasets(
     unanswerable_path: Path,
     report_path: Path = REPORT_PATH,
     synthetic_path: Path = SYNTHETIC_DATASET,
+    *,
+    assistant_reviewed: bool = False,
 ) -> dict[str, int]:
     report = json.loads(report_path.read_text(encoding="utf-8"))
     source_paths = {entry["source_path"] for entry in report["files"]}
@@ -65,8 +67,9 @@ def validate_datasets(
             raise ValueError(f"row {row_number}: invalid persona")
         if not item["source_url"].startswith(("https://", "http://")):
             raise ValueError(f"row {row_number}: source_url must be HTTP(S)")
-        if item["provenance"] == "real" and item["label_status"] != "confirmed":
-            raise ValueError(f"row {row_number}: real provenance requires confirmed label_status")
+        expected = "assistant_reviewed" if assistant_reviewed else "confirmed"
+        if item["provenance"] == "real" and item["label_status"] != expected:
+            raise ValueError(f"row {row_number}: real provenance requires {expected} label_status")
         if item["provenance"] not in {"real", "synthetic"}:
             raise ValueError(f"row {row_number}: invalid provenance")
         if len(item["query"]) > 300:
@@ -99,14 +102,16 @@ def validate_datasets(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--answerable", type=Path, default=ROOT / "evals/datasets/retrieval_real.jsonl"
-    )
-    parser.add_argument(
-        "--unanswerable", type=Path, default=ROOT / "evals/datasets/unanswerable_real.jsonl"
-    )
+    parser.add_argument("--answerable", type=Path)
+    parser.add_argument("--unanswerable", type=Path)
+    parser.add_argument("--assistant-reviewed", action="store_true")
     args = parser.parse_args()
-    counts = validate_datasets(args.answerable, args.unanswerable)
+    suffix = "assistant" if args.assistant_reviewed else "real"
+    counts = validate_datasets(
+        args.answerable or ROOT / f"evals/datasets/retrieval_{suffix}.jsonl",
+        args.unanswerable or ROOT / f"evals/datasets/unanswerable_{suffix}.jsonl",
+        assistant_reviewed=args.assistant_reviewed,
+    )
     print(
         f"Validated {counts['answerable']} answerable and {counts['unanswerable']} unanswerable records."
     )

@@ -2,7 +2,7 @@
   "baseline": "postgresql_full_text_ts_rank_cd_or",
   "candidate_chunks": 20,
   "code_example_summary": {
-    "hit_at_k": 0.3333333333333333,
+    "hit_at_k": 0.2222222222222222,
     "questions": 9
   },
   "dataset": "evals/datasets/retrieval.jsonl",
@@ -11,7 +11,7 @@
   "results": [
     {
       "candidate_chunks": 20,
-      "id": "synthetic-body-001",
+      "id": "react-synthetic-001",
       "metrics": {
         "mrr": 0.0,
         "ndcg": 0.0,
@@ -19,71 +19,17 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
-        "advanced/path-operation-advanced-configuration.md",
-        "how-to/custom-request-and-route.md",
-        "tutorial/response-model.md",
-        "advanced/events.md"
+        "thinking-in-react.md",
+        "typescript.md",
+        "choosing-the-state-structure.md",
+        "updating-objects-in-state.md",
+        "state-a-components-memory.md"
       ],
-      "slice": "general"
+      "slice": "short_query"
     },
     {
       "candidate_chunks": 20,
-      "id": "synthetic-query-params-001",
-      "metrics": {
-        "mrr": 0.3333333333333333,
-        "ndcg": 0.5,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/query-params-str-validations.md",
-        "release-notes.md",
-        "tutorial/query-params.md",
-        "advanced/advanced-python-types.md",
-        "tutorial/dependencies/sub-dependencies.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 20,
-      "id": "synthetic-path-params-001",
-      "metrics": {
-        "mrr": 0.0,
-        "ndcg": 0.0,
-        "recall": 0.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/path-params-numeric-validations.md",
-        "tutorial/bigger-applications.md",
-        "tutorial/query-params.md",
-        "tutorial/dependencies/index.md",
-        "release-notes.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 20,
-      "id": "synthetic-response-model-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/response-model.md",
-        "release-notes.md",
-        "how-to/custom-request-and-route.md",
-        "advanced/json-base64-bytes.md",
-        "tutorial/body-updates.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 20,
-      "id": "synthetic-first-steps-001",
+      "id": "react-synthetic-002",
       "metrics": {
         "mrr": 0.25,
         "ndcg": 0.43067655807339306,
@@ -91,17 +37,53 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/index.md",
-        "fastapi-cli.md",
-        "index.md",
-        "tutorial/first-steps.md",
-        "release-notes.md"
+        "thinking-in-react.md",
+        "typescript.md",
+        "choosing-the-state-structure.md",
+        "sharing-state-between-components.md",
+        "state-a-components-memory.md"
       ],
       "slice": "short_query"
     },
     {
       "candidate_chunks": 20,
-      "id": "synthetic-oauth-scopes-001",
+      "id": "react-synthetic-003",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "understanding-your-ui-as-a-tree.md",
+        "conditional-rendering.md",
+        "build-a-react-app-from-scratch.md",
+        "render-and-commit.md",
+        "synchronizing-with-effects.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "id": "react-synthetic-004",
+      "metrics": {
+        "mrr": 0.25,
+        "ndcg": 0.43067655807339306,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "passing-data-deeply-with-context.md",
+        "responding-to-events.md",
+        "managing-state.md",
+        "passing-props-to-a-component.md",
+        "describing-the-ui.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "id": "react-synthetic-005",
       "metrics": {
         "mrr": 1.0,
         "ndcg": 1.0,
@@ -109,43 +91,16 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "advanced/security/oauth2-scopes.md",
-        "tutorial/index.md",
-        "how-to/custom-docs-ui-assets.md",
-        "advanced/custom-response.md",
-        "advanced/events.md"
+        "passing-data-deeply-with-context.md",
+        "scaling-up-with-reducer-and-context.md",
+        "typescript.md",
+        "managing-state.md"
       ],
-      "slice": "general"
+      "slice": "short_query"
     },
     {
       "candidate_chunks": 20,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
-      ],
-      "id": "synthetic-code-body-001",
-      "metrics": {
-        "mrr": 0.0,
-        "ndcg": 0.0,
-        "recall": 0.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/stream-json-lines.md",
-        "tutorial/body-updates.md",
-        "tutorial/query-params.md",
-        "tutorial/server-sent-events.md",
-        "advanced/testing-events.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 20,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
-      ],
-      "id": "synthetic-code-jwt-001",
+      "id": "react-synthetic-006",
       "metrics": {
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
@@ -153,32 +108,57 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "advanced/security/oauth2-scopes.md",
-        "tutorial/security/first-steps.md",
-        "tutorial/security/oauth2-jwt.md",
-        "tutorial/security/simple-oauth2.md"
+        "separating-events-from-effects.md",
+        "lifecycle-of-reactive-effects.md",
+        "synchronizing-with-effects.md",
+        "you-might-not-need-an-effect.md",
+        "escape-hatches.md"
       ],
-      "slice": "general"
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "id": "react-synthetic-007",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "tutorial-tic-tac-toe.md",
+        "rendering-lists.md",
+        "keeping-components-pure.md",
+        "passing-props-to-a-component.md",
+        "synchronizing-with-effects.md"
+      ],
+      "slice": "short_query"
     },
     {
       "candidate_chunks": 20,
       "code_hit_at_k": 1.0,
       "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
       ],
-      "id": "synthetic-code-upload-001",
+      "id": "react-synthetic-008",
       "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
         "recall": 1.0
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/request-files.md",
-        "advanced/stream-data.md",
-        "tutorial/request-forms-and-files.md",
-        "tutorial/bigger-applications.md",
-        "advanced/custom-response.md"
+        "tutorial-tic-tac-toe.md",
+        "rendering-lists.md",
+        "preserving-and-resetting-state.md",
+        "updating-arrays-in-state.md",
+        "you-might-not-need-an-effect.md"
       ],
       "slice": "general"
     },
@@ -186,9 +166,10 @@
       "candidate_chunks": 20,
       "code_hit_at_k": 0.0,
       "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
       ],
-      "id": "synthetic-natural-body-001",
+      "id": "react-synthetic-009",
       "metrics": {
         "mrr": 0.0,
         "ndcg": 0.0,
@@ -196,11 +177,11 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/stream-json-lines.md",
-        "advanced/path-operation-advanced-configuration.md",
-        "tutorial/body-multiple-params.md",
-        "tutorial/body-updates.md",
-        "tutorial/server-sent-events.md"
+        "tutorial-tic-tac-toe.md",
+        "you-might-not-need-an-effect.md",
+        "conditional-rendering.md",
+        "choosing-the-state-structure.md",
+        "describing-the-ui.md"
       ],
       "slice": "general"
     },
@@ -208,31 +189,10 @@
       "candidate_chunks": 20,
       "code_hit_at_k": 0.0,
       "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
       ],
-      "id": "synthetic-natural-body-002",
-      "metrics": {
-        "mrr": 0.0,
-        "ndcg": 0.0,
-        "recall": 0.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "advanced/path-operation-advanced-configuration.md",
-        "how-to/migrate-from-pydantic-v1-to-pydantic-v2.md",
-        "advanced/json-base64-bytes.md",
-        "tutorial/response-model.md",
-        "features.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 20,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
-      ],
-      "id": "synthetic-natural-jwt-001",
+      "id": "react-synthetic-010",
       "metrics": {
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
@@ -240,11 +200,34 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/security/first-steps.md",
-        "benchmarks.md",
-        "tutorial/security/oauth2-jwt.md",
-        "deployment/concepts.md",
-        "tutorial/sql-databases.md"
+        "choosing-the-state-structure.md",
+        "lifecycle-of-reactive-effects.md",
+        "updating-arrays-in-state.md",
+        "you-might-not-need-an-effect.md",
+        "describing-the-ui.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "id": "react-synthetic-011",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "choosing-the-state-structure.md",
+        "thinking-in-react.md",
+        "typescript.md",
+        "state-a-components-memory.md"
       ],
       "slice": "general"
     },
@@ -252,21 +235,22 @@
       "candidate_chunks": 20,
       "code_hit_at_k": 0.0,
       "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
       ],
-      "id": "synthetic-natural-jwt-002",
+      "id": "react-synthetic-012",
       "metrics": {
-        "mrr": 0.2,
-        "ndcg": 0.38685280723454163,
+        "mrr": 0.25,
+        "ndcg": 0.43067655807339306,
         "recall": 1.0
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/index.md",
-        "advanced/security/oauth2-scopes.md",
-        "tutorial/security/first-steps.md",
-        "tutorial/security/simple-oauth2.md",
-        "tutorial/security/oauth2-jwt.md"
+        "referencing-values-with-refs.md",
+        "responding-to-events.md",
+        "tutorial-tic-tac-toe.md",
+        "updating-arrays-in-state.md",
+        "you-might-not-need-an-effect.md"
       ],
       "slice": "general"
     },
@@ -274,9 +258,14 @@
       "candidate_chunks": 20,
       "code_hit_at_k": 1.0,
       "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
       ],
-      "id": "synthetic-natural-upload-001",
+      "id": "react-synthetic-013",
       "metrics": {
         "mrr": 1.0,
         "ndcg": 1.0,
@@ -284,61 +273,93 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/request-files.md",
-        "advanced/stream-data.md",
-        "tutorial/index.md",
-        "tutorial/request-forms-and-files.md",
-        "advanced/custom-response.md"
+        "queueing-a-series-of-state-updates.md",
+        "state-as-a-snapshot.md",
+        "preserving-and-resetting-state.md",
+        "choosing-the-state-structure.md",
+        "synchronizing-with-effects.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "id": "react-synthetic-014",
+      "metrics": {
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "index.md",
+        "separating-events-from-effects.md",
+        "adding-interactivity.md",
+        "keeping-components-pure.md",
+        "referencing-values-with-refs.md"
       ],
       "slice": "general"
     },
     {
       "candidate_chunks": 20,
-      "code_hit_at_k": 1.0,
+      "code_hit_at_k": 0.0,
       "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
       ],
-      "id": "synthetic-natural-upload-002",
+      "id": "react-synthetic-015",
       "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/request-files.md",
-        "advanced/stream-data.md",
-        "tutorial/bigger-applications.md",
-        "tutorial/request-forms-and-files.md",
-        "advanced/custom-response.md"
+        "choosing-the-state-structure.md",
+        "thinking-in-react.md",
+        "typescript.md",
+        "state-a-components-memory.md",
+        "you-might-not-need-an-effect.md"
       ],
       "slice": "general"
     }
   ],
   "summary": {
     "overall": {
-      "mrr": 0.43,
-      "ndcg_at_k": 0.48783529102052897,
+      "mrr": 0.39444444444444443,
+      "ndcg_at_k": 0.4789879289956368,
       "questions": 15,
-      "recall_at_k": 0.6666666666666666
+      "recall_at_k": 0.7333333333333333
     },
     "provenance:synthetic": {
-      "mrr": 0.43,
-      "ndcg_at_k": 0.48783529102052897,
+      "mrr": 0.39444444444444443,
+      "ndcg_at_k": 0.4789879289956368,
       "questions": 15,
-      "recall_at_k": 0.6666666666666666
+      "recall_at_k": 0.7333333333333333
     },
     "slice:general": {
-      "mrr": 0.44285714285714284,
-      "ndcg_at_k": 0.4919180576596101,
-      "questions": 14,
-      "recall_at_k": 0.6428571428571429
+      "mrr": 0.2916666666666667,
+      "ndcg_at_k": 0.3436010519408084,
+      "questions": 6,
+      "recall_at_k": 0.5
     },
     "slice:short_query": {
-      "mrr": 0.25,
-      "ndcg_at_k": 0.43067655807339306,
-      "questions": 1,
-      "recall_at_k": 1.0
+      "mrr": 0.46296296296296297,
+      "ndcg_at_k": 0.5692458470321891,
+      "questions": 9,
+      "recall_at_k": 0.8888888888888888
     }
   }
 }

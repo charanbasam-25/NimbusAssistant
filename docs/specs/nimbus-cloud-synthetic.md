@@ -1,12 +1,12 @@
 # Nimbus Cloud synthetic corpus specification
 
 **Status:** Implemented and ingested (M2); access-evaluated (M3). This describes fictional test data; it is not a
-statement of real Nimbus Cloud or FastAPI policy.
+statement of real Nimbus Cloud or React policy.
 
 ## Purpose
 
 Nimbus Cloud is a fictional hosting platform used to test retrieval and access
-control. Public FastAPI docs have no matched R1/R2 policy variants, so paired
+control. Public React docs have no matched R1/R2 policy variants, so paired
 synthetic documents provide controlled canary facts: the answer changes by
 region, and an access test can check that the other region's canary never leaks.
 

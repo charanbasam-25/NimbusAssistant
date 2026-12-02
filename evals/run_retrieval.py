@@ -11,14 +11,17 @@ from statistics import mean
 from typing import Any
 
 import psycopg
+from bge_m3 import model_spec, search_vector
+from bm25 import search_bm25
 from nimbus_api.config import database_url
+from nimbus_api.llm import ChatLLM
 from nimbus_api.retrieval import PERSONA_ACCESS, search_chunks
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_CANDIDATE_CHUNKS = 20
 
 
-def load_questions(path: Path) -> list[dict[str, Any]]:
+def load_questions(path: Path, *, assistant_reviewed: bool = False) -> list[dict[str, Any]]:
     questions: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for line_number, raw_line in enumerate(path.read_text().splitlines(), start=1):
@@ -72,9 +75,10 @@ def load_questions(path: Path) -> list[dict[str, Any]]:
                 raise ValueError(
                     f"{path}:{line_number}: real questions need fields: {sorted(missing_real)}"
                 )
-            if item["label_status"] != "confirmed":
+            expected = "assistant_reviewed" if assistant_reviewed else "confirmed"
+            if item["label_status"] != expected:
                 raise ValueError(
-                    f"{path}:{line_number}: real question label_status must be confirmed"
+                    f"{path}:{line_number}: real question label_status must be {expected}"
                 )
         if "reason" in item and not isinstance(item["reason"], str):
             raise ValueError(f"{path}:{line_number}: reason must be a string")
@@ -115,10 +119,27 @@ def retrieve_keyword_baseline(
     limit: int,
     query_mode: str = "and",
 ) -> list[dict[str, Any]]:
+    if query_mode == "bm25":
+        return search_bm25(connection, question["query"], question["persona"], limit)
     # Reuse production search so the evaluation measures the same retrieval logic.
     return search_chunks(
         connection, question["query"], question["persona"], limit, query_mode=query_mode
     )
+
+
+def fuse_chunks(vector_hits, keyword_hits, limit):
+    """Equal-weight reciprocal rank fusion, with vector order breaking ties."""
+    scores = defaultdict(float)
+    chunks = {}
+    for hits in (vector_hits, keyword_hits):
+        for rank, hit in enumerate(hits, 1):
+            cid = hit["chunk_id"]
+            scores[cid] += 1 / (60 + rank)
+            chunks.setdefault(cid, hit)
+    return [
+        {**chunks[cid], "score": scores[cid]}
+        for cid in sorted(chunks, key=scores.__getitem__, reverse=True)[:limit]
+    ]
 
 
 def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
@@ -183,23 +204,50 @@ def main() -> None:
     )
     parser.add_argument(
         "--query-mode",
-        choices=("and", "or"),
+        choices=("and", "or", "bm25", "vector", "hybrid", "rewrite"),
         default="and",
-        help="use strict all-term matching (and) or experimental any-term matching (or)",
+        help="select the keyword, BM25, or dense vector retrieval benchmark",
     )
+    parser.add_argument("--assistant-reviewed", action="store_true")
     args = parser.parse_args()
     if args.k < 1:
         parser.error("--k must be at least 1")
     if not args.k <= args.candidates <= MAX_CANDIDATE_CHUNKS:
         parser.error(f"--candidates must be between --k and {MAX_CANDIDATE_CHUNKS}")
 
-    questions = load_questions(args.dataset)
+    questions = load_questions(args.dataset, assistant_reviewed=args.assistant_reviewed)
     results = []
+    spec = model_spec() if args.query_mode in {"vector", "hybrid", "rewrite"} else None
+    rewriter = (
+        ChatLLM("llama3.2:latest", "http://127.0.0.1:11434/v1", "")
+        if args.query_mode == "rewrite"
+        else None
+    )
     with psycopg.connect(database_url()) as connection:
         for question in questions:
-            passages = retrieve_keyword_baseline(
-                connection, question, args.candidates, query_mode=args.query_mode
-            )
+            if spec:
+                search_question = question
+                if rewriter:
+                    rewrite = rewriter.chat(
+                        [
+                            {
+                                "role": "system",
+                                "content": "Rewrite the question as a short React documentation search query. Include concrete programming operations or API names when useful. Return only the query.",
+                            },
+                            {"role": "user", "content": question["query"]},
+                        ]
+                    )
+                    search_question = {**question, "query": rewrite}
+                passages = search_vector(connection, search_question, args.candidates, spec)
+                if args.query_mode == "hybrid":
+                    lexical = retrieve_keyword_baseline(
+                        connection, question, args.candidates, "bm25"
+                    )
+                    passages = fuse_chunks(passages, lexical, args.candidates)
+            else:
+                passages = retrieve_keyword_baseline(
+                    connection, question, args.candidates, query_mode=args.query_mode
+                )
             # Rank source pages by their best chunk, so one verbose page cannot
             # consume several of the evaluation's top-k relevance slots.
             top_documents = top_k_documents(passages, args.k)
@@ -222,6 +270,8 @@ def main() -> None:
                 result["code_hit_at_k"] = score_code_retrieval(
                     passages[: args.k], question["expected_code_sources"], args.k
                 )
+            if rewriter:
+                result["rewrite"] = rewrite
             results.append(result)
 
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -231,7 +281,9 @@ def main() -> None:
         grouped[f"slice:{result['slice']}"].append(result)
 
     report = {
-        "baseline": f"postgresql_full_text_ts_rank_cd_{args.query_mode}",
+        "baseline": "bm25_heading"
+        if args.query_mode == "bm25"
+        else f"postgresql_full_text_ts_rank_cd_{args.query_mode}",
         "query_mode": args.query_mode,
         "k": args.k,
         "candidate_chunks": args.candidates,
@@ -239,6 +291,16 @@ def main() -> None:
         "summary": {key: aggregate(rows) for key, rows in sorted(grouped.items())},
         "results": results,
     }
+    if args.assistant_reviewed:
+        report["label_status"] = "assistant_reviewed"
+    if spec:
+        report.update(baseline="bge_m3_dense_cosine", embedding_spec=spec)
+    if args.query_mode == "hybrid":
+        report.update(
+            baseline="bge_m3_bm25_rrf", rrf_constant=60, candidates_per_ranker=args.candidates
+        )
+    if rewriter:
+        report.update(baseline="bge_m3_rewritten_query", rewrite_model=rewriter.model)
     code_rows = [result for result in results if "code_hit_at_k" in result]
     if code_rows:
         report["code_example_summary"] = {

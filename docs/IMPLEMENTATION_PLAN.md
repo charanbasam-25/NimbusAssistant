@@ -10,10 +10,10 @@ session belong in `HANDOFF.md`.
 | Milestone | Build | Done when |
 | --- | --- | --- |
 | M0 | GitHub Actions CI: Ruff, unit tests, integration tests against PostgreSQL/pgvector, and `alembic upgrade head` | CI is green; the transfer brief's Step 3 checks are complete |
-| M1 | PII masking, input guardrails, and `chunks.flagged` filtering | 69 tests pass and no FastAPI chunks are flagged |
+| M1 | PII masking, input guardrails, and `chunks.flagged` filtering | 69 tests pass and no React chunks are flagged |
 | M2 | Synthetic Nimbus Cloud corpus, manifest, and ingestion of front-matter access tags | Synthetic sources are ingested with the expected audience/region tags |
 | M3 | Login, signed JWTs, access-scoped API, and access evaluation | V1 has zero leaks across 60 cases; 91 tests pass |
-| M4 | About 100 owner-confirmed answerable real FastAPI questions, 15+ unanswerable questions, and ~25 short queries; provenance/source/license notes; expected key facts on ~40 answerable rows | Validator passes; real and synthetic sets stay separate; labels and key facts are owner-confirmed |
+| M4 | About 100 reviewed answerable real React questions, 15+ unanswerable questions, and ~25 short queries; provenance/source/license notes; expected key facts on ~40 answerable rows | Validator passes; real and synthetic sets stay separate; assistant-reviewed development results and results on the owner-checked sample are reported separately |
 | M4b | v0 + first error coding (~3 h), plus harness core (~3 h): minimal reusable `llm.py` makes one chat call with a timeout and has `FakeLLM`; `evals/run_v0.py` writes traces; implement harness task/runner, grader self-tests, isolation, and report config | Ollama answers on the Mac; v0 traces are reviewed; reference/bad grader tests pass; one error-coding pass is complete |
 | M5-M6 | Embeddings, access-filtered vector search, RRF fusion, cross-encoder reranking, sibling chunks, and no-answer threshold | V2 uses the step-5 benchmark report/config and includes one hybrid-variant error-coding sheet |
 | M7 | Reuse `llm.py` for grounded prompt, structured output, citation checks, abstention, calibrated judge (~2 h), and the harness `answers` suite | Judge test TPR/TNR are each >= 0.85 before reporting faithfulness; answers are grounded/cited and access tags rechecked |
@@ -47,7 +47,7 @@ and deterministic.
 ## Schedule and scope
 
 The calendar is a working sequence, not a one-way evaluation process. Week 2
-now covers M4, M4b, and M5–M7: finish the human-reviewed M4 set, prove the
+now covers M4, M4b, and M5–M7: expand the M4 set and spot-check a sample, prove the
 minimal Ollama v0 and error-code its failures, then proceed through embeddings,
 hybrid retrieval, and judge calibration. Later benchmark and monitoring work
 continues to feed errors back into the golden and synthetic sets.

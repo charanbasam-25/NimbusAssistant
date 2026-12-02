@@ -3,9 +3,9 @@
 import pytest
 from ingest_corpus import (
     TOKEN_PATTERN,
-    expand_code_includes,
     make_chunks,
     markdown_sections,
+    react_page,
     split_long_text,
 )
 
@@ -111,59 +111,10 @@ def test_heading_after_closed_tilde_fence_starts_new_section() -> None:
     ]
 
 
-def test_expanded_include_with_hash_comments_stays_in_one_section(tmp_path) -> None:
-    docs_base = tmp_path / "docs" / "en"
-    docs_src = tmp_path / "docs_src"
-    docs_base.mkdir(parents=True)
-    docs_src.mkdir()
-    (docs_src / "example.py").write_text("# comment\n\nprint('hi')\n", encoding="utf-8")
-    markdown = expand_code_includes(
-        "# Example\n\n{* ../../docs_src/example.py *}\n\n## Next\nText.",
-        docs_base,
-        tmp_path,
+def test_react_page_preserves_jsx_and_labels_examples():
+    title, body = react_page(
+        "---\ntitle: Lists\n---\n<Intro>\nHello\n</Intro>\n## Keys {/*keys*/}\n```jsx\n<Note>\n```",
+        "lists.md",
     )
-
-    sections = markdown_sections(markdown)
-
-    assert len(sections) == 2
-    assert sections[0][0] == "Example"
-    assert "# comment\n\nprint('hi')" in sections[0][1]
-    assert sections[1] == ("Next", "Text.")
-
-
-def test_code_include_expands_to_labeled_fenced_source(tmp_path) -> None:
-    docs_base = tmp_path / "docs" / "en"
-    docs_src = tmp_path / "docs_src"
-    docs_base.mkdir(parents=True)
-    docs_src.mkdir()
-    (docs_src / "example.py").write_text("app = FastAPI()\n", encoding="utf-8")
-
-    expanded = expand_code_includes(
-        'Example:\n\n{* ../../docs_src/example.py hl[1] title["Example"] *}',
-        docs_base,
-        tmp_path,
-    )
-
-    assert "{*" not in expanded
-    assert "[Example source: docs_src/example.py]" in expanded
-    assert "```py\napp = FastAPI()\n```" in expanded
-
-
-def test_code_include_rejects_paths_outside_docs_src(tmp_path) -> None:
-    docs_base = tmp_path / "docs" / "en"
-    docs_src = tmp_path / "docs_src"
-    docs_base.mkdir(parents=True)
-    docs_src.mkdir()
-
-    with pytest.raises(RuntimeError, match="inside"):
-        expand_code_includes("{* ../../secrets.txt *}", docs_base, tmp_path)
-
-
-def test_code_include_rejects_missing_files(tmp_path) -> None:
-    docs_base = tmp_path / "docs" / "en"
-    docs_src = tmp_path / "docs_src"
-    docs_base.mkdir(parents=True)
-    docs_src.mkdir()
-
-    with pytest.raises(RuntimeError, match="does not exist"):
-        expand_code_includes("{* ../../docs_src/missing.py *}", docs_base, tmp_path)
+    assert title == "Lists"
+    assert body == "Hello\n## Keys\n[Example source: lists.md#example-1]\n```jsx\n<Note>\n```"

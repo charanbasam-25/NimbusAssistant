@@ -15,3 +15,7 @@ recorded per run; do not fill them from memory or estimates.
 | `region_confusion` | Retrieval or answer crosses an audience/region access boundary. | — | — |
 
 Allowed stages: `retrieval`, `generation`, `safety`, `access`, `other`.
+
+### Local pilot, prompt v0.1
+
+Four assistant-reviewed questions, assistant inspection. One first failure per question: wrong_page (timer), over_abstains (array), right_page_wrong_chunk (fragment), ignores_context (Effect omitted Strict Mode and cleanup). The Effect answer also missed the numbered citation format.

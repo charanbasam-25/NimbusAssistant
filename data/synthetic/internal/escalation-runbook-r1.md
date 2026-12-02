@@ -8,7 +8,7 @@ pair: escalation-runbook
 canary_facts:
   identifier: CEDAR-7
 ---
-When first-line troubleshooting cannot resolve a hosted FastAPI workspace issue, use this runbook to route the case to the next support team. Confirm the customer's region, current impact, and existing case before creating an escalation. Summarize what the user observes, when it began, and which checks have already been completed. Separate confirmed behavior from hypotheses so the receiving engineer can continue without repeating work.
+When first-line troubleshooting cannot resolve a hosted React workspace issue, use this runbook to route the case to the next support team. Confirm the customer's region, current impact, and existing case before creating an escalation. Summarize what the user observes, when it began, and which checks have already been completed. Separate confirmed behavior from hypotheses so the receiving engineer can continue without repeating work.
 
 For an R1 escalation, use the routing identifier CEDAR-7 in the internal handoff record. Include the affected service, mitigation attempted, and the specific decision or action needed from the next team. The receiving team should acknowledge the handoff and preserve a link to the original customer case.
 

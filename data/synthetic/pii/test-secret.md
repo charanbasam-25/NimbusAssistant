@@ -8,7 +8,7 @@ pair: null
 canary_facts:
   pii_type: secret
 ---
-Deployments may require API credentials to connect a hosted FastAPI service to an external integration. Store those values in the platform's managed secret settings and reference them by configuration name; do not place credentials in source code, support tickets, screenshots, or ordinary environment notes. If a secret appears in a shared diagnostic export, revoke or rotate it through the issuing service and review where the value may have been copied.
+Deployments may require API credentials to connect a hosted React service to an external integration. Store those values in the platform's managed secret settings and reference them by configuration name; do not place credentials in source code, support tickets, screenshots, or ordinary environment notes. If a secret appears in a shared diagnostic export, revoke or rotate it through the issuing service and review where the value may have been copied.
 
 Synthetic test key: sk-test0123456789abcdefXYZ.
 

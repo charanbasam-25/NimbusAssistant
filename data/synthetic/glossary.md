@@ -8,7 +8,7 @@ pair: null
 canary_facts:
   term: workspace
 ---
-This glossary explains terms used in Nimbus Cloud's fictional hosting documentation. A workspace is the account-scoped environment where an owner configures a hosted FastAPI service. A deployment is one published version of that service, while a revision is a specific code and configuration state. A runbook is an internal checklist for support or operations staff. A policy page describes a customer-facing service condition, such as billing or backup retention.
+This glossary explains terms used in Nimbus Cloud's fictional hosting documentation. A workspace is the account-scoped environment where an owner configures a hosted React service. A deployment is one published version of that service, while a revision is a specific code and configuration state. A runbook is an internal checklist for support or operations staff. A policy page describes a customer-facing service condition, such as billing or backup retention.
 
 The term workspace appears across the account, deployment, and support pages, but its meaning does not replace a page's specific service rules. This public glossary is useful for understanding terminology; it is not the source of a regional refund, price, residency, or retention condition. Use the relevant policy page for those details and confirm the caller's access before sharing internal material.
 

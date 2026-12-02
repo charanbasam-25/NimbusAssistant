@@ -1,4 +1,4 @@
-"""Collect candidate FastAPI questions from the Stack Exchange API.
+"""Collect candidate React questions from the Stack Exchange API.
 
 Raw API pages and candidate records are written below data/raw/questions/, which
 is Git-ignored. These are candidates only: they are not evaluation labels.
@@ -19,7 +19,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_DIR = ROOT / "data" / "raw" / "questions"
+RAW_DIR = ROOT / "data" / "raw" / "questions" / "react"
 API_URL = "https://api.stackexchange.com/2.3/questions"
 API_USER_AGENT = "NimbusCapstoneQuestionCollector/1.0 (educational evaluation research)"
 
@@ -80,20 +80,11 @@ def _is_code_dump(title: str, body: str, code_chars: int) -> bool:
 def _is_off_topic(title: str, body: str, tags: Iterable[str]) -> bool:
     combined = f"{title} {body}".casefold()
     normalized_tags = {tag.casefold() for tag in tags}
-    if "fastapi" not in normalized_tags:
-        return True
-    if (
-        "sqlalchemy" in normalized_tags
-        and "fastapi" not in title.casefold()
-        and not (
-            "fastapi" in body.casefold()
-            and any(term in combined for term in ("dependency", "request", "endpoint", "route"))
-        )
-    ):
+    if "reactjs" not in normalized_tags:
         return True
     cloud_hosts = ("heroku", "vercel", "railway", "render.com", "aws lambda", "azure functions")
     return any(host in combined for host in cloud_hosts) and not any(
-        term in combined for term in ("fastapi app", "fastapi application", "fastapi route")
+        term in combined for term in ("react app", "react application")
     )
 
 
@@ -127,7 +118,7 @@ def parse_question(item: dict, collected_on: str | None = None) -> dict | None:
         "score": int(item.get("score", 0)),
         "created_at": item.get("creation_date"),
         "has_accepted_answer": bool(item.get("accepted_answer_id")),
-        "license": "CC BY-SA 4.0",
+        "license": item.get("content_license"),
         "collected_on": collected_on or date.today().isoformat(),
     }
 
@@ -158,7 +149,7 @@ def fetch_page(page: int, cache_dir: Path = RAW_DIR) -> dict:
         return json.loads(cache_path.read_text(encoding="utf-8"))
     params = urlencode(
         {
-            "tagged": "fastapi",
+            "tagged": "reactjs",
             "site": "stackoverflow",
             "sort": "votes",
             "order": "desc",

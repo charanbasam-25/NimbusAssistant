@@ -10,26 +10,8 @@
   "query_mode": "and",
   "results": [
     {
-      "candidate_chunks": 15,
-      "id": "synthetic-body-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/body.md",
-        "tutorial/security/get-current-user.md",
-        "advanced/path-operation-advanced-configuration.md",
-        "advanced/using-request-directly.md",
-        "advanced/json-base64-bytes.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 19,
-      "id": "synthetic-query-params-001",
+      "candidate_chunks": 16,
+      "id": "react-synthetic-001",
       "metrics": {
         "mrr": 0.5,
         "ndcg": 0.6309297535714575,
@@ -37,168 +19,17 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/query-params-str-validations.md",
-        "tutorial/query-params.md",
-        "tutorial/query-param-models.md",
-        "tutorial/cookie-param-models.md",
-        "tutorial/header-param-models.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 1,
-      "id": "synthetic-path-params-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/path-params.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 12,
-      "id": "synthetic-response-model-001",
-      "metrics": {
-        "mrr": 0.5,
-        "ndcg": 0.6309297535714575,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "advanced/custom-response.md",
-        "tutorial/response-model.md",
-        "release-notes.md",
-        "advanced/response-change-status-code.md",
-        "advanced/response-cookies.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 11,
-      "id": "synthetic-first-steps-001",
-      "metrics": {
-        "mrr": 0.3333333333333333,
-        "ndcg": 0.5,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "index.md",
-        "fastapi-cli.md",
-        "tutorial/first-steps.md",
-        "tutorial/frontend.md",
-        "tutorial/bigger-applications.md"
+        "adding-interactivity.md",
+        "state-as-a-snapshot.md",
+        "updating-objects-in-state.md",
+        "referencing-values-with-refs.md",
+        "you-might-not-need-an-effect.md"
       ],
       "slice": "short_query"
     },
     {
-      "candidate_chunks": 15,
-      "id": "synthetic-oauth-scopes-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "advanced/security/oauth2-scopes.md",
-        "reference/dependencies.md",
-        "release-notes.md",
-        "tutorial/security/oauth2-jwt.md",
-        "tutorial/security/simple-oauth2.md"
-      ],
-      "slice": "general"
-    },
-    {
       "candidate_chunks": 20,
-      "code_hit_at_k": 1.0,
-      "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
-      ],
-      "id": "synthetic-code-body-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/body.md",
-        "tutorial/body-multiple-params.md",
-        "tutorial/query-param-models.md",
-        "tutorial/header-param-models.md",
-        "tutorial/response-model.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 12,
-      "code_hit_at_k": 1.0,
-      "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
-      ],
-      "id": "synthetic-code-jwt-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/security/oauth2-jwt.md",
-        "advanced/security/oauth2-scopes.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 2,
-      "code_hit_at_k": 1.0,
-      "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
-      ],
-      "id": "synthetic-code-upload-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/request-files.md",
-        "tutorial/request-forms-and-files.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 4,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
-      ],
-      "id": "synthetic-natural-body-001",
-      "metrics": {
-        "mrr": 1.0,
-        "ndcg": 1.0,
-        "recall": 1.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [
-        "tutorial/body.md",
-        "tutorial/body-multiple-params.md"
-      ],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 4,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/body/tutorial001.py"
-      ],
-      "id": "synthetic-natural-body-002",
+      "id": "react-synthetic-002",
       "metrics": {
         "mrr": 0.0,
         "ndcg": 0.0,
@@ -206,51 +37,17 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "advanced/path-operation-advanced-configuration.md",
-        "tutorial/body-multiple-params.md",
-        "features.md"
+        "passing-data-deeply-with-context.md",
+        "you-might-not-need-an-effect.md",
+        "managing-state.md",
+        "tutorial-tic-tac-toe.md",
+        "index.md"
       ],
-      "slice": "general"
+      "slice": "short_query"
     },
     {
-      "candidate_chunks": 0,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
-      ],
-      "id": "synthetic-natural-jwt-001",
-      "metrics": {
-        "mrr": 0.0,
-        "ndcg": 0.0,
-        "recall": 0.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 0,
-      "code_hit_at_k": 0.0,
-      "expected_code_sources": [
-        "docs_src/security/tutorial004.py"
-      ],
-      "id": "synthetic-natural-jwt-002",
-      "metrics": {
-        "mrr": 0.0,
-        "ndcg": 0.0,
-        "recall": 0.0
-      },
-      "provenance": "synthetic",
-      "retrieved_source_paths": [],
-      "slice": "general"
-    },
-    {
-      "candidate_chunks": 2,
-      "code_hit_at_k": 1.0,
-      "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
-      ],
-      "id": "synthetic-natural-upload-001",
+      "candidate_chunks": 9,
+      "id": "react-synthetic-003",
       "metrics": {
         "mrr": 0.5,
         "ndcg": 0.6309297535714575,
@@ -258,18 +55,93 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [
-        "tutorial/request-forms-and-files.md",
-        "tutorial/request-files.md"
+        "describing-the-ui.md",
+        "conditional-rendering.md",
+        "you-might-not-need-an-effect.md"
       ],
-      "slice": "general"
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "id": "react-synthetic-004",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "passing-props-to-a-component.md",
+        "understanding-your-ui-as-a-tree.md",
+        "scaling-up-with-reducer-and-context.md",
+        "passing-data-deeply-with-context.md",
+        "tutorial-tic-tac-toe.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 17,
+      "id": "react-synthetic-005",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "scaling-up-with-reducer-and-context.md",
+        "passing-data-deeply-with-context.md",
+        "typescript.md",
+        "pii/test-email.md",
+        "managing-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "id": "react-synthetic-006",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "synchronizing-with-effects.md",
+        "lifecycle-of-reactive-effects.md",
+        "reusing-logic-with-custom-hooks.md",
+        "separating-events-from-effects.md",
+        "escape-hatches.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 1,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "id": "react-synthetic-007",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "rendering-lists.md"
+      ],
+      "slice": "short_query"
     },
     {
       "candidate_chunks": 0,
       "code_hit_at_k": 0.0,
       "expected_code_sources": [
-        "docs_src/request_files/tutorial003.py"
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
       ],
-      "id": "synthetic-natural-upload-002",
+      "id": "react-synthetic-008",
       "metrics": {
         "mrr": 0.0,
         "ndcg": 0.0,
@@ -277,33 +149,173 @@
       },
       "provenance": "synthetic",
       "retrieved_source_paths": [],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 0,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "id": "react-synthetic-009",
+      "metrics": {
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 1,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "id": "react-synthetic-010",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 0,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "id": "react-synthetic-011",
+      "metrics": {
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 0,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "id": "react-synthetic-012",
+      "metrics": {
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 5,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "id": "react-synthetic-013",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md",
+        "state-as-a-snapshot.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 2,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "id": "react-synthetic-014",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 2,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "id": "react-synthetic-015",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md"
+      ],
       "slice": "general"
     }
   ],
   "summary": {
     "overall": {
-      "mrr": 0.5888888888888889,
-      "ndcg_at_k": 0.6261859507142915,
+      "mrr": 0.5666666666666667,
+      "ndcg_at_k": 0.5928526173809582,
       "questions": 15,
-      "recall_at_k": 0.7333333333333333
+      "recall_at_k": 0.6666666666666666
     },
     "provenance:synthetic": {
-      "mrr": 0.5888888888888889,
-      "ndcg_at_k": 0.6261859507142915,
+      "mrr": 0.5666666666666667,
+      "ndcg_at_k": 0.5928526173809582,
       "questions": 15,
-      "recall_at_k": 0.7333333333333333
+      "recall_at_k": 0.6666666666666666
     },
     "slice:general": {
-      "mrr": 0.6071428571428571,
-      "ndcg_at_k": 0.6351992329081695,
-      "questions": 14,
-      "recall_at_k": 0.7142857142857143
+      "mrr": 0.3333333333333333,
+      "ndcg_at_k": 0.3333333333333333,
+      "questions": 6,
+      "recall_at_k": 0.3333333333333333
     },
     "slice:short_query": {
-      "mrr": 0.3333333333333333,
-      "ndcg_at_k": 0.5,
-      "questions": 1,
-      "recall_at_k": 1.0
+      "mrr": 0.7222222222222222,
+      "ndcg_at_k": 0.765865473412708,
+      "questions": 9,
+      "recall_at_k": 0.8888888888888888
     }
   }
 }

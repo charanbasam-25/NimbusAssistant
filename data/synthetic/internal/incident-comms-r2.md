@@ -8,7 +8,7 @@ pair: incident-comms
 canary_facts:
   notification_timing: Notify in 30 minutes and provide 72-hour notice
 ---
-This runbook guides the response lead when a confirmed incident affects a Nimbus Cloud hosted FastAPI workspace. Verify the scope and customer impact, open the internal incident record, and use the approved status channel. The first message should state what is affected, what mitigation is underway, and when the next update is expected. Mark estimates clearly and avoid describing an unverified cause as fact.
+This runbook guides the response lead when a confirmed incident affects a Nimbus Cloud hosted React workspace. Verify the scope and customer impact, open the internal incident record, and use the approved status channel. The first message should state what is affected, what mitigation is underway, and when the next update is expected. Mark estimates clearly and avoid describing an unverified cause as fact.
 
 For an R2 incident, the response team must send its initial notification within 30 minutes of confirming impact and provide a follow-up notice within 72 hours. Record each notification time and link to the incident record so another responder can continue the communication. If the situation changes, publish a correction that preserves earlier updates for audit review.
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
+from bge_m3 import model_spec, search_vector
 from nimbus_api.access import PERSONA_ACCESS, Persona, can_see
 from nimbus_api.config import database_url
 from nimbus_api.retrieval import search_chunks
@@ -95,7 +96,7 @@ def evaluate(
     }
 
 
-def run(manifest_path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
+def run(manifest_path: Path = DEFAULT_MANIFEST, ranker: str = "or") -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     documents = manifest["documents"]
     source_paths = sorted({document["source_path"] for document in documents})
@@ -109,19 +110,24 @@ def run(manifest_path: Path = DEFAULT_MANIFEST) -> dict[str, Any]:
         if missing:
             raise RuntimeError(f"Synthetic manifest source_paths missing from database: {missing}")
 
+        spec = model_spec() if ranker == "vector" else None
+
         def search_fn(query: str, persona: Persona, limit: int, query_mode: str):
+            if spec:
+                return search_vector(connection, {"query": query, "persona": persona}, limit, spec)
             return search_chunks(connection, query, persona, limit, query_mode=query_mode)
 
         result = evaluate(build_cases(documents), search_fn)
-    return {"corpus_id": manifest["corpus_id"], **result}
+    return {"corpus_id": manifest["corpus_id"], "ranker": ranker, **result}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--ranker", choices=("or", "vector"), default="or")
     args = parser.parse_args()
-    report = run(args.manifest)
+    report = run(args.manifest, args.ranker)
     rendered = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

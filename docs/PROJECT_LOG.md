@@ -24,16 +24,20 @@ source code or architecture decisions.
 - Keep credentials, passwords, API keys, and private user data out of this file.
 - Do not commit changes until the project owner asks for a commit.
 
-## Project status at a glance
+For the latest completed and pending steps, open the [project checklist](HANDOFF.md).
 
-Nimbus is a FastAPI support-assistant capstone. Its current corpus is a pinned
-snapshot of the official FastAPI documentation: 158 Markdown documents and,
-after milestone 14 re-ingestion, 2,270 chunks. M2 adds 38 synthetic Nimbus
-Cloud documents (153 chunks) for region/access tests. M3 implements EdDSA
-tokens and access-scoped search; live guest and invalid-token checks pass.
-The three demo users are seeded, and live R1 login was verified on 2026-11-24.
-Nimbus is **not yet a complete RAG assistant**: embeddings
-and answer generation have not been implemented.
+## React migration snapshot · 2026-11-30
+
+Learn React is the public corpus. The existing FastAPI backend and regional access policy serve the new documentation. For reproducible commands see [the evaluation runbook](../evals/README.md). Earlier journal entries below describe the previous corpus and are retained as historical evidence.
+
+### React migration checks
+
+- The pinned source import loaded 51 documents and 1,099 passages. SQL counted zero retired public documentation pages and zero chunks over 600 lexical tokens.
+- The synthetic import loaded 38 documents and 153 passages. `python evals/run_access.py` reported 51 cases, zero leaks and 1.000 expected-document recall.
+- On 15 synthetic React queries the AND baseline had Recall@5 0.667, nDCG@5 0.593, MRR 0.567 and code hits 4/9. OR had 0.733, 0.479, 0.394 and code hits 2/9. These are fresh measurements on the React set.
+- A guest request through the FastAPI test client using the local database returned 200 and retrieved the State as a Snapshot page for “state snapshot”.
+- `apps/api/.venv/bin/python -m pytest apps/api/tests evals -q` passed 144 tests with one integration test deselected. Running separately with `-m integration` passed the database integration test.
+- Two pages of real React questions yielded 183 filtered candidates. Two review packets contain 25 unconfirmed proposals. Real-question scores await owner labels.
 
 ## Milestones
 
@@ -71,7 +75,7 @@ results can be checked against source material.
 
 **Decision:** Use a pinned commit of the official FastAPI documentation. The
 choice and its consequences are recorded in
-[`ADR 001`](adr/001-fastapi-corpus.md); corpus version and exclusions are in
+the historical ADR 001 (superseded by [ADR 003](adr/003-learn-react.md)); corpus version and exclusions are in
 [`corpus-manifest.json`](corpus-manifest.json).
 
 **What we loaded:** 158 Markdown documents and 2,020 chunks from the pinned
@@ -801,3 +805,161 @@ resolved, the fix and how it was verified. Write “None” if there was no bloc
 
 **Next:** The next small project step.
 ```
+
+### 2026-11-30 — First local answer pilot
+
+Ran `apps/api/.venv/bin/python evals/run_v0.py` against local PostgreSQL and Ollama (llama3.2:latest) on the first four answerable questions (now attributed to assistant review). The v0.1 run produced three abstentions and one partial answer. The first run's four traces were inspected against the exact numbered evidence and coded in [the pilot sheet](../evals/error_analysis/react-v0-pilot.csv). Latencies ranged from 6.0 to 10.2 seconds. These are individual pilot observations.
+
+A second prompt put the question after the evidence and explicitly requested a practical fix. It invented a separate timer component, gave unsupported reasoning about array updates, used a list element as its fragment example, and recommended removing an Effect dependency array. Retained v0.1. A direct CLI run on replacing an array item produced a valid map-based example followed by an incorrect alternative, illustrating why the CLI remains experimental.
+
+`apps/api/.venv/bin/python -m pytest apps/api/tests evals -q`: 147 passed, 1 deselected. The local evaluation uses three new offline tests for guest retrieval and numbered evidence, empty evidence, and guarded input.
+
+### Second passage per page · four-question pilot
+
+Compared the one-passage trace run `461415f5fd5c47b6a78f9a51f07eb09f` with `30d300ecbd0f4ceb9f3153df677f8c93` using the same four question IDs, llama3.2:latest, and learn-react-v0.1 prompt. The experimental selector keeps each page’s original hit and adds a different accessible passage ranked by the rarity of matching query terms within that page.
+
+For the fragment question it added “Keeping list items in order with key”. Neither selected Rendering Lists passage contained the expected keyed Fragment example. The model discussed conditional rendering. The timer, array, and Effect answers also described unrelated or only tangentially related snippets, with no numbered supporting citations. The original run had three abstentions and a partial Effect answer. Median elapsed time rose from 7.15 to 10.56 seconds. The local runtime reported a 4,096-token context window; the variant supplied 18,642–21,118 characters of passage bodies per question. We did not measure token truncation.
+
+Retained the one-passage default. The experiment is reproducible with `--passages-per-page 2`. A follow-up could rerank shorter passages within a fixed input budget. Ruff passed and the offline suite passed 148 tests (one integration test deselected).
+
+### BM25 retrieval comparison — 2026-11-30
+
+Added an experimental PostgreSQL BM25-style ranker with heading weighting in
+`evals/bm25.py`, exposed through `evals/run_retrieval.py` and `evals/run_v0.py`.
+On the 18-question assistant-reviewed React set at `k=5`, BM25 achieved
+recall 0.6944, nDCG 0.5229, and MRR 0.4676. The existing OR keyword baseline
+achieved recall 0.7222, nDCG 0.5135, and MRR 0.4676.
+
+BM25 improved nDCG slightly but reduced page recall, so the OR keyword ranker
+remains the default. The benchmark report is
+`evals/reports/bm25-baseline-assistant.json`. Offline verification remains
+green: 148 tests passed and one integration test was deselected.
+
+### BGE-M3 dense retrieval — 2026-11-30
+
+Applied migration 0006 locally and ran `apps/api/.venv/bin/python evals/bge_m3.py`.
+All 1,247 eligible chunks fit individually with truncation disabled. The
+18-question benchmark used exact cosine distance and the same 20 candidate
+chunks and five distinct pages as the keyword baseline. Recall@5 rose from
+0.7222 to 1.0000, nDCG@5 from 0.5135 to 0.7992, and MRR from 0.4676 to
+0.7556. Six queries gained page recall and twelve tied. These are
+assistant-reviewed development labels. See the [vector report](../evals/reports/vector-bge-m3-assistant.json).
+
+`apps/api/.venv/bin/python evals/run_access.py --ranker vector` found zero
+leaks in 51 synthetic access cases with expected-document recall 1.0.
+`apps/api/.venv/bin/python -m pytest apps/api/tests evals -q` passed 148 tests.
+`apps/api/.venv/bin/python -m pytest apps/api/tests -q -m integration` passed
+the database schema check. Ruff lint and format checks passed.
+
+### BGE-M3 answer pilot
+
+Ran the first four assistant-reviewed React questions through the guest answer
+CLI with `--ranker vector`, one passage per page, the v0.1 prompt, and local
+llama3.2:latest. Trace run `167b6acb39c9420d8b9d36f708f7f9f0` contains three
+abstentions and one partially correct cited answer. The timer's fifth passage
+explained timeout snapshots; the array's first passage explicitly recommended a
+new array. The fragment passages missed the keyed Fragment example. The Effect
+answer cited passage 1 for cleanup but generalized the development behavior
+to every component and omitted Strict Mode. These are assistant inspections of
+four traces; page recall alone does not measure answer correctness.
+
+Reran the same four questions with the top five vector-ranked chunks directly,
+allowing sibling passages from a page. Trace run
+`dc3d5039a948477e9bd8defdd89b8ce1` has one broadly correct array answer, two
+abstentions, and one unsupported Effect generalization. The timer's relevant
+snapshot passage was present at rank 4 but the model still abstained. The
+fragment question's third passage includes the keyed Fragment guidance and code,
+but the model abstained anyway. Giving the answer model more sibling passages
+helped the array case, while answer grounding still needs work. The first rerun
+attempt failed because the local PostgreSQL container and Docker Desktop were
+stopped. Restarting the local service resolved it.
+
+Tried a revised evidence-first prompt on the same four questions in trace run
+`01e6b918f6c74757ac2ddb780612f8a1`. It produced three abstentions and one
+partial Effect answer with an unsupported production claim. This was worse than
+the previous top-chunk run, so the default remains v0.1. The dominant observed
+failure is now generation and evidence handling, since the timer, array, and
+keyed Fragment passages were present in the supplied evidence. The next pilot
+should shorten evidence to the most relevant paragraphs/code and then assess
+whether the local answer model can follow the supported details.
+
+### 2026-12-02 — Short evidence pilot
+
+Added an opt-in `--excerpts` mode to the answer CLI. For each retrieved chunk
+it embeds paragraphs and fenced examples with local BGE-M3 and supplies the
+highest-scoring excerpt to the existing v0.1 prompt. Compared with the full
+chunk run `dc3d5039a948477e9bd8defdd89b8ce1`, trace
+`1f603642311e4482bb100718f6d03fc2` used 6,225 total evidence characters
+across four questions (previously 31,407). The timer and array excerpts
+contained relevant explanations and the model abstained on both. Fragment
+selection dropped the explicit keyed example. The Effect answer cited two
+supporting excerpts but omitted the Strict Mode condition and concrete cleanup
+guidance. Keep full chunks as the default. Offline suite: 148 passed,
+one integration case deselected.
+
+### 2026-12-02 — React passage audit and answer prompt comparison
+
+Reviewed the five saved passages for each of the 18 answerable questions. Eleven prompts contained direct evidence, four contained an adaptable example and three lacked a required fact. The original Llama 3.2 run answered two questions completely with supporting citations. Both came from the direct-evidence group.
+
+Replayed the 11 direct-evidence questions and seven out-of-scope controls, changing only the instruction to identify a supporting line. Complete, correctly cited answers fell from 2/11 to 1/11 and appropriate refusals fell from 7/7 to 6/7. In the new failure on a control, the model cited passages that did not support its proposed TypeScript fix.
+
+Kept v0.1 for the guest CLI. The next comparison uses Phi-3 on those same inputs. The grades are assistant-reviewed. [Per-question findings and replay trace ID](../evals/reports/react-answers-25.md#replay-with-a-supporting-line-instruction)
+
+### 2026-12-02 — Hosted answer comparison blocked on credit
+
+Attempted the first of 18 saved guest questions with GPT-4.1. OpenAI returned
+HTTP 429 with `credit_balance_exhausted`. Zero completions were available to
+grade. Resume with funded API access. [Experiment record](../evals/reports/react-answers-25.md#hosted-model-comparison)
+
+### 2026-12-02 — Hosted comparison completed
+
+Retried GPT-4.1 with the current Nimbus key. All 18 requests succeeded.
+Assistant review found 10/11 complete, supported direct-evidence answers and
+6/7 correct abstentions (Llama 3.2 baseline 2/11 and 7/7). Median API latency
+was 1.54 seconds across 46,336 total tokens. [Grades and limitations](../evals/reports/react-answers-25.md#successful-gpt-41-replay)
+
+### 2026-12-02 — Completed the 25-question GPT-4.1 comparison
+
+Replayed the remaining seven saved prompts and checked their numbered sources.
+Three of four adaptable examples yielded complete, supported answers. All
+three prompts missing a needed fact missed strict success. Overall, GPT-4.1
+passed 13/18 answerable questions and declined 6/7 controls, compared with
+2/18 and 7/7 for Llama. [Question-level grades and next experiment](../evals/reports/react-answers-25.md#gpt-41-on-the-remaining-seven-questions)
+
+### 2026-12-02 — Supplied the missing React passages
+
+Three paired GPT-4.1 replays changed only the fifth passage. Row count and
+focus on mount became complete, supported answers. The fetch-helper response
+described the fix but omitted it from the sample. Strict success increased
+from 0/3 to 2/3 with manually selected evidence. [Trace and grading notes](../evals/reports/react-answers-25.md#replacing-the-fifth-passage-for-the-three-retrieval-misses)
+
+### 2026-12-02 — Located the verified examples in the dense ranking
+
+The original BGE-M3 search reproduced the saved top five for all three
+questions. The focus example ranked 14/1,139 and the fetch-helper example
+19/1,139. The keyed row-count loop ranked 392/1,139, though its page first
+appeared at rank 17. Two verified examples are reachable by reranking the
+current top 20. [Measurement details](../evals/reports/react-answers-25.md#exact-ranks-of-the-three-missing-passages)
+
+### 2026-12-02 — Tested reranking and candidate-page expansion
+
+A local cross-encoder reranked the same 20 BGE-M3 candidates for all 18
+answerable questions. Neither targeted miss reached the top five and marked
+passage coverage fell from 15/18 to 10/18. Expanding the row-count pool to
+candidate pages included the keyed loop at reranked position 106/190. Kept
+dense ordering. [Experiment details](../evals/reports/react-answers-25.md#offline-cross-encoder-reranking)
+
+### 2026-12-02 — Reviewed replacement passages for five questions
+
+Read the reranked top five for the five cases that lost all previously marked
+passages. Four retained enough evidence through other examples. The chat-scroll
+case lost the needed DOM lookup and scrolling guidance. Kept BGE-M3 ordering.
+[Evidence by question](../evals/reports/react-answers-25.md#alternate-evidence-in-the-five-displaced-cases)
+
+### 2026-12-02 — Checked the three reranked evidence gaps
+
+Reviewed 15 saved passages. Row count and focus still lack the required
+guidance. The fetch-helper case has adaptable evidence, including a helper
+defined inside an Effect that was also present in the original dense prompt.
+The reranker added a dependency explanation. Selected this one case for a
+future answer replay. [Review and correction](../evals/reports/react-answers-25.md#alternate-evidence-for-the-three-original-misses)

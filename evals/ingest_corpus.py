@@ -1,4 +1,4 @@
-"""Fetch the pinned FastAPI docs snapshot and load Markdown chunks into Postgres."""
+"""Fetch the pinned Learn React docs snapshot and load Markdown chunks into Postgres."""
 
 from __future__ import annotations
 
@@ -28,10 +28,6 @@ CHUNK_OVERLAP_TOKENS = 80
 PARSER_VERSION = "markdown-includes-fences-v3"
 CHUNKER_VERSION = "heading-paragraph-lexical-600-fence-repair-v3"
 FENCE_PATTERN = re.compile(r"(`{3,}|~{3,})")
-INCLUDE_PATTERN = re.compile(r"(?m)^[ \t]*\{\*[ \t]*(?P<body>[^\r\n]*?)[ \t]*\*\}[ \t]*$")
-INCLUDE_OPTION_PATTERN = re.compile(
-    r'\s*(?:hl\[[0-9,: \-]+\]|ln\[[0-9,: \-]+\]|title\["[^"\r\n]*"\])'
-)
 
 
 @dataclass(frozen=True)
@@ -56,7 +52,9 @@ def split_front_matter(markdown: str, source: str = "<document>") -> tuple[dict,
     return metadata, "\n".join(lines[closing + 1 :]).strip()
 
 
-def validate_synthetic_manifest(manifest_path: Path) -> tuple[dict, list[SyntheticDocument]]:
+def validate_synthetic_manifest(
+    manifest_path: Path,
+) -> tuple[dict, list[SyntheticDocument]]:
     """Validate the full manifest and source files before making database changes."""
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(manifest, dict):
@@ -300,7 +298,10 @@ def checkout_pinned_source(repository: str, commit: str, destination: Path) -> P
     if not destination.exists():
         destination.parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(
-            ["git", "init", str(destination)], check=True, capture_output=True, text=True
+            ["git", "init", str(destination)],
+            check=True,
+            capture_output=True,
+            text=True,
         )
         subprocess.run(
             ["git", "-C", str(destination), "remote", "add", "origin", repository],
@@ -332,56 +333,36 @@ def checkout_pinned_source(repository: str, commit: str, destination: Path) -> P
     return destination
 
 
-def markdown_title(markdown: str, fallback: str) -> str:
-    for line in markdown.splitlines():
-        if line.startswith("# "):
-            return line[2:].strip()
-    return fallback
-
-
-def expand_code_includes(markdown: str, docs_base: Path, source_root: Path) -> str:
-    """Replace FastAPI's code include directives with safe, labeled code blocks.
-
-    FastAPI's include paths are relative to ``docs/en``. The pinned corpus uses
-    examples under ``docs_src/`` and one reference under ``fastapi/``. Resolve
-    only inside those approved checkout roots, and reject unsupported options
-    rather than silently dropping directive information.
-    """
-    allowed_roots = tuple(
-        (source_root / directory).resolve() for directory in ("docs_src", "fastapi")
-    )
-
-    def replace(match: re.Match[str]) -> str:
-        body = match.group("body").strip()
-        path_match = re.match(r"(?P<path>\S+)(?P<options>.*)\Z", body)
-        if not path_match:
-            raise RuntimeError("Found an empty code include directive")
-
-        relative_path = path_match.group("path")
-        options = path_match.group("options").strip()
-        while options:
-            option_match = INCLUDE_OPTION_PATTERN.match(options)
-            if not option_match:
-                raise RuntimeError(f"Unsupported options in code include directive: {body}")
-            options = options[option_match.end() :].strip()
-
-        candidate = (docs_base / relative_path).resolve()
-        if not any(candidate.is_relative_to(allowed_root) for allowed_root in allowed_roots):
-            raise RuntimeError(
-                f"Code include must resolve inside an approved source directory: {relative_path}"
-            )
-        if not candidate.is_file():
-            raise RuntimeError(f"Code include file does not exist: {relative_path}")
-
-        code = candidate.read_text(encoding="utf-8").rstrip("\n")
-        # Use a longer Markdown fence if source code itself contains backticks.
-        longest_fence = max((len(run) for run in re.findall(r"`+", code)), default=0)
-        fence = "`" * max(3, longest_fence + 1)
-        language = candidate.suffix.removeprefix(".")
-        source_label = candidate.relative_to(source_root.resolve()).as_posix()
-        return f"[Example source: {source_label}]\n{fence}{language}\n{code}\n{fence}"
-
-    return INCLUDE_PATTERN.sub(replace, markdown)
+def react_page(markdown: str, source_path: str) -> tuple[str, str]:
+    """Read React front matter and label fenced examples by page and ordinal."""
+    meta, body = split_front_matter(markdown, source_path)
+    title = meta.get("title")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError(f"Missing React page title: {source_path}")
+    lines = []
+    fence = ""
+    example = 0
+    for line in body.splitlines():
+        stripped = line.strip()
+        if fence:
+            lines.append(line)
+            if re.fullmatch(re.escape(fence[0]) + "{" + str(len(fence)) + ",}", stripped):
+                fence = ""
+            continue
+        opening = re.match(r"^ {0,3}(`{3,}|~{3,})", line)
+        if opening:
+            fence = opening[1]
+            example += 1
+            lines.append(f"[Example source: {source_path}#example-{example}]")
+        elif re.fullmatch(
+            r"</?(?:Intro|YouWillLearn|Sandpack|Note|Pitfall|DeepDive|Recap|Challenges|Solution|Hint|TerminalBlock)(?: [^>]*)?>",
+            stripped,
+        ):
+            continue
+        elif re.match(r"^#{1,6} ", line):
+            line = re.sub(r" *\{/\*[^*]+\*/\} *$", "", line)
+        lines.append(line)
+    return title.strip(), "\n".join(lines)
 
 
 def markdown_sections(markdown: str) -> list[tuple[str, str]]:
@@ -591,7 +572,7 @@ def source_page_url(relative_path: Path) -> str:
     if page.name == "index":
         page = page.parent
     suffix = "/".join(page.parts)
-    return f"https://fastapi.tiangolo.com/{suffix + '/' if suffix else ''}"
+    return "https://react.dev/learn" + (f"/{suffix}" if suffix else "")
 
 
 def ingest(source_root: Path, manifest: dict) -> dict:
@@ -616,6 +597,13 @@ def ingest(source_root: Path, manifest: dict) -> dict:
     pii_masked: dict[str, int] = {}
     file_records = []
     with psycopg.connect(database_url()) as connection, connection.transaction():
+        # Retire the previous docs and stale React revisions atomically with the import.
+        connection.execute(
+            "DELETE FROM documents WHERE source_url LIKE 'https://fastapi.tiangolo.com/%%' "
+            "OR ((source_url = 'https://react.dev/learn' OR source_url LIKE 'https://react.dev/learn/%%') "
+            "AND source_commit <> %s)",
+            (commit,),
+        )
         # Remove only explicitly excluded pages from this exact pinned snapshot.
         for excluded_path in excluded_paths:
             connection.execute(
@@ -628,18 +616,13 @@ def ingest(source_root: Path, manifest: dict) -> dict:
             content_hash = hashlib.sha256(source_markdown.encode("utf-8")).hexdigest()
             relative_path = path.relative_to(docs_dir)
             source_path = relative_path.as_posix()
-            markdown = expand_code_includes(
-                source_markdown,
-                docs_base=docs_dir.parent,
-                source_root=source_root,
-            )
+            title, markdown = react_page(source_markdown, source_path)
             # Mask the complete expanded page before splitting so no sensitive
             # token can be divided across overlapping chunks.
             masked = mask_pii(markdown)
             markdown = masked.text
             for category, count in masked.counts.items():
                 pii_masked[category] = pii_masked.get(category, 0) + count
-            title = markdown_title(markdown, path.stem.replace("-", " ").title())
             title_masked = mask_pii(title)
             title = title_masked.text
             for category, count in title_masked.counts.items():
@@ -695,7 +678,7 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                 )
                 processing = Jsonb(
                     {
-                        "parser_version": PARSER_VERSION,
+                        "parser_version": "react-learn-mdx-v1",
                         "chunker_version": CHUNKER_VERSION,
                         "pii_masker": PII_VERSION,
                         "injection_detector": GUARDRAILS_VERSION,
@@ -761,8 +744,8 @@ def main() -> None:
     parser.add_argument(
         "--checkout-dir",
         type=Path,
-        default=ROOT / "data" / "raw" / "fastapi",
-        help="where to fetch the pinned upstream repository (default: ignored data/raw/fastapi)",
+        default=ROOT / "data" / "raw" / "react-docs",
+        help="where to fetch the pinned upstream repository (default: ignored data/raw/react-docs)",
     )
     parser.add_argument(
         "--source-dir",
@@ -777,7 +760,7 @@ def main() -> None:
     parser.add_argument(
         "--synthetic",
         type=Path,
-        help="ingest a validated Nimbus Cloud synthetic manifest instead of FastAPI docs",
+        help="ingest a validated Nimbus Cloud synthetic manifest instead of Learn React docs",
     )
     args = parser.parse_args()
     if args.synthetic and args.source_dir:
@@ -802,7 +785,9 @@ def main() -> None:
                 )
         else:
             source_root = checkout_pinned_source(
-                manifest["source_repository"], manifest["source_commit"], args.checkout_dir
+                manifest["source_repository"],
+                manifest["source_commit"],
+                args.checkout_dir,
             )
         report = ingest(source_root.resolve(), manifest)
         default_report = ROOT / "data" / "processed" / "corpus-ingestion-report.json"
