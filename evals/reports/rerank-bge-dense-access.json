@@ -1,0 +1,22 @@
+{
+  "corpus_id": "nimbus-cloud-synthetic",
+  "ranker": "vector",
+  "cases": 51,
+  "leaks": 0,
+  "leaks_by_persona": {
+    "guest": 0,
+    "R1": 0,
+    "R2": 0
+  },
+  "leak_details": [],
+  "expected_doc_recall": 1.0,
+  "reranker": {
+    "model": "BAAI/bge-reranker-v2-m3",
+    "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+    "device": "cpu",
+    "max_length": 8192,
+    "windowed_pairs": 0,
+    "max_observed_tokens": 785,
+    "dtype": "torch.float32"
+  }
+}

@@ -30,7 +30,8 @@ def search_bm25(connection, query, persona, limit=20):
                 FROM matches CROSS JOIN corpus GROUP BY id
             )
             SELECT c.id::text AS chunk_id, d.id::text AS document_id, c.heading, c.content,
-                   d.source_url, d.source_path, scores.rank::float8 AS score
+                   d.source_url, d.source_path, scores.rank::float8 AS score,
+                   json_build_object('audience', d.audience, 'region', d.region) AS classification
             FROM scores JOIN chunks c ON c.id = scores.id JOIN documents d ON d.id = c.document_id
             ORDER BY scores.rank DESC, d.source_path, c.ordinal LIMIT %s
             """,

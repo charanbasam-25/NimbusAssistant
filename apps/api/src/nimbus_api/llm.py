@@ -2,7 +2,7 @@
 
 import json
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -11,18 +11,26 @@ from urllib.request import Request, urlopen
 class ChatLLM:
     model: str
     base_url: str
-    api_key: str
+    api_key: str = field(repr=False)
     timeout: float = 120
+    finish_reason: str | None = field(default=None, init=False)
+    usage: dict[str, int] = field(default_factory=dict, init=False)
 
     @classmethod
     def from_env(cls):
+        base_url = os.getenv("LLM_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
+        key = os.getenv("LLM_API_KEY", "")
+        if not key and base_url == "https://api.openai.com/v1":
+            key = os.getenv("OPENAI_API_KEY", "")
         return cls(
             os.getenv("LLM_MODEL", "llama3.2:latest"),
-            os.getenv("LLM_BASE_URL", "http://127.0.0.1:11434/v1"),
-            os.getenv("LLM_API_KEY", ""),
+            base_url,
+            key,
         )
 
     def chat(self, messages: list[dict[str, str]]) -> str:
+        self.usage = {}
+        self.finish_reason = None
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -34,7 +42,22 @@ class ChatLLM:
         )
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                answer = json.load(response)["choices"][0]["message"]["content"]
+                completion = json.load(response)
+                choice = completion["choices"][0]
+                answer = choice["message"]["content"]
+                self.finish_reason = choice.get("finish_reason")
+                usage = completion.get("usage")
+                if not isinstance(usage, dict):
+                    usage = {}
+                self.usage = {
+                    k: usage[k]
+                    for k in ("prompt_tokens", "completion_tokens", "total_tokens")
+                    if isinstance(usage.get(k), int)
+                }
+                details = usage.get("prompt_tokens_details")
+                cached = details.get("cached_tokens") if isinstance(details, dict) else None
+                if isinstance(cached, int):
+                    self.usage["cached_prompt_tokens"] = cached
         except HTTPError as error:
             raise RuntimeError(f"Chat service returned HTTP {error.code}") from error
         except (URLError, TimeoutError) as error:

@@ -367,3 +367,56 @@ of the fetch-helper question is warranted to test the added explanation. Score
 whether the proposed code defines the helper inside the Effect, lists the
 reactive inputs and distinguishes dependency loops from stale responses. This
 inspection used saved passages and made no API requests.
+
+### Fetch-helper answer with reranked passages
+
+Replayed question 55840294 once with the saved MiniLM top five in order,
+GPT-4.1 (2025-04-14), v0.1, temperature 0 and the same 240-token cap.
+The local trace is `react-openai-gpt41-reranked-fetch-v01.jsonl`. The request
+used 2,815 input and 213 output tokens and finished normally in 3.82 seconds.
+
+**Assistant grade: incorrect, as in the dense replay.** The new answer
+defines a wrapper called fetchData inside the Effect, but the wrapper still
+calls the outer fetchHelper. If that helper is defined during render, it
+remains a reactive dependency omitted from the example's dependency list.
+The answer says the ignore flag prevents request loops. The cited passages
+support using the flag to discard stale responses after a request has started.
+The error persisted even with a complete output and valid citation numbers.
+
+Keep the dense baseline (13/18). Next test an instruction that asks the model to
+check each proposed fix against the cause of the problem and its own example.
+Use the original dense passages. Compare the five missed answerable cases under
+the same strict grading, then check for regressions on the previously passing
+questions and seven controls before considering a prompt change.
+
+### GPT-4.1 answer self-check
+
+Used the original five dense passages, model snapshot, temperature 0 and
+240-token cap. Appended this instruction to v0.1:
+
+> Before replying, check that every claim is supported by its cited passage, that each proposed fix addresses the cause of the problem, and that any code example actually implements the fix you describe. Remove unsupported advice.
+
+The five previously missed cases were run first. The timer (73456759) passed:
+it explained the render snapshot with passage 4 and omitted the previous
+unsupported workaround. Row count still abstained. Focus still omitted mount
+timing. The fetch helper was still called from outside the Effect and cleanup
+was credited with preventing request loops. The adjacent-elements answer
+recommended Fragment or array grouping without supporting citations for those
+choices. Strict passes on this subset rose from 0/5 to 1/5.
+
+Replayed the other 13 answerable questions and seven controls. Ten of the 13
+retained their passes. Three regressions account for the change:
+
+- **Development Effect (73931643).** Described cleanup but omitted the Strict Mode condition, generalizing the extra run to development overall.
+- **Chat scrolling (43441856).** Gave the right general approach, then hit the output cap mid-example before providing any citations.
+- **Dynamic list refs (54633690).** Described a map indexed by item ID, but the code stores the object itself as the key. Looking up the shown entries by ID would fail.
+
+On the assistant-reviewed suite the variant scored 11/18 complete and supported
+versus 13/18 for v0.1. Both correctly declined 6/7 controls; the ReactNode
+wrapper still received an unsupported diagnosis. Across the 25 requests, API
+usage was 61,761 input and 2,224 output tokens; median API latency was 2.05 s.
+Local trace: `react-openai-gpt41-selfcheck-v01.jsonl`.
+
+Keep v0.1 with dense retrieval. Since these 25 cases have been used repeatedly
+for development, evaluate the frozen configuration on fresh questions before
+estimating how well it generalizes.

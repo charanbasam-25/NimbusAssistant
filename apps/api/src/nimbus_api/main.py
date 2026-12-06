@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator
 from functools import lru_cache
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 import jwt
 import psycopg
@@ -13,6 +13,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from nimbus_api.access import Persona, persona_from_claims
+from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
     TokenSettings,
     authenticate,
@@ -21,7 +22,10 @@ from nimbus_api.auth import (
     verify_token,
 )
 from nimbus_api.config import REPOSITORY_ROOT, database_url
+from nimbus_api.dense import DenseUnavailable, search_answer_evidence, search_dense_pages
 from nimbus_api.guardrails import check_input
+from nimbus_api.llm import ChatLLM
+from nimbus_api.pii import mask_pii
 from nimbus_api.retrieval import search_chunks
 
 app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0")
@@ -88,18 +92,32 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
-class RetrievalRequest(BaseModel):
+class AnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=3, max_length=1000)
+
+
+class RetrievalRequest(AnswerRequest):
     limit: int = Field(default=5, ge=1, le=20)
+    mode: Literal["keyword", "dense"] = "keyword"
+
+
+def check_query(query: str) -> None:
+    if len(query.strip()) < 3:
+        raise HTTPException(status_code=422, detail="query must contain at least 3 characters")
+    guardrail = check_input(query)
+    if not guardrail.allowed:
+        raise HTTPException(status_code=422, detail=guardrail.reason)
 
 
 def validate_retrieval_request(request: RetrievalRequest) -> RetrievalRequest:
-    """Reject guarded queries before resolving a database connection."""
-    guardrail = check_input(request.query)
-    if not guardrail.allowed:
-        raise HTTPException(status_code=422, detail=guardrail.reason)
+    check_query(request.query)
+    return request
+
+
+def validate_answer_request(request: AnswerRequest) -> AnswerRequest:
+    check_query(request.query)
     return request
 
 
@@ -150,7 +168,35 @@ def retrieve(
     """Search only the evidence visible to the verified caller's persona."""
     try:
         persona = persona_from_claims(claims)
-        results = search_chunks(connection, request.query, persona, request.limit)
+        query = request.query
+        if request.mode == "dense":
+            query = mask_pii(query).text
+            results = search_dense_pages(connection, query, persona, request.limit)
+        else:
+            results = search_chunks(connection, query, persona, request.limit)
+    except DenseUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    return {"query": request.query, "persona": persona, "results": results}
+    return {"query": query, "persona": persona, "results": results}
+
+
+@app.post("/v1/answers", tags=["answers"])
+def answer(
+    request: Annotated[AnswerRequest, Depends(validate_answer_request)],
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+    connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
+    llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
+) -> dict[str, Any]:
+    """Use access-scoped dense evidence and release a citation-checked response."""
+    query = mask_pii(request.query).text
+    persona = persona_from_claims(claims)
+    try:
+        passages = search_answer_evidence(connection, query, persona)
+    except DenseUnavailable as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    try:
+        result = generate_answer(llm, query, passages, persona)
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail="Answer model unavailable") from error
+    return {"persona": persona, **public_answer(result)}

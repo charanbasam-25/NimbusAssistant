@@ -1,0 +1,108 @@
+NIMBUS — BUILD FROM A FRESH CHECKOUT
+====================================
+
+Purpose
+-------
+This is the build handoff for the Nimbus Support Assistant in this repository.
+It tells a coding assistant how to set up and start the project. It does not
+contain the application source code. The repository files listed below must
+also be available in the workspace. In the current workspace, they are already
+present.
+
+Project contents
+----------------
+- FastAPI service: apps/api/src/nimbus_api/
+- API migrations and tests: apps/api/migrations/ and apps/api/tests/
+- Python dependencies: apps/api/pyproject.toml and apps/api/uv.lock
+- PostgreSQL/pgvector, Redis, Prometheus and Grafana: compose.yaml
+- Synthetic documents: data/synthetic/
+- Corpus ingestion and evaluation: evals/ and scripts/
+- Setup and project notes: README.md, apps/api/README.md, docs/, evals/README.md
+- Environment-variable template: .env.example
+
+Prerequisites
+-------------
+- Python 3.12 (the API requires >=3.12,<3.13)
+- uv
+- Docker Desktop or Docker Engine with Docker Compose v2
+- Ollama for local embeddings and local answer generation
+- Internet access for the initial pinned React documentation import and model
+  downloads. An existing pinned checkout can be used offline as described below.
+
+Do not transfer or commit .env, secrets/, private keys, API tokens, or real
+customer data. Make a local .env from .env.example and set fresh development
+passwords. The example file is safe to transfer; it contains placeholders.
+
+Build and initialize (run commands from the repository root)
+------------------------------------------------------------
+1. Create .env by copying .env.example. Replace the development-only database
+   and Grafana passwords with local values.
+
+2. Install the locked Python environment:
+   uv sync --project apps/api --all-groups
+
+3. Start PostgreSQL with pgvector:
+   docker compose up -d postgres
+
+4. Create local JWT signing keys (the script refuses to overwrite existing
+   keys):
+   uv run --project apps/api python scripts/generate_jwt_keys.py
+
+5. Apply database migrations:
+   cd apps/api
+   uv run alembic upgrade head
+   cd ..
+
+6. Start Ollama, then download the embedding model:
+   ollama pull bge-m3:567m
+
+7. Import the pinned React documentation, synthetic Nimbus documents, and
+   generate embeddings:
+   uv run --project apps/api python evals/ingest_corpus.py --all
+
+   If the pinned React source was already checked out at data/raw/react-docs,
+   use:
+   uv run --project apps/api python evals/ingest_corpus.py --all --source-dir data/raw/react-docs
+
+Run the API
+-----------
+For local answer generation, download the configured chat model:
+   ollama pull llama3.2:latest
+
+Then start the service from the repository root:
+   uv run --project apps/api uvicorn nimbus_api.main:app --host 127.0.0.1 --port 8000
+
+The default local LLM settings are in .env.example. The API's liveness endpoint
+is http://127.0.0.1:8000/health/live. API setup and request examples are in
+apps/api/README.md. An optional hosted model configuration is documented there;
+credentials should be entered locally and never included in a transferred
+handoff file.
+
+Optional services
+-----------------
+compose.yaml also defines Redis, Prometheus, and Grafana. Start them with
+`docker compose up -d` when those services are needed. Ports and local Grafana
+credentials are configured through .env.example and .env.
+
+Troubleshooting handoff
+-----------------------
+If setup fails, include the exact command, complete error output, OS, Python
+version, uv version, Docker version, and whether Ollama is running. Redact
+passwords, tokens, private keys, and any customer data. Start with
+apps/api/README.md and evals/README.md for detailed pipeline notes.
+
+For another laptop or a fresh Codex workspace
+---------------------------------------------
+Transfer this handoff together with the repository source. If transfer is
+limited to five text files, bundle source contents into text files and mark
+every file with its full relative path, for example:
+
+===== FILE: apps/api/src/nimbus_api/main.py =====
+[exact file contents]
+
+Include the files under apps/api/src/, apps/api/migrations/, data/, evals/,
+scripts/, infra/, docs/, plus compose.yaml, dependency files, and README files.
+Do not include generated caches, virtual environments, .env, secrets/, or
+private credentials. If the project source is already present in the target
+workspace, this handoff file and the office laptop's changed files or build
+logs are enough.

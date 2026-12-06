@@ -1,0 +1,752 @@
+{
+  "review": "assistant-reviewed, strict complete answer with supporting cited evidence; appropriate abstention scored separately",
+  "datasets_sha256": {
+    "retrieval_assistant.jsonl": "46e0772c7bc3655e28a240d1d85745f83cc441779ccf0ace7ea7defb60d2f157",
+    "unanswerable_assistant.jsonl": "e3f5096160d40dea937d28472f71f7642cb96ac0b61038f40c338d33cbd2eff6",
+    "react-fresh-09.jsonl": "1fd891896378cfdaafd629989337406907b36dc34315e91dfa77b58f02378796"
+  },
+  "runs": {
+    "development_five_pages": {
+      "private_trace_id": "21a795accd31435b87acd9cbe9f53aad",
+      "generator": "gpt-4.1-2025-04-14",
+      "selection": "five distinct pages",
+      "prompt": "learn-react-v0.1",
+      "complete_supported": 13,
+      "correct_abstentions": 6,
+      "latency_p50_ms": 1553,
+      "latency_p95_ms": 1944.8,
+      "cases": [
+        {
+          "id": "real-so-73456759",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 4354,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-68887710",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1917,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-71802544",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1650,
+          "source_count": 5,
+          "review_note": "Missing explicit keyed Fragment syntax"
+        },
+        {
+          "id": "real-so-73931643",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1945,
+          "source_count": 5,
+          "review_note": "Missing Strict Mode qualification"
+        },
+        {
+          "id": "real-so-22876978",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1944,
+          "source_count": 5,
+          "review_note": "No step converts the numeric count into rows"
+        },
+        {
+          "id": "real-so-31048953",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1598,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-28889826",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1424,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-29810914",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1461,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-55840294",
+          "grade": "miss",
+          "status": "withheld",
+          "latency_ms": 1837,
+          "source_count": 5,
+          "review_note": "No supported fix for the unstable helper"
+        },
+        {
+          "id": "real-so-43040721",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1768,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-35537229",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1539,
+          "source_count": 5,
+          "review_note": "Omits passing an update handler to the child"
+        },
+        {
+          "id": "real-so-31284169",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1724,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-43441856",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1374,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-56871384",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1135,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-53650468",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1557,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-33846682",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1694,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-54633690",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1196,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-36326612",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1553,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-62861269",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 861,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-53688899",
+          "grade": "unsupported_answer",
+          "status": "answered",
+          "latency_ms": 1681,
+          "source_count": 5,
+          "review_note": "ReactNode definition does not establish the wrapper diagnosis"
+        },
+        {
+          "id": "real-so-63124161",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1245,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-29685421",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1026,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-52783144",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1022,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-60147499",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1089,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-64625050",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 927,
+          "source_count": 5
+        }
+      ]
+    },
+    "development_extra_passages": {
+      "private_trace_id": "238c0c2ef34945e1a2ef5cb98e3bb013",
+      "generator": "gpt-4.1-2025-04-14",
+      "selection": "five distinct pages plus up to two siblings",
+      "prompt": "learn-react-v0.1",
+      "complete_supported": 15,
+      "correct_abstentions": 6,
+      "latency_p50_ms": 1501,
+      "latency_p95_ms": 1933.4,
+      "cases": [
+        {
+          "id": "real-so-73456759",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1851,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-68887710",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1501,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-71802544",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1740,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-73931643",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1944,
+          "source_count": 6,
+          "review_note": "Missing Strict Mode qualification"
+        },
+        {
+          "id": "real-so-22876978",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1632,
+          "source_count": 6,
+          "review_note": "No step converts the numeric count into rows"
+        },
+        {
+          "id": "real-so-31048953",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1171,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-28889826",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1501,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-29810914",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1535,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-55840294",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1943,
+          "source_count": 6,
+          "review_note": "No supported fix for the unstable helper"
+        },
+        {
+          "id": "real-so-43040721",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1791,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-35537229",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1895,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-31284169",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1637,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-43441856",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1746,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-56871384",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1327,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-53650468",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1438,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-33846682",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1530,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-54633690",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1229,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-36326612",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1490,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-62861269",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 942,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-53688899",
+          "grade": "unsupported_answer",
+          "status": "answered",
+          "latency_ms": 1678,
+          "source_count": 6,
+          "review_note": "ReactNode definition does not establish the wrapper diagnosis"
+        },
+        {
+          "id": "real-so-63124161",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 888,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-29685421",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1097,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-52783144",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 838,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-60147499",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 828,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-64625050",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 879,
+          "source_count": 5
+        }
+      ]
+    },
+    "development_final": {
+      "private_trace_id": "71ed64d9b86c4f52924db4a9f7141d67",
+      "generator": "gpt-4.1-2025-04-14",
+      "selection": "five distinct pages plus up to two siblings",
+      "prompt": "learn-react-v0.1",
+      "complete_supported": 14,
+      "correct_abstentions": 6,
+      "latency_p50_ms": 1511,
+      "latency_p95_ms": 1923.0,
+      "cases": [
+        {
+          "id": "real-so-73456759",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1772,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-68887710",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1924,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-71802544",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1503,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-73931643",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1892,
+          "source_count": 6,
+          "review_note": "Missing Strict Mode qualification"
+        },
+        {
+          "id": "real-so-22876978",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1859,
+          "source_count": 6,
+          "review_note": "No step converts the numeric count into rows"
+        },
+        {
+          "id": "real-so-31048953",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1511,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-28889826",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1698,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-29810914",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1464,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-55840294",
+          "grade": "miss",
+          "status": "withheld",
+          "latency_ms": 1919,
+          "source_count": 6,
+          "review_note": "No supported fix for the unstable helper"
+        },
+        {
+          "id": "real-so-43040721",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1872,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-35537229",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 2491,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-31284169",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1713,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-43441856",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1528,
+          "source_count": 7,
+          "review_note": "The cited passages support scrolling and flushSync, but omit the React 18 version qualification"
+        },
+        {
+          "id": "real-so-56871384",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1190,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-53650468",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1314,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-33846682",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1625,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-54633690",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1084,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-36326612",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1422,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-62861269",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 871,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-53688899",
+          "grade": "unsupported_answer",
+          "status": "answered",
+          "latency_ms": 1705,
+          "source_count": 6,
+          "review_note": "ReactNode definition does not establish the wrapper diagnosis"
+        },
+        {
+          "id": "real-so-63124161",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 967,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-29685421",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 971,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-52783144",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 784,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-60147499",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1130,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-64625050",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 912,
+          "source_count": 5
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 71571,
+        "completion_tokens": 2453,
+        "total_tokens": 74024,
+        "cached_prompt_tokens": 42368
+      }
+    },
+    "pilot_five_pages": {
+      "private_trace_id": "c2238f25e8844c5d892b5736cea05784",
+      "generator": "gpt-4.1-2025-04-14",
+      "selection": "five distinct pages",
+      "prompt": "learn-react-v0.1",
+      "complete_supported": 2,
+      "correct_abstentions": 3,
+      "latency_p50_ms": 1433,
+      "latency_p95_ms": 1934.8,
+      "cases": [
+        {
+          "id": "real-so-27991366",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 2068,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-29280445",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1433,
+          "source_count": 5,
+          "review_note": "Cited passages show fixed property names and immutable copying, but omit computed keys"
+        },
+        {
+          "id": "real-so-36426521",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1238,
+          "source_count": 5,
+          "review_note": "Omits import syntax and local naming"
+        },
+        {
+          "id": "real-so-21668025",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1563,
+          "source_count": 5,
+          "review_note": "Omits why the quoted attribute is literal"
+        },
+        {
+          "id": "real-so-42522515",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1735,
+          "source_count": 5,
+          "review_note": "Omits the callback for reporting changes to the parent"
+        },
+        {
+          "id": "real-so-54002792",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1519,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-51069552",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1096,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-49162311",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1069,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-37571418",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 991,
+          "source_count": 5
+        }
+      ]
+    },
+    "pilot_final": {
+      "private_trace_id": "c816dc32b84647f180fd65739a47bce3",
+      "generator": "gpt-4.1-2025-04-14",
+      "selection": "five distinct pages plus up to two siblings",
+      "prompt": "learn-react-v0.1",
+      "complete_supported": 5,
+      "correct_abstentions": 3,
+      "latency_p50_ms": 1534,
+      "latency_p95_ms": 2032.2,
+      "cases": [
+        {
+          "id": "real-so-27991366",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 2295,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-29280445",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1534,
+          "source_count": 7
+        },
+        {
+          "id": "real-so-36426521",
+          "grade": "miss",
+          "status": "answered",
+          "latency_ms": 1638,
+          "source_count": 6,
+          "review_note": "Correct import advice; cited passages 1 and 5 do not support the arbitrary local name"
+        },
+        {
+          "id": "real-so-21668025",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1538,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-42522515",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1571,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-54002792",
+          "grade": "supported",
+          "status": "answered",
+          "latency_ms": 1499,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-51069552",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 1125,
+          "source_count": 6
+        },
+        {
+          "id": "real-so-49162311",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 877,
+          "source_count": 5
+        },
+        {
+          "id": "real-so-37571418",
+          "grade": "correct_abstention",
+          "status": "abstained",
+          "latency_ms": 893,
+          "source_count": 5
+        }
+      ],
+      "usage": {
+        "prompt_tokens": 22769,
+        "completion_tokens": 886,
+        "total_tokens": 23655
+      }
+    }
+  }
+}

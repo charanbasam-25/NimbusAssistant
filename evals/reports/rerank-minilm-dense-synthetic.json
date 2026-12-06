@@ -1,0 +1,485 @@
+{
+  "baseline": "bge_m3_dense_cosine",
+  "candidate_chunks": 20,
+  "code_example_summary": {
+    "hit_at_k": 0.8888888888888888,
+    "questions": 9
+  },
+  "dataset": "evals/datasets/retrieval.jsonl",
+  "embedding_spec": {
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024,
+    "model": "bge-m3:567m"
+  },
+  "k": 5,
+  "query_mode": "vector",
+  "rerank_latency_ms": {
+    "p50": 2958.2186249972438,
+    "p95": 4388.679266002873
+  },
+  "reranker": {
+    "device": "cpu",
+    "dtype": "torch.float64",
+    "max_length": 512,
+    "max_observed_tokens": 783,
+    "model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "revision": "233902d25c440f23af6f7d6e94d2946bac0bee0a",
+    "windowed_pairs": 158
+  },
+  "results": [
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "state-as-a-snapshot.md": 1
+      },
+      "gold_page_ranks_before": {
+        "state-as-a-snapshot.md": 1
+      },
+      "id": "react-synthetic-001",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2857.418792002136,
+      "retrieved_source_paths": [
+        "state-as-a-snapshot.md",
+        "adding-interactivity.md",
+        "state-a-components-memory.md",
+        "choosing-the-state-structure.md",
+        "updating-objects-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "sharing-state-between-components.md": 1
+      },
+      "gold_page_ranks_before": {
+        "sharing-state-between-components.md": 2
+      },
+      "id": "react-synthetic-002",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2956.1167499996372,
+      "retrieved_source_paths": [
+        "sharing-state-between-components.md",
+        "managing-state.md",
+        "tutorial-tic-tac-toe.md",
+        "updating-arrays-in-state.md",
+        "updating-objects-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "conditional-rendering.md": 2
+      },
+      "gold_page_ranks_before": {
+        "conditional-rendering.md": 1
+      },
+      "id": "react-synthetic-003",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 1662.1931249974295,
+      "retrieved_source_paths": [
+        "describing-the-ui.md",
+        "conditional-rendering.md",
+        "index.md",
+        "javascript-in-jsx-with-curly-braces.md",
+        "writing-markup-with-jsx.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "passing-props-to-a-component.md": 2
+      },
+      "gold_page_ranks_before": {
+        "passing-props-to-a-component.md": 2
+      },
+      "id": "react-synthetic-004",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2384.9882089998573,
+      "retrieved_source_paths": [
+        "passing-data-deeply-with-context.md",
+        "passing-props-to-a-component.md",
+        "describing-the-ui.md",
+        "responding-to-events.md",
+        "tutorial-tic-tac-toe.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "passing-data-deeply-with-context.md": 1
+      },
+      "gold_page_ranks_before": {
+        "passing-data-deeply-with-context.md": 1
+      },
+      "id": "react-synthetic-005",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3149.213458003942,
+      "retrieved_source_paths": [
+        "passing-data-deeply-with-context.md",
+        "scaling-up-with-reducer-and-context.md",
+        "managing-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "synchronizing-with-effects.md": 1
+      },
+      "gold_page_ranks_before": {
+        "synchronizing-with-effects.md": 1
+      },
+      "id": "react-synthetic-006",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2571.7255839990685,
+      "retrieved_source_paths": [
+        "synchronizing-with-effects.md",
+        "escape-hatches.md",
+        "lifecycle-of-reactive-effects.md",
+        "you-might-not-need-an-effect.md",
+        "removing-effect-dependencies.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-007",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3946.7779160040664,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "describing-the-ui.md",
+        "javascript-in-jsx-with-curly-braces.md",
+        "keeping-components-pure.md",
+        "passing-props-to-a-component.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-008",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2597.027124997112,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "tutorial-tic-tac-toe.md",
+        "describing-the-ui.md",
+        "preserving-and-resetting-state.md",
+        "index.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-009",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2583.6577500012936,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "conditional-rendering.md",
+        "describing-the-ui.md",
+        "index.md",
+        "choosing-the-state-structure.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-010",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3773.883959001978,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "rendering-lists.md",
+        "describing-the-ui.md",
+        "adding-interactivity.md",
+        "updating-objects-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-011",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3266.056667001976,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "adding-interactivity.md",
+        "rendering-lists.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 2
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-012",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 2958.2186249972438,
+      "retrieved_source_paths": [
+        "sharing-state-between-components.md",
+        "updating-arrays-in-state.md",
+        "you-might-not-need-an-effect.md",
+        "choosing-the-state-structure.md",
+        "rendering-lists.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "id": "react-synthetic-013",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3433.9837079969584,
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md",
+        "state-as-a-snapshot.md",
+        "index.md",
+        "preserving-and-resetting-state.md",
+        "separating-events-from-effects.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 3
+      },
+      "id": "react-synthetic-014",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 5419.782416000089,
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md",
+        "separating-events-from-effects.md",
+        "state-as-a-snapshot.md",
+        "synchronizing-with-effects.md",
+        "adding-interactivity.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 2
+      },
+      "id": "react-synthetic-015",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 3240.117500004999,
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md",
+        "adding-interactivity.md",
+        "choosing-the-state-structure.md",
+        "state-a-components-memory.md",
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "general"
+    }
+  ],
+  "summary": {
+    "overall": {
+      "mrr": 0.9,
+      "ndcg_at_k": 0.9261859507142916,
+      "questions": 15,
+      "recall_at_k": 1.0
+    },
+    "provenance:synthetic": {
+      "mrr": 0.9,
+      "ndcg_at_k": 0.9261859507142916,
+      "questions": 15,
+      "recall_at_k": 1.0
+    },
+    "slice:general": {
+      "mrr": 0.9166666666666666,
+      "ndcg_at_k": 0.9384882922619096,
+      "questions": 6,
+      "recall_at_k": 1.0
+    },
+    "slice:short_query": {
+      "mrr": 0.8888888888888888,
+      "ndcg_at_k": 0.9179843896825461,
+      "questions": 9,
+      "recall_at_k": 1.0
+    }
+  }
+}

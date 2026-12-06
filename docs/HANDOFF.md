@@ -1,6 +1,6 @@
 # Nimbus progress checklist
 
-Updated 2026-12-02. **Current stage: evaluating answers from the local React documentation assistant.** Search is working. GPT-4.1 improved answers on questions with direct evidence. The full assistant-reviewed comparison is complete. GPT-4.1 answered 13/18 answerable questions fully with supporting citations.
+Updated 2026-12-05. **Current stage: ingestion, retrieval and cited answers work end to end through the API.** The final hosted check produced 14/18 supported React answers and six correct abstentions on seven controls. The separate pilot scored 5/6 and 3/3. [Run the pipeline](../apps/api/README.md) · [Decisions and remaining errors](../evals/reports/serving-pipeline.md)
 
 ## Completed steps
 
@@ -26,9 +26,21 @@ Updated 2026-12-02. **Current stage: evaluating answers from the local React doc
 
 - [x] **14. Review alternate evidence for the original misses.** Row count still lacks the loop and focus still lacks mount timing. The fetch-helper prompt combines a working local-helper example with an explanation of unstable dependencies. [Three-case review](../evals/reports/react-answers-25.md#alternate-evidence-for-the-three-original-misses)
 
+- [x] **15. Replay the fetch-helper question.** The reranked answer still called the outer helper and credited cleanup with preventing the request loop. Kept dense ordering. [Answer review](../evals/reports/react-answers-25.md#fetch-helper-answer-with-reranked-passages)
+
+- [x] **16. Test the answer self-check.** One miss was fixed, three earlier passes regressed and correct abstentions stayed at 6/7. Kept v0.1 (13/18 versus 11/18). [Full regression review](../evals/reports/react-answers-25.md#gpt-41-answer-self-check)
+
+- [x] **17. Evaluate the frozen system on fresh questions.** On nine previously unused post IDs, GPT-4.1 gave four complete, supported answers out of six and declined all three controls. [Fresh pilot grades](../evals/reports/react-fresh-09.md)
+
+- [x] **18. Compare pinned cross-encoders with aligned page selection.** Dense + BGE missed the MRR gate. Hybrid + BGE met it on the 18 assistant-reviewed questions (0.7778 MRR, 0.9444 recall), with 15.80 s p95 reranking latency. Kept dense as the baseline. All three reranked access configurations returned zero leaks. [Results, ranks and latency](../evals/reports/rerank-comparison.md)
+
+- [x] **19. Check hybrid + BGE on frozen pilot questions.** On six answerable cases, MRR improved but recall@5 fell to 0.7500 from 0.8333. Kept dense for serving. [Fresh rank comparison](../evals/reports/serving-fresh-rankers.json)
+- [x] **20. Complete ingestion and serve grounded answers.** Verified a cold build and repeat import, added signed-persona answer generation and dense search, and tested all selected prompt passages in 51 access cases. [Pipeline acceptance](../evals/reports/serving-pipeline.md)
+- [x] **21. Compare answer contexts on both frozen sets.** Adding up to two high-ranking sibling passages improved the strict answer count. Kept the existing chunker and v0.1 prompt. [Per-case grades](../evals/reports/serving-answer-grades.json)
+
 ## Next step
 
-- [ ] **15. Replay the fetch-helper question with its five reranked passages.** Compare the explanation and actual code against the saved GPT-4.1 dense answer, using the same prompt and model. Check helper placement, dependencies and cleanup.
+- [ ] **22. Validate on previously unused questions and representative traffic.** Include regional policies and unsupported diagnoses. Check citation support, latency and uncached cost before setting a production target.
 
 ## How to check or record a step
 

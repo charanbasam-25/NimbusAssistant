@@ -1,0 +1,871 @@
+{
+  "baseline": "bge_m3_dense_cosine",
+  "candidate_chunks": 20,
+  "code_example_summary": {
+    "hit_at_k": 0.7777777777777778,
+    "questions": 9
+  },
+  "dataset": "evals/datasets/retrieval.jsonl",
+  "embedding_spec": {
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024,
+    "model": "bge-m3:567m"
+  },
+  "k": 5,
+  "query_mode": "vector",
+  "results": [
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "d0dd2548-01a3-4a9e-900e-5124dfb9ae15",
+          "source_path": "state-as-a-snapshot.md"
+        },
+        {
+          "chunk_id": "afa8a0cf-4687-487f-ae46-48a8b8326423",
+          "source_path": "adding-interactivity.md"
+        },
+        {
+          "chunk_id": "7133e8e7-ac01-42d9-87ce-7e92170120df",
+          "source_path": "state-a-components-memory.md"
+        },
+        {
+          "chunk_id": "3aecc7ab-cdc2-459d-b2ab-424eefd6f9c6",
+          "source_path": "updating-objects-in-state.md"
+        },
+        {
+          "chunk_id": "0a5c4ce9-2d98-4ace-a557-f51fa4235557",
+          "source_path": "choosing-the-state-structure.md"
+        },
+        {
+          "chunk_id": "826c124a-e5e9-4bca-90a5-438e42e85e52",
+          "source_path": "state-as-a-snapshot.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "state-as-a-snapshot.md": 1
+      },
+      "gold_page_ranks_before": {
+        "state-as-a-snapshot.md": 1
+      },
+      "id": "react-synthetic-001",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "state-as-a-snapshot.md",
+        "adding-interactivity.md",
+        "state-a-components-memory.md",
+        "updating-objects-in-state.md",
+        "choosing-the-state-structure.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "47d7367b-4df4-4be6-8bb0-9e2c3ee87ac7",
+          "source_path": "tutorial-tic-tac-toe.md"
+        },
+        {
+          "chunk_id": "5d7306a2-bb65-4e99-ae19-8cdc5e0182c7",
+          "source_path": "sharing-state-between-components.md"
+        },
+        {
+          "chunk_id": "3aecc7ab-cdc2-459d-b2ab-424eefd6f9c6",
+          "source_path": "updating-objects-in-state.md"
+        },
+        {
+          "chunk_id": "6b0dbfdb-538c-46ca-a6bb-26f0f753f831",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "f2668fbf-26f5-4863-b10c-674022e0e7ec",
+          "source_path": "managing-state.md"
+        },
+        {
+          "chunk_id": "4100b065-3c62-4ce2-8272-205bdb849555",
+          "source_path": "tutorial-tic-tac-toe.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "sharing-state-between-components.md": 2
+      },
+      "gold_page_ranks_before": {
+        "sharing-state-between-components.md": 2
+      },
+      "id": "react-synthetic-002",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "tutorial-tic-tac-toe.md",
+        "sharing-state-between-components.md",
+        "updating-objects-in-state.md",
+        "updating-arrays-in-state.md",
+        "managing-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "18f600ff-876b-43e0-b542-6464c9ca7ab4",
+          "source_path": "conditional-rendering.md"
+        },
+        {
+          "chunk_id": "bcca0996-629b-4aa5-9f1b-fd9e809f1f2a",
+          "source_path": "describing-the-ui.md"
+        },
+        {
+          "chunk_id": "512114ea-fb51-4eb4-88b0-9e127fded794",
+          "source_path": "index.md"
+        },
+        {
+          "chunk_id": "9efaff3b-3e85-433a-8ea1-eba01b5ad8b8",
+          "source_path": "writing-markup-with-jsx.md"
+        },
+        {
+          "chunk_id": "d53e15ee-eb6f-4465-af13-83af3c7ed52e",
+          "source_path": "preserving-and-resetting-state.md"
+        },
+        {
+          "chunk_id": "a24aed8e-7ede-4b14-8553-b490bf170940",
+          "source_path": "conditional-rendering.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "conditional-rendering.md": 1
+      },
+      "gold_page_ranks_before": {
+        "conditional-rendering.md": 1
+      },
+      "id": "react-synthetic-003",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "conditional-rendering.md",
+        "describing-the-ui.md",
+        "index.md",
+        "writing-markup-with-jsx.md",
+        "preserving-and-resetting-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "b99cdff9-8909-493d-84c5-359795a3fd36",
+          "source_path": "passing-data-deeply-with-context.md"
+        },
+        {
+          "chunk_id": "4f7e7fc5-a611-45d9-b69d-d32382aec9e6",
+          "source_path": "passing-props-to-a-component.md"
+        },
+        {
+          "chunk_id": "15fbe134-6aba-45d7-8f63-21765c8ca638",
+          "source_path": "describing-the-ui.md"
+        },
+        {
+          "chunk_id": "7255fc55-dc29-435b-a627-94e54b375abf",
+          "source_path": "responding-to-events.md"
+        },
+        {
+          "chunk_id": "2f85471b-747a-4a28-9e30-9d81cb39e540",
+          "source_path": "tutorial-tic-tac-toe.md"
+        },
+        {
+          "chunk_id": "da0449f5-96fc-46d2-af41-084c22f8e389",
+          "source_path": "passing-props-to-a-component.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "passing-props-to-a-component.md": 2
+      },
+      "gold_page_ranks_before": {
+        "passing-props-to-a-component.md": 2
+      },
+      "id": "react-synthetic-004",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "passing-data-deeply-with-context.md",
+        "passing-props-to-a-component.md",
+        "describing-the-ui.md",
+        "responding-to-events.md",
+        "tutorial-tic-tac-toe.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "da64d9ba-783c-4326-b417-c5e08dcb394d",
+          "source_path": "passing-data-deeply-with-context.md"
+        },
+        {
+          "chunk_id": "fc862a9d-9a60-435d-a821-5c4f2d2f45c7",
+          "source_path": "scaling-up-with-reducer-and-context.md"
+        },
+        {
+          "chunk_id": "65766201-b402-45b6-aa15-3d561b777ff5",
+          "source_path": "managing-state.md"
+        },
+        {
+          "chunk_id": "0ae30541-2b0a-4ac6-937a-8fb5c632e9c1",
+          "source_path": "passing-data-deeply-with-context.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "passing-data-deeply-with-context.md": 1
+      },
+      "gold_page_ranks_before": {
+        "passing-data-deeply-with-context.md": 1
+      },
+      "id": "react-synthetic-005",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "passing-data-deeply-with-context.md",
+        "scaling-up-with-reducer-and-context.md",
+        "managing-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "bcef1bfe-1d6e-4bf5-a7a3-5f234fbfd11f",
+          "source_path": "synchronizing-with-effects.md"
+        },
+        {
+          "chunk_id": "104a31c3-ce98-4389-98e0-04a353a0c484",
+          "source_path": "escape-hatches.md"
+        },
+        {
+          "chunk_id": "5d088e66-cc62-4dfd-8a2c-2e8596a8718e",
+          "source_path": "you-might-not-need-an-effect.md"
+        },
+        {
+          "chunk_id": "9fc38758-f951-4c06-bc21-2e56f66c8bf8",
+          "source_path": "removing-effect-dependencies.md"
+        },
+        {
+          "chunk_id": "5d503cee-610d-4eb7-8461-f60978171bdc",
+          "source_path": "lifecycle-of-reactive-effects.md"
+        },
+        {
+          "chunk_id": "617ca9c7-59d0-43b3-a313-9f8912f8e02c",
+          "source_path": "synchronizing-with-effects.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "synchronizing-with-effects.md": 1
+      },
+      "gold_page_ranks_before": {
+        "synchronizing-with-effects.md": 1
+      },
+      "id": "react-synthetic-006",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "synchronizing-with-effects.md",
+        "escape-hatches.md",
+        "you-might-not-need-an-effect.md",
+        "removing-effect-dependencies.md",
+        "lifecycle-of-reactive-effects.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "84248433-9579-46d0-ad11-7c4165c7c1d2",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "92d90335-8660-43ea-983d-d4a8fdedb058",
+          "source_path": "keeping-components-pure.md"
+        },
+        {
+          "chunk_id": "65fb5c19-bf76-4609-bb58-9bf43681435f",
+          "source_path": "render-and-commit.md"
+        },
+        {
+          "chunk_id": "3f1db627-5c67-4a46-befc-c26db93eb522",
+          "source_path": "javascript-in-jsx-with-curly-braces.md"
+        },
+        {
+          "chunk_id": "15d5ccc5-19e2-4b62-97a5-1d78df14052e",
+          "source_path": "understanding-your-ui-as-a-tree.md"
+        },
+        {
+          "chunk_id": "4406e94c-61a6-46ee-b9b4-b470699c03d8",
+          "source_path": "keeping-components-pure.md"
+        },
+        {
+          "chunk_id": "0859f6c2-dee6-430b-95ae-eb15253515b4",
+          "source_path": "rendering-lists.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-007",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "keeping-components-pure.md",
+        "render-and-commit.md",
+        "javascript-in-jsx-with-curly-braces.md",
+        "understanding-your-ui-as-a-tree.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "84248433-9579-46d0-ad11-7c4165c7c1d2",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "e2284148-8544-40ea-991e-b8e433d876b4",
+          "source_path": "index.md"
+        },
+        {
+          "chunk_id": "7192ffda-7802-4c5b-875b-595562a3420b",
+          "source_path": "describing-the-ui.md"
+        },
+        {
+          "chunk_id": "dbebd1e5-f09e-4b45-b238-30e72e8748ed",
+          "source_path": "preserving-and-resetting-state.md"
+        },
+        {
+          "chunk_id": "1ee74246-448a-4a74-a9b5-930e3ec940d4",
+          "source_path": "tutorial-tic-tac-toe.md"
+        },
+        {
+          "chunk_id": "0859f6c2-dee6-430b-95ae-eb15253515b4",
+          "source_path": "rendering-lists.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-008",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "index.md",
+        "describing-the-ui.md",
+        "preserving-and-resetting-state.md",
+        "tutorial-tic-tac-toe.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "84248433-9579-46d0-ad11-7c4165c7c1d2",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "e2284148-8544-40ea-991e-b8e433d876b4",
+          "source_path": "index.md"
+        },
+        {
+          "chunk_id": "3492e264-4e40-4366-b7cf-b8a9771853c3",
+          "source_path": "conditional-rendering.md"
+        },
+        {
+          "chunk_id": "ba2e04af-084c-4189-8f2c-3986b4332e31",
+          "source_path": "sharing-state-between-components.md"
+        },
+        {
+          "chunk_id": "392db44f-2513-4653-88d4-0b535614e18e",
+          "source_path": "describing-the-ui.md"
+        },
+        {
+          "chunk_id": "f725e98e-4d0b-4a42-b2bc-9ba710e77474",
+          "source_path": "rendering-lists.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "rendering-lists.md#example-22",
+        "rendering-lists.md#example-52"
+      ],
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "react-synthetic-009",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "index.md",
+        "conditional-rendering.md",
+        "sharing-state-between-components.md",
+        "describing-the-ui.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "21f8de77-5120-4e5f-87f3-f7d7caa8a886",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "c87b2816-75d7-47e9-8794-f7269c0dbee8",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "97506d4b-5592-4726-9ff2-b294a7f6edf4",
+          "source_path": "adding-interactivity.md"
+        },
+        {
+          "chunk_id": "392db44f-2513-4653-88d4-0b535614e18e",
+          "source_path": "describing-the-ui.md"
+        },
+        {
+          "chunk_id": "0a58a917-70d1-4cff-a778-5ead290975d4",
+          "source_path": "updating-objects-in-state.md"
+        },
+        {
+          "chunk_id": "2f71053b-f86c-412c-a81c-0b7726f07bdf",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "5548ea7f-d7fe-49f9-a5d0-1061ee8fa62f",
+          "source_path": "rendering-lists.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-010",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "rendering-lists.md",
+        "adding-interactivity.md",
+        "describing-the-ui.md",
+        "updating-objects-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "21f8de77-5120-4e5f-87f3-f7d7caa8a886",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "87202c45-be98-48ae-9d91-e1a3f4dad886",
+          "source_path": "adding-interactivity.md"
+        },
+        {
+          "chunk_id": "5548ea7f-d7fe-49f9-a5d0-1061ee8fa62f",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "2f71053b-f86c-412c-a81c-0b7726f07bdf",
+          "source_path": "updating-arrays-in-state.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-011",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "adding-interactivity.md",
+        "rendering-lists.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "21f8de77-5120-4e5f-87f3-f7d7caa8a886",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "118e2d4d-d178-419d-ae53-39f3e462a8c9",
+          "source_path": "sharing-state-between-components.md"
+        },
+        {
+          "chunk_id": "512d5a1f-006f-4c8e-ab98-cdaf2f9be701",
+          "source_path": "choosing-the-state-structure.md"
+        },
+        {
+          "chunk_id": "8408835f-c961-45ae-9323-40a6bbf81c59",
+          "source_path": "rendering-lists.md"
+        },
+        {
+          "chunk_id": "23f22cc8-5838-4ffe-ba8e-ef3ba1015784",
+          "source_path": "you-might-not-need-an-effect.md"
+        },
+        {
+          "chunk_id": "91529eb7-8597-43c1-adc0-a453d3935603",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "db62090a-d307-43af-9e12-56b7a78c3571",
+          "source_path": "choosing-the-state-structure.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "updating-arrays-in-state.md#example-7",
+        "updating-arrays-in-state.md#example-8"
+      ],
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "react-synthetic-012",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "sharing-state-between-components.md",
+        "choosing-the-state-structure.md",
+        "rendering-lists.md",
+        "you-might-not-need-an-effect.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "43b26ab7-578c-4f18-86f1-23ac05b7cca8",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        },
+        {
+          "chunk_id": "05e5f0f7-fb96-40cf-ab76-244684ea7f58",
+          "source_path": "synchronizing-with-effects.md"
+        },
+        {
+          "chunk_id": "de9ba1bd-60dd-438c-9e96-fcd734c6e41d",
+          "source_path": "preserving-and-resetting-state.md"
+        },
+        {
+          "chunk_id": "3fa53c17-6cf0-4599-90d9-b1f24dd2e3c7",
+          "source_path": "state-as-a-snapshot.md"
+        },
+        {
+          "chunk_id": "09399768-34b7-4a44-8bc6-3a5bb87c3cae",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "1cbf731b-c29b-4078-b9df-752a43bd02c7",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 1.0,
+      "code_hit_in_answer": 1.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 1
+      },
+      "id": "react-synthetic-013",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "queueing-a-series-of-state-updates.md",
+        "synchronizing-with-effects.md",
+        "preserving-and-resetting-state.md",
+        "state-as-a-snapshot.md",
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "short_query"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "5e5de366-36c0-4a4a-9457-5530658e810c",
+          "source_path": "adding-interactivity.md"
+        },
+        {
+          "chunk_id": "890a11bb-bda2-427a-ba0c-fe0434631fb6",
+          "source_path": "separating-events-from-effects.md"
+        },
+        {
+          "chunk_id": "1cbf731b-c29b-4078-b9df-752a43bd02c7",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        },
+        {
+          "chunk_id": "0ce10b85-f713-4c38-80f7-814e0ae339f9",
+          "source_path": "index.md"
+        },
+        {
+          "chunk_id": "e9d0a43c-f001-425c-b1f6-f4a15c884185",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "5850cb60-e136-4c18-8633-a8b5458f320a",
+          "source_path": "separating-events-from-effects.md"
+        },
+        {
+          "chunk_id": "9313f901-9ed7-4f4b-9e9e-105162b3d936",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "code_hit_in_answer": 0.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 3
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 3
+      },
+      "id": "react-synthetic-014",
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.5,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "adding-interactivity.md",
+        "separating-events-from-effects.md",
+        "queueing-a-series-of-state-updates.md",
+        "index.md",
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "answer_evidence": [
+        {
+          "chunk_id": "151cf1da-f930-4ba3-b429-a16a15fc5d4d",
+          "source_path": "adding-interactivity.md"
+        },
+        {
+          "chunk_id": "8806d2db-757e-4bd3-a59e-d395ef02e2a6",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        },
+        {
+          "chunk_id": "216b3cff-1fe5-4659-b724-aecdf0f05d57",
+          "source_path": "choosing-the-state-structure.md"
+        },
+        {
+          "chunk_id": "9a93d598-9956-430f-902f-feb828efe0d8",
+          "source_path": "state-a-components-memory.md"
+        },
+        {
+          "chunk_id": "e9d0a43c-f001-425c-b1f6-f4a15c884185",
+          "source_path": "updating-arrays-in-state.md"
+        },
+        {
+          "chunk_id": "6e43665f-66bc-42f1-815d-65446da663de",
+          "source_path": "queueing-a-series-of-state-updates.md"
+        }
+      ],
+      "candidate_chunks": 20,
+      "code_hit_at_k": 0.0,
+      "code_hit_in_answer": 0.0,
+      "expected_code_sources": [
+        "queueing-a-series-of-state-updates.md#example-4",
+        "queueing-a-series-of-state-updates.md#example-6",
+        "queueing-a-series-of-state-updates.md#example-7",
+        "queueing-a-series-of-state-updates.md#example-8",
+        "queueing-a-series-of-state-updates.md#example-10",
+        "queueing-a-series-of-state-updates.md#example-11"
+      ],
+      "gold_page_ranks_after": {
+        "queueing-a-series-of-state-updates.md": 2
+      },
+      "gold_page_ranks_before": {
+        "queueing-a-series-of-state-updates.md": 2
+      },
+      "id": "react-synthetic-015",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "synthetic",
+      "rerank_ms": 0.0,
+      "retrieved_source_paths": [
+        "adding-interactivity.md",
+        "queueing-a-series-of-state-updates.md",
+        "choosing-the-state-structure.md",
+        "state-a-components-memory.md",
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "general"
+    }
+  ],
+  "summary": {
+    "overall": {
+      "mrr": 0.8555555555555555,
+      "ndcg_at_k": 0.8928526173809582,
+      "questions": 15,
+      "recall_at_k": 1.0
+    },
+    "provenance:synthetic": {
+      "mrr": 0.8555555555555555,
+      "ndcg_at_k": 0.8928526173809582,
+      "questions": 15,
+      "recall_at_k": 1.0
+    },
+    "slice:general": {
+      "mrr": 0.8055555555555556,
+      "ndcg_at_k": 0.8551549589285763,
+      "questions": 6,
+      "recall_at_k": 1.0
+    },
+    "slice:short_query": {
+      "mrr": 0.8888888888888888,
+      "ndcg_at_k": 0.9179843896825461,
+      "questions": 9,
+      "recall_at_k": 1.0
+    }
+  }
+}

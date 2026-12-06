@@ -1,0 +1,513 @@
+{
+  "source": "evals/datasets/react-fresh-09.jsonl",
+  "dataset_sha256": "1fd891896378cfdaafd629989337406907b36dc34315e91dfa77b58f02378796",
+  "candidate_budget": 20,
+  "k": 5,
+  "embedding_spec": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "results": [
+    {
+      "id": "real-so-27991366",
+      "vector": {
+        "gold_ranks": {
+          "passing-props-to-a-component.md": 2,
+          "state-a-components-memory.md": 10
+        },
+        "metrics": {
+          "recall": 0.5,
+          "ndcg": 0.38685280723454163,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "thinking-in-react.md",
+            "heading": "Props vs State",
+            "chunk": "35d854c7-85ee-43da-8f8d-29f24eb7e651"
+          },
+          {
+            "page": "passing-props-to-a-component.md",
+            "heading": "How props change over time",
+            "chunk": "26bc765a-7d94-452c-8c7e-c87d8285d5e0"
+          },
+          {
+            "page": "you-might-not-need-an-effect.md",
+            "heading": "Adjusting some state when a prop changes",
+            "chunk": "3694434c-d1a7-4abb-84c0-b485c15c8dff"
+          },
+          {
+            "page": "choosing-the-state-structure.md",
+            "heading": "Don't mirror props in state",
+            "chunk": "5376b9a7-1f7f-48c9-8c75-06fc836038ea"
+          },
+          {
+            "page": "updating-objects-in-state.md",
+            "heading": "What's a mutation?",
+            "chunk": "834a029a-8321-4a51-90af-24452e7517bf"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "passing-props-to-a-component.md": 1,
+          "state-a-components-memory.md": null
+        },
+        "metrics": {
+          "recall": 0.5,
+          "ndcg": 0.6131471927654584,
+          "mrr": 1.0
+        },
+        "passages": [
+          {
+            "page": "passing-props-to-a-component.md",
+            "heading": "How props change over time",
+            "chunk": "67db92db-7967-4c13-9b5b-74115b62790b"
+          },
+          {
+            "page": "thinking-in-react.md",
+            "heading": "Props vs State",
+            "chunk": "35d854c7-85ee-43da-8f8d-29f24eb7e651"
+          },
+          {
+            "page": "you-might-not-need-an-effect.md",
+            "heading": "Adjusting some state when a prop changes",
+            "chunk": "3694434c-d1a7-4abb-84c0-b485c15c8dff"
+          },
+          {
+            "page": "tutorial-tic-tac-toe.md",
+            "heading": "Lifting state up",
+            "chunk": "1f7e078e-4953-49cc-a31a-541020af13ad"
+          },
+          {
+            "page": "passing-data-deeply-with-context.md",
+            "heading": "The problem with passing props",
+            "chunk": "b99cdff9-8909-493d-84c5-359795a3fd36"
+          }
+        ],
+        "rerank_ms": 12811
+      }
+    },
+    {
+      "id": "real-so-29280445",
+      "vector": {
+        "gold_ranks": {
+          "updating-objects-in-state.md": 2
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.6309297535714575,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "adding-interactivity.md",
+            "heading": "Updating objects in state",
+            "chunk": "a5dbc48e-bd9d-43a0-afdb-542017694915"
+          },
+          {
+            "page": "updating-objects-in-state.md",
+            "heading": null,
+            "chunk": "573ee99a-0f0d-40dc-8ac2-bd991125fc2d"
+          },
+          {
+            "page": "updating-arrays-in-state.md",
+            "heading": null,
+            "chunk": "3da5c013-76d0-44dc-a23c-70cca01a73ea"
+          },
+          {
+            "page": "state-as-a-snapshot.md",
+            "heading": "State over time",
+            "chunk": "20d824cb-5a20-4d30-9fbd-34a4138257bf"
+          },
+          {
+            "page": "reacting-to-input-with-state.md",
+            "heading": "Step 5: Connect the event handlers to set state",
+            "chunk": "ff3d01dd-0383-4caa-8bfe-ec9c9b2542d0"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "updating-objects-in-state.md": 2
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.6309297535714575,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "state-as-a-snapshot.md",
+            "heading": "State over time",
+            "chunk": "20d824cb-5a20-4d30-9fbd-34a4138257bf"
+          },
+          {
+            "page": "updating-objects-in-state.md",
+            "heading": "Copying objects with the spread syntax",
+            "chunk": "85c5648d-ccff-4022-83cc-3ae7b6b6cbce"
+          },
+          {
+            "page": "adding-interactivity.md",
+            "heading": "Updating objects in state",
+            "chunk": "a5dbc48e-bd9d-43a0-afdb-542017694915"
+          },
+          {
+            "page": "queueing-a-series-of-state-updates.md",
+            "heading": "Naming conventions",
+            "chunk": "615a9c3f-fc8d-4735-8934-7ba3529cffbc"
+          },
+          {
+            "page": "updating-arrays-in-state.md",
+            "heading": "Updating objects inside arrays",
+            "chunk": "0b3f4ec5-6ea7-4e5a-b574-2b8951b8c48e"
+          }
+        ],
+        "rerank_ms": 11821
+      }
+    },
+    {
+      "id": "real-so-36426521",
+      "vector": {
+        "gold_ranks": {
+          "importing-and-exporting-components.md": 2
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.6309297535714575,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "your-first-component.md",
+            "heading": "Step 1: Export the component",
+            "chunk": "a58851e0-a72e-4ae7-9fb4-29f47fe686bf"
+          },
+          {
+            "page": "importing-and-exporting-components.md",
+            "heading": "Exporting and importing multiple components from the same file",
+            "chunk": "248f0ece-34bd-4cf0-9b61-9d630761a29d"
+          },
+          {
+            "page": "writing-markup-with-jsx.md",
+            "heading": "Convert some HTML to JSX",
+            "chunk": "2e9cdc53-9946-4997-91b5-7919f8485e1c"
+          },
+          {
+            "page": "passing-props-to-a-component.md",
+            "heading": "Passing JSX in a `children` prop",
+            "chunk": "ad85ee37-fa87-4590-b782-dc818f9280dd"
+          },
+          {
+            "page": "tutorial-tic-tac-toe.md",
+            "heading": "`App.js`",
+            "chunk": "d0fd570a-79a2-4218-a134-b272e4284693"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "importing-and-exporting-components.md": 9
+        },
+        "metrics": {
+          "recall": 0.0,
+          "ndcg": 0.0,
+          "mrr": 0.0
+        },
+        "passages": [
+          {
+            "page": "your-first-component.md",
+            "heading": "Step 1: Export the component",
+            "chunk": "a58851e0-a72e-4ae7-9fb4-29f47fe686bf"
+          },
+          {
+            "page": "tutorial-tic-tac-toe.md",
+            "heading": "`App.js`",
+            "chunk": "d0fd570a-79a2-4218-a134-b272e4284693"
+          },
+          {
+            "page": "typescript.md",
+            "heading": "TypeScript with React Components",
+            "chunk": "2238af17-82d1-4756-8379-123550ae1d23"
+          },
+          {
+            "page": "keeping-components-pure.md",
+            "heading": "Side Effects: (un)intended consequences",
+            "chunk": "26fa6462-2547-4fac-bd27-0abbb764bad4"
+          },
+          {
+            "page": "scaling-up-with-reducer-and-context.md",
+            "heading": "Moving all wiring into a single file",
+            "chunk": "f888a768-c9bc-4f51-8996-13e3b71bd64c"
+          }
+        ],
+        "rerank_ms": 10817
+      }
+    },
+    {
+      "id": "real-so-21668025",
+      "vector": {
+        "gold_ranks": {
+          "javascript-in-jsx-with-curly-braces.md": 3
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.5,
+          "mrr": 0.3333333333333333
+        },
+        "passages": [
+          {
+            "page": "passing-props-to-a-component.md",
+            "heading": "Forwarding props with the JSX spread syntax",
+            "chunk": "762053bf-b1c8-4011-8a0c-6c0ed8d78cc1"
+          },
+          {
+            "page": "conditional-rendering.md",
+            "heading": "Conditionally assigning JSX to a variable",
+            "chunk": "24c52488-438e-46b1-b896-3b902b5b50d4"
+          },
+          {
+            "page": "javascript-in-jsx-with-curly-braces.md",
+            "heading": "Write an expression inside JSX curly braces",
+            "chunk": "fd2d42f7-8c8a-4a95-963f-9a81b02a44fa"
+          },
+          {
+            "page": "index.md",
+            "heading": "Displaying data",
+            "chunk": "6242196f-e979-4935-a823-a7dc8fc96046"
+          },
+          {
+            "page": "describing-the-ui.md",
+            "heading": "Passing props to a component",
+            "chunk": "15fbe134-6aba-45d7-8f63-21765c8ca638"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "javascript-in-jsx-with-curly-braces.md": 1
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 1.0,
+          "mrr": 1.0
+        },
+        "passages": [
+          {
+            "page": "javascript-in-jsx-with-curly-braces.md",
+            "heading": "Write an expression inside JSX curly braces",
+            "chunk": "fd2d42f7-8c8a-4a95-963f-9a81b02a44fa"
+          },
+          {
+            "page": "passing-props-to-a-component.md",
+            "heading": "Familiar props",
+            "chunk": "3364d192-bfa6-4525-a869-2c80eca184f3"
+          },
+          {
+            "page": "index.md",
+            "heading": "Displaying data",
+            "chunk": "6242196f-e979-4935-a823-a7dc8fc96046"
+          },
+          {
+            "page": "conditional-rendering.md",
+            "heading": "Conditionally assigning JSX to a variable",
+            "chunk": "24c52488-438e-46b1-b896-3b902b5b50d4"
+          },
+          {
+            "page": "tutorial-tic-tac-toe.md",
+            "heading": "`App.js`",
+            "chunk": "d0fd570a-79a2-4218-a134-b272e4284693"
+          }
+        ],
+        "rerank_ms": 11639
+      }
+    },
+    {
+      "id": "real-so-42522515",
+      "vector": {
+        "gold_ranks": {
+          "sharing-state-between-components.md": 5
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.38685280723454163,
+          "mrr": 0.2
+        },
+        "passages": [
+          {
+            "page": "thinking-in-react.md",
+            "heading": "Step 4: Identify where your state should live",
+            "chunk": "94312eb3-e857-430a-bbbc-0e7456c210be"
+          },
+          {
+            "page": "preserving-and-resetting-state.md",
+            "heading": null,
+            "chunk": "ca3fa4c5-2e6f-4dd4-a0b3-0a12322b864e"
+          },
+          {
+            "page": "describing-the-ui.md",
+            "heading": "Your UI as a tree",
+            "chunk": "3175fd49-e84f-45bc-8d08-a4b81ca1fa83"
+          },
+          {
+            "page": "understanding-your-ui-as-a-tree.md",
+            "heading": null,
+            "chunk": "ba268045-1c1b-466a-8267-abec13c4dd81"
+          },
+          {
+            "page": "sharing-state-between-components.md",
+            "heading": "A single source of truth for each state",
+            "chunk": "a64169d7-2872-4e24-bc5d-ac7999b6b478"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "sharing-state-between-components.md": 2
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.6309297535714575,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "thinking-in-react.md",
+            "heading": "Step 4: Identify where your state should live",
+            "chunk": "94312eb3-e857-430a-bbbc-0e7456c210be"
+          },
+          {
+            "page": "sharing-state-between-components.md",
+            "heading": "A single source of truth for each state",
+            "chunk": "a64169d7-2872-4e24-bc5d-ac7999b6b478"
+          },
+          {
+            "page": "tutorial-tic-tac-toe.md",
+            "heading": "Picking a key",
+            "chunk": "1ee74246-448a-4a74-a9b5-930e3ec940d4"
+          },
+          {
+            "page": "preserving-and-resetting-state.md",
+            "heading": "State is tied to a position in the render tree",
+            "chunk": "8858497c-0cf4-471e-b5c6-d756613fa3b5"
+          },
+          {
+            "page": "managing-state.md",
+            "heading": "Preserving and resetting state",
+            "chunk": "61aaf37b-29b1-4648-a96c-e3dae4eab107"
+          }
+        ],
+        "rerank_ms": 11839
+      }
+    },
+    {
+      "id": "real-so-54002792",
+      "vector": {
+        "gold_ranks": {
+          "lifecycle-of-reactive-effects.md": 2,
+          "removing-effect-dependencies.md": 6
+        },
+        "metrics": {
+          "recall": 0.5,
+          "ndcg": 0.38685280723454163,
+          "mrr": 0.5
+        },
+        "passages": [
+          {
+            "page": "you-might-not-need-an-effect.md",
+            "heading": "Sharing logic between event handlers",
+            "chunk": "7d07bde6-f287-4f52-9c8e-5d8601edb0f1"
+          },
+          {
+            "page": "lifecycle-of-reactive-effects.md",
+            "heading": "Each Effect represents a separate synchronization process",
+            "chunk": "c755e67c-59ec-4029-b377-c41b1fcda713"
+          },
+          {
+            "page": "separating-events-from-effects.md",
+            "heading": "Reading latest props and state with Effect Events",
+            "chunk": "8c61cb48-0c49-432d-be98-a8cdd0cd41fe"
+          },
+          {
+            "page": "keeping-components-pure.md",
+            "heading": "Where you _can_ cause side effects",
+            "chunk": "84e2de81-c34d-45d4-8dd9-1d9ba828266a"
+          },
+          {
+            "page": "synchronizing-with-effects.md",
+            "heading": "Step 2: Specify the Effect dependencies",
+            "chunk": "5420fe63-3f77-43f2-ba92-54c14e882101"
+          }
+        ],
+        "rerank_ms": 0
+      },
+      "hybrid": {
+        "gold_ranks": {
+          "lifecycle-of-reactive-effects.md": 1,
+          "removing-effect-dependencies.md": 5
+        },
+        "metrics": {
+          "recall": 1.0,
+          "ndcg": 0.8503449055347546,
+          "mrr": 1.0
+        },
+        "passages": [
+          {
+            "page": "lifecycle-of-reactive-effects.md",
+            "heading": "Each Effect represents a separate synchronization process",
+            "chunk": "c755e67c-59ec-4029-b377-c41b1fcda713"
+          },
+          {
+            "page": "reusing-logic-with-custom-hooks.md",
+            "heading": "When to use custom Hooks",
+            "chunk": "5e4515c1-a92e-4162-97d6-75e862e3acf9"
+          },
+          {
+            "page": "keeping-components-pure.md",
+            "heading": "Where you _can_ cause side effects",
+            "chunk": "84e2de81-c34d-45d4-8dd9-1d9ba828266a"
+          },
+          {
+            "page": "separating-events-from-effects.md",
+            "heading": "Reading latest props and state with Effect Events",
+            "chunk": "8c61cb48-0c49-432d-be98-a8cdd0cd41fe"
+          },
+          {
+            "page": "removing-effect-dependencies.md",
+            "heading": "Is your Effect doing several unrelated things?",
+            "chunk": "09ccf025-caf3-47a9-91bc-cf2e3e01bf16"
+          }
+        ],
+        "rerank_ms": 12303
+      }
+    }
+  ],
+  "reranker": {
+    "model": "BAAI/bge-reranker-v2-m3",
+    "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+    "device": "cpu",
+    "max_length": 8192,
+    "windowed_pairs": 0,
+    "max_observed_tokens": 758,
+    "dtype": "torch.float32"
+  },
+  "summary": {
+    "vector": {
+      "mrr": 0.4222222222222222,
+      "recall": 0.8333333333333334,
+      "ndcg": 0.48706965480775666
+    },
+    "hybrid": {
+      "mrr": 0.6666666666666666,
+      "recall": 0.75,
+      "ndcg": 0.6208919342405214
+    }
+  },
+  "hybrid_rerank_p95_ms": 12684.0
+}

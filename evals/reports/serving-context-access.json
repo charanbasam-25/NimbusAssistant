@@ -1,0 +1,13 @@
+{
+  "corpus_id": "nimbus-cloud-synthetic",
+  "ranker": "answer-context",
+  "cases": 51,
+  "leaks": 0,
+  "leaks_by_persona": {
+    "guest": 0,
+    "R1": 0,
+    "R2": 0
+  },
+  "leak_details": [],
+  "expected_doc_recall": 1.0
+}

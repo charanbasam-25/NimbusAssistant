@@ -12,6 +12,21 @@ uv run --project apps/api python evals/ingest_corpus.py --synthetic data/synthet
 
 The public import fetches the [pinned React revision](../docs/corpus-manifest.json) into data/raw/react-docs. For an existing checkout at that revision, pass `--source-dir data/raw/react-docs`. Import replaces retired documentation rows in the same transaction as the new pages. The ingestion report under data/processed lists source paths, hashes and counts. Code example IDs use a path relative to src/content/learn and a one-based fenced-block ordinal, such as `rendering-lists.md#example-22`.
 
+For a complete import and incremental embedding run, use `apps/api/.venv/bin/python evals/ingest_corpus.py --all`. See the [serving runbook](../apps/api/README.md) for a pinned offline checkout and both generation profiles.
+
+## Evaluate the serving pipeline
+
+Use the same model environment as the server. The following commands exercise the HTTP handlers in-process, with real PostgreSQL, Ollama query embeddings and the configured answer model. Raw responses and evidence stay in the ignored `evals/traces/` directory.
+
+```sh
+apps/api/.venv/bin/python evals/run_answer_api.py
+apps/api/.venv/bin/python evals/run_answer_api.py --fresh
+apps/api/.venv/bin/python evals/run_answer_api.py --nimbus
+apps/api/.venv/bin/python evals/run_access.py --ranker answer-context
+```
+
+The first command evaluates 18 answerable questions and seven controls. The second evaluates the separate frozen pilot. The Nimbus run uses 51 manifest-derived questions and personas. It creates ephemeral test signing keys, sends each question through the same verified-token route, and records responses for grading against the regional facts. The access run checks every passage eligible to enter each prompt. Dense retrieval reports at the serving settings (20 candidates, five pages, no reranker) include the ordered prompt chunk IDs under `answer_evidence`. Code cases report both the first five passages and the full prompt. The [decision report](reports/serving-pipeline.md) links the measurements.
+
 ## Keyword and access baselines
 
 ```bash
@@ -71,3 +86,33 @@ The indexer embeds each unflagged passage's full embedding input with truncation
 disabled. Reruns skip completed rows with the same Ollama model digest. Evaluation
 uses exact cosine distance within the caller's visible passages, the same
 20-candidate budget and top-five distinct pages as the keyword benchmark.
+
+### Optional cross-encoder comparison
+
+The December 5 reranker comparison selected the highest-ranked chunk
+from each of the first five distinct pages, from up to 20 access-scoped
+candidates. Its code-example metrics used those same passages. The current serving selector can also include up to two sibling passages. Older vector
+answer traces used the first five raw chunks, which could include siblings.
+
+Install the optional evaluation dependency in the API environment:
+
+```sh
+uv pip install --python apps/api/.venv/bin/python -r evals/requirements-rerank.txt
+```
+
+Run a comparison from the repository root. Choose a new output filename for
+each run. The first model load may download weights.
+
+```sh
+apps/api/.venv/bin/python evals/run_retrieval.py --dataset evals/datasets/retrieval_assistant.jsonl --assistant-reviewed --query-mode vector --candidates 20 --k 5 --rerank --output /tmp/nimbus-rerank-assistant.json
+apps/api/.venv/bin/python evals/run_access.py --ranker vector --rerank --output /tmp/nimbus-rerank-access.json
+```
+
+Use `--query-mode hybrid` (or `--ranker hybrid` for access) for RRF. For the
+15 synthetic questions use `evals/datasets/retrieval.jsonl` without
+`--assistant-reviewed`. Omitting `--rerank` measures the first-stage ranking.
+`RERANK_MODEL` selects the cross-encoder. BGE and MiniLM have pinned defaults
+in [rerank.py](rerank.py); other models require a 40-character
+`RERANK_REVISION`. Each report records the resolved revision. The full heading
+and body are scored together. A pair exceeding the model context is logged
+and all its windows are scored, using the highest window score for the chunk.

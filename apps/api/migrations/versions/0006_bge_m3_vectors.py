@@ -9,8 +9,12 @@ depends_on = None
 
 
 def upgrade():
-    op.execute("ALTER TABLE chunks ALTER COLUMN embedding TYPE vector(1024)")
+    op.execute(
+        "ALTER TABLE chunks ALTER COLUMN embedding TYPE vector(1024) USING NULL::vector(1024)"
+    )
+    op.execute("UPDATE chunks SET embedding_spec = NULL WHERE embedding_spec IS NOT NULL")
 
 
 def downgrade():
-    op.execute("ALTER TABLE chunks ALTER COLUMN embedding TYPE vector(384)")
+    op.execute("ALTER TABLE chunks ALTER COLUMN embedding TYPE vector(384) USING NULL::vector(384)")
+    op.execute("UPDATE chunks SET embedding_spec = NULL WHERE embedding_spec IS NOT NULL")

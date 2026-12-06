@@ -49,3 +49,14 @@ def test_postgres_components_are_canonical_over_a_stale_url() -> None:
 def test_database_url_reports_missing_component_settings() -> None:
     with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
         database_url({"POSTGRES_USER": "nimbus", "POSTGRES_DB": "nimbus"})
+
+
+def test_openai_key_used_only_for_explicit_official_base_url(monkeypatch):
+    from nimbus_api.llm import ChatLLM
+
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("LLM_BASE_URL", "https://api.openai.com/v1/")
+    assert ChatLLM.from_env().api_key == "test-key"
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+    assert ChatLLM.from_env().api_key == ""

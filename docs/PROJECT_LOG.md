@@ -963,3 +963,55 @@ guidance. The fetch-helper case has adaptable evidence, including a helper
 defined inside an Effect that was also present in the original dense prompt.
 The reranker added a dependency explanation. Selected this one case for a
 future answer replay. [Review and correction](../evals/reports/react-answers-25.md#alternate-evidence-for-the-three-original-misses)
+
+### 2026-12-02 — Fetch-helper replay with reranked evidence
+
+The single GPT-4.1 replay finished within its output cap. Assistant grading
+found the same unresolved helper dependency and unsupported claim about
+cleanup preventing loops. Kept dense retrieval. [Result and trace reference](../evals/reports/react-answers-25.md#fetch-helper-answer-with-reranked-passages)
+
+### 2026-12-02 — Answer self-check regression test
+
+One of five missed answers improved, triggering a replay of the other 20 cases.
+Three earlier passes regressed. Kept the original dense-passage GPT-4.1
+prompt after assistant review (13/18 versus 11/18, both 6/7 on controls).
+[Per-case reasons and usage](../evals/reports/react-answers-25.md#gpt-41-answer-self-check)
+
+### 2026-12-02 — First fresh evaluation batch
+
+Froze nine assistant-reviewed cases before querying the existing guest vector
+pipeline and GPT-4.1 v0.1. Four of six answerable questions passed. Both misses
+were partial answers and all three out-of-scope controls abstained. [Grades,
+case selection and usage](../evals/reports/react-fresh-09.md)
+
+### 2026-12-05 — Aligned retrieval and started the pinned reranker comparison
+
+Selected one passage per distinct page for the guest vector runner and eval
+because the existing relevance labels name pages. Both paths now call the
+same selector. Rechecked dense on the unchanged current labels (MRR 0.7444,
+nDCG@5 0.7777, recall@5 0.9444). The earlier recall of 1.0 used the previous
+row-count label. The migration now clears vectors and embedding metadata in
+both directions. A temporary-table check verified both dimension changes
+on populated values without altering the live index.
+
+Installed sentence-transformers 5.1.2 in the API venv. The pinned BGE download
+completed. Corrected the logger, dictionary, import order and regex formatting
+issues reported during setup. Ruff passed; 158 unit tests and the separate
+PostgreSQL integration test passed. Started local CPU runs sequentially using
+the same 20-candidate limit and five distinct pages, with four CPU threads.
+
+Completed five ranking configurations on both datasets. Dense + BGE fell to
+0.7315 MRR at 0.9444 recall on the assistant set; hybrid + BGE reached 0.7778
+MRR at the same recall. The latter improved four first-gold ranks and worsened
+four versus dense, at 12.59 s median and 15.80 s p95 CPU reranking time.
+All BGE pairs fit 8,192 tokens. MiniLM scored every overflow window and
+reached 0.6380 MRR. The three reranked access runs each measured zero leaks
+in 51 cases. Kept dense as the baseline and hybrid + BGE as an offline
+option. Added a check that the vector prompt and evaluation deduplicate pages
+consistently. Final unit suite: 159 passed. [Results and per-question review](../evals/reports/rerank-comparison.md)
+
+Replayed six changed hybrid + BGE cases for a passage-level spot-check and
+reproduced all reported page orders. The focus example reached rank 1. The
+fetch-helper page reached rank 1 with a different section. The adjacent-JSX
+and shared-state prompts included useful unlabeled pages, flagged for owner
+review in the report. No labels were changed.

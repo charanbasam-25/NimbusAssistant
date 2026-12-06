@@ -7,18 +7,26 @@ import json
 import math
 from collections import defaultdict
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median, quantiles
+from time import perf_counter
 from typing import Any
 
 import psycopg
-from bge_m3 import model_spec, search_vector
 from bm25 import search_bm25
 from nimbus_api.config import database_url
+from nimbus_api.dense import (
+    ANSWER_PAGES,
+    CANDIDATE_LIMIT,
+    model_spec,
+    search_vector,
+    select_answer_evidence,
+)
 from nimbus_api.llm import ChatLLM
-from nimbus_api.retrieval import PERSONA_ACCESS, search_chunks
+from nimbus_api.retrieval import PERSONA_ACCESS, search_chunks, top_k_documents
+from rerank import PassageReranker, rerank
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_CANDIDATE_CHUNKS = 20
+MAX_CANDIDATE_CHUNKS = CANDIDATE_LIMIT
 
 
 def load_questions(path: Path, *, assistant_reviewed: bool = False) -> list[dict[str, Any]]:
@@ -142,18 +150,28 @@ def fuse_chunks(vector_hits, keyword_hits, limit):
     ]
 
 
-def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
-    """Keep each page's best-ranked passage, then return the first k pages."""
-    seen_paths: set[str] = set()
-    documents: list[dict[str, Any]] = []
-    for passage in passages:
-        source_path = passage["source_path"]
-        if source_path not in seen_paths:
-            seen_paths.add(source_path)
-            documents.append(passage)
-            if len(documents) == k:
-                break
-    return documents
+def retrieve_candidates(connection, question, limit, mode, spec=None):
+    if mode in {"vector", "hybrid", "rewrite"}:
+        hits = search_vector(connection, question, limit, spec)
+        if mode == "hybrid":
+            lexical = retrieve_keyword_baseline(connection, question, limit, "bm25")
+            return fuse_chunks(hits, lexical, limit)
+        return hits
+    return retrieve_keyword_baseline(connection, question, limit, mode)
+
+
+def rank_candidates(connection, question, limit, mode, spec, scorer):
+    candidates = retrieve_candidates(connection, question, limit, mode, spec)
+    if scorer is None:
+        return candidates, candidates, 0.0
+    start = perf_counter()
+    ranked = rerank(question["query"], candidates, scorer)
+    return candidates, ranked, (perf_counter() - start) * 1000
+
+
+def gold_page_ranks(passages, paths):
+    order = [hit["source_path"] for hit in top_k_documents(passages, len(passages))]
+    return {path: order.index(path) + 1 if path in order else None for path in paths}
 
 
 def score_code_retrieval(
@@ -209,13 +227,25 @@ def main() -> None:
         help="select the keyword, BM25, or dense vector retrieval benchmark",
     )
     parser.add_argument("--assistant-reviewed", action="store_true")
+    parser.add_argument(
+        "--rerank",
+        action="store_true",
+        help="Reorder access-scoped candidates with a pinned cross-encoder",
+    )
     args = parser.parse_args()
     if args.k < 1:
         parser.error("--k must be at least 1")
     if not args.k <= args.candidates <= MAX_CANDIDATE_CHUNKS:
         parser.error(f"--candidates must be between --k and {MAX_CANDIDATE_CHUNKS}")
 
+    serving_context = (
+        args.query_mode == "vector"
+        and not args.rerank
+        and args.k == ANSWER_PAGES
+        and args.candidates == CANDIDATE_LIMIT
+    )
     questions = load_questions(args.dataset, assistant_reviewed=args.assistant_reviewed)
+    scorer = PassageReranker() if args.rerank else None
     results = []
     spec = model_spec() if args.query_mode in {"vector", "hybrid", "rewrite"} else None
     rewriter = (
@@ -225,29 +255,21 @@ def main() -> None:
     )
     with psycopg.connect(database_url()) as connection:
         for question in questions:
-            if spec:
-                search_question = question
-                if rewriter:
-                    rewrite = rewriter.chat(
-                        [
-                            {
-                                "role": "system",
-                                "content": "Rewrite the question as a short React documentation search query. Include concrete programming operations or API names when useful. Return only the query.",
-                            },
-                            {"role": "user", "content": question["query"]},
-                        ]
-                    )
-                    search_question = {**question, "query": rewrite}
-                passages = search_vector(connection, search_question, args.candidates, spec)
-                if args.query_mode == "hybrid":
-                    lexical = retrieve_keyword_baseline(
-                        connection, question, args.candidates, "bm25"
-                    )
-                    passages = fuse_chunks(passages, lexical, args.candidates)
-            else:
-                passages = retrieve_keyword_baseline(
-                    connection, question, args.candidates, query_mode=args.query_mode
+            search_question = question
+            if rewriter:
+                rewrite = rewriter.chat(
+                    [
+                        {
+                            "role": "system",
+                            "content": "Rewrite the question as a short React documentation search query. Include concrete programming operations or API names when useful. Return only the query.",
+                        },
+                        {"role": "user", "content": question["query"]},
+                    ]
                 )
+                search_question = {**question, "query": rewrite}
+            candidates, passages, latency = rank_candidates(
+                connection, search_question, args.candidates, args.query_mode, spec, scorer
+            )
             # Rank source pages by their best chunk, so one verbose page cannot
             # consume several of the evaluation's top-k relevance slots.
             top_documents = top_k_documents(passages, args.k)
@@ -264,11 +286,28 @@ def main() -> None:
                 "retrieved_source_paths": retrieved,
                 "candidate_chunks": len(passages),
                 "metrics": metrics,
+                "gold_page_ranks_before": gold_page_ranks(
+                    candidates, question["relevant_source_paths"]
+                ),
+                "gold_page_ranks_after": gold_page_ranks(
+                    passages, question["relevant_source_paths"]
+                ),
+                "rerank_ms": latency,
             }
+            if serving_context:
+                evidence = select_answer_evidence(passages)
+                result["answer_evidence"] = [
+                    {"chunk_id": hit["chunk_id"], "source_path": hit["source_path"]}
+                    for hit in evidence
+                ]
+                if "expected_code_sources" in question:
+                    result["code_hit_in_answer"] = score_code_retrieval(
+                        evidence, question["expected_code_sources"], len(evidence)
+                    )
             if "expected_code_sources" in question:
                 result["expected_code_sources"] = question["expected_code_sources"]
                 result["code_hit_at_k"] = score_code_retrieval(
-                    passages[: args.k], question["expected_code_sources"], args.k
+                    top_documents, question["expected_code_sources"], args.k
                 )
             if rewriter:
                 result["rewrite"] = rewrite
@@ -291,6 +330,13 @@ def main() -> None:
         "summary": {key: aggregate(rows) for key, rows in sorted(grouped.items())},
         "results": results,
     }
+    if scorer:
+        times = [r["rerank_ms"] for r in results]
+        report["reranker"] = scorer.metadata()
+        report["rerank_latency_ms"] = {
+            "p50": median(times),
+            "p95": quantiles(times, n=100, method="inclusive")[94] if len(times) > 1 else times[0],
+        }
     if args.assistant_reviewed:
         report["label_status"] = "assistant_reviewed"
     if spec:

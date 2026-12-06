@@ -4,7 +4,7 @@
 
 Nimbus searches the official Learn React documentation and returns source passages. Its FastAPI backend verifies signed tokens and applies audience and region filters in PostgreSQL. Guests can search public global docs. Authenticated users can also search the fictional Nimbus Cloud policies allowed in their region.
 
-The [manifest](docs/corpus-manifest.json) pins the English Learn React guides from [reactjs/react.dev](https://github.com/reactjs/react.dev). The current index contains 51 React pages and 38 synthetic Nimbus Cloud pages. Search uses PostgreSQL full-text ranking. A [local answer prototype](evals/README.md#local-answer-prototype) now sends retrieved passages to Ollama. Its answers and citations are experimental. Keyword and vector combinations have been tested offline. Claim-level citation validation, streaming chat and confirmed ticket submission are planned.
+The [manifest](docs/corpus-manifest.json) pins the English Learn React guides from [reactjs/react.dev](https://github.com/reactjs/react.dev). The current index contains 51 React pages and 38 synthetic Nimbus Cloud pages. The live API supports keyword and BGE-M3 dense search. Its answer endpoint retrieves authorized passages and returns a cited answer or an explicit abstention. The [pipeline report](evals/reports/serving-pipeline.md) records the latest comparisons, quality, latency, access checks and remaining errors.
 
 See the [API setup](apps/api/README.md), [ingestion and evaluation commands](evals/README.md), [data card](docs/data-card.md), and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 

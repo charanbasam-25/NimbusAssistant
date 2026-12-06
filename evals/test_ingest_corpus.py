@@ -118,3 +118,64 @@ def test_react_page_preserves_jsx_and_labels_examples():
     )
     assert title == "Lists"
     assert body == "Hello\n## Keys\n[Example source: lists.md#example-1]\n```jsx\n<Note>\n```"
+
+
+@pytest.mark.integration
+def test_reimport_preserves_vectors_and_invalidates_only_changed_or_flagged_chunks(monkeypatch):
+    from uuid import uuid4
+
+    import psycopg
+    from bge_m3 import index_chunks
+    from ingest_corpus import UPSERT_CHUNK
+    from nimbus_api.config import database_url
+    from psycopg.types.json import Jsonb
+
+    doc = uuid4()
+    spec = {"model": "test", "dimensions": 1024, "digest": "fixture"}
+    with psycopg.connect(database_url(), autocommit=True) as db:
+        # A session-local copy exercises pgvector and the real upsert/index SQL.
+        db.execute("CREATE TEMP TABLE chunks (LIKE public.chunks INCLUDING ALL)")
+
+        def put(ordinal, text, flagged=False):
+            db.execute(
+                UPSERT_CHUNK, (doc, ordinal, None, "body", 1, text, "hash", Jsonb({}), flagged)
+            )
+
+        def row(ordinal):
+            return db.execute(
+                "SELECT id, embedding IS NOT NULL, embedding_spec FROM chunks WHERE ordinal = %s",
+                (ordinal,),
+            ).fetchone()
+
+        batches = []
+
+        def embed(inputs):
+            batches.append(inputs)
+            return [[1.0] + [0.0] * 1023 for _ in inputs]
+
+        monkeypatch.setattr("bge_m3.embed", embed)
+        put(0, "first")
+        put(1, "second")
+        assert index_chunks(db, spec) == 2
+        original = row(0)
+        put(0, "first")
+        assert row(0) == original
+        assert index_chunks(db, spec) == 0
+        put(0, "new heading: first")
+        put(1, "second", flagged=True)
+        assert row(0) == (original[0], False, None)
+        assert row(1)[1:] == (False, None)
+        assert index_chunks(db, spec) == 1
+        assert batches[-1] == ["new heading: first"]
+        assert row(0) == original
+
+
+def test_short_policy_keeps_intro_rule_and_scope_in_one_search_result():
+    from ingest_corpus import make_synthetic_chunks
+
+    chunks = make_synthetic_chunks(
+        "Example policy", "File a request.\n\nThe deadline is 14 days.\n\nApplies to R1."
+    )
+    assert len(chunks) == 1
+    assert chunks[0]["heading"] == "Example policy"
+    assert "14 days" in chunks[0]["content"] and "R1" in chunks[0]["content"]

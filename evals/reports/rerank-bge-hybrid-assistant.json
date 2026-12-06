@@ -1,0 +1,506 @@
+{
+  "baseline": "bge_m3_bm25_rrf",
+  "candidate_chunks": 20,
+  "candidates_per_ranker": 20,
+  "dataset": "evals/datasets/retrieval_assistant.jsonl",
+  "embedding_spec": {
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024,
+    "model": "bge-m3:567m"
+  },
+  "k": 5,
+  "label_status": "assistant_reviewed",
+  "query_mode": "hybrid",
+  "rerank_latency_ms": {
+    "p50": 12585.861770501651,
+    "p95": 15795.49559369807
+  },
+  "reranker": {
+    "device": "cpu",
+    "dtype": "torch.float32",
+    "max_length": 8192,
+    "max_observed_tokens": 834,
+    "model": "BAAI/bge-reranker-v2-m3",
+    "revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+    "windowed_pairs": 0
+  },
+  "results": [
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "state-as-a-snapshot.md": 3
+      },
+      "gold_page_ranks_before": {
+        "state-as-a-snapshot.md": 5
+      },
+      "id": "real-so-73456759",
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.5,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 15758.45812499756,
+      "retrieved_source_paths": [
+        "separating-events-from-effects.md",
+        "removing-effect-dependencies.md",
+        "state-as-a-snapshot.md",
+        "referencing-values-with-refs.md",
+        "queueing-a-series-of-state-updates.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "real-so-68887710",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 16005.374583000958,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "adding-interactivity.md",
+        "tutorial-tic-tac-toe.md",
+        "thinking-in-react.md",
+        "you-might-not-need-an-effect.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "rendering-lists.md": 1
+      },
+      "gold_page_ranks_before": {
+        "rendering-lists.md": 1
+      },
+      "id": "real-so-71802544",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12319.078250002349,
+      "retrieved_source_paths": [
+        "rendering-lists.md",
+        "tutorial-tic-tac-toe.md",
+        "index.md",
+        "typescript.md",
+        "updating-arrays-in-state.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "synchronizing-with-effects.md": 2
+      },
+      "gold_page_ranks_before": {
+        "synchronizing-with-effects.md": 2
+      },
+      "id": "real-so-73931643",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12457.439999998314,
+      "retrieved_source_paths": [
+        "lifecycle-of-reactive-effects.md",
+        "synchronizing-with-effects.md",
+        "removing-effect-dependencies.md",
+        "you-might-not-need-an-effect.md",
+        "react-compiler/debugging.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "keeping-components-pure.md": 9,
+        "manipulating-the-dom-with-refs.md": null
+      },
+      "gold_page_ranks_before": {
+        "keeping-components-pure.md": 2,
+        "manipulating-the-dom-with-refs.md": null
+      },
+      "id": "real-so-22876978",
+      "metrics": {
+        "mrr": 0.0,
+        "ndcg": 0.0,
+        "recall": 0.0
+      },
+      "provenance": "real",
+      "rerank_ms": 13760.350541997468,
+      "retrieved_source_paths": [
+        "preserving-and-resetting-state.md",
+        "react-compiler/introduction.md",
+        "render-and-commit.md",
+        "conditional-rendering.md",
+        "state-as-a-snapshot.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "passing-props-to-a-component.md": 1
+      },
+      "gold_page_ranks_before": {
+        "passing-props-to-a-component.md": 1
+      },
+      "id": "real-so-31048953",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 11528.95187499962,
+      "retrieved_source_paths": [
+        "passing-props-to-a-component.md",
+        "passing-data-deeply-with-context.md",
+        "keeping-components-pure.md",
+        "responding-to-events.md",
+        "preserving-and-resetting-state.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "manipulating-the-dom-with-refs.md": 3,
+        "synchronizing-with-effects.md": 1
+      },
+      "gold_page_ranks_before": {
+        "manipulating-the-dom-with-refs.md": 1,
+        "synchronizing-with-effects.md": 6
+      },
+      "id": "real-so-28889826",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 0.9197207891481876,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 13504.094374999113,
+      "retrieved_source_paths": [
+        "synchronizing-with-effects.md",
+        "escape-hatches.md",
+        "manipulating-the-dom-with-refs.md",
+        "referencing-values-with-refs.md",
+        "render-and-commit.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "responding-to-events.md": 1
+      },
+      "gold_page_ranks_before": {
+        "responding-to-events.md": 1
+      },
+      "id": "real-so-29810914",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 11370.953459001612,
+      "retrieved_source_paths": [
+        "responding-to-events.md",
+        "updating-arrays-in-state.md",
+        "sharing-state-between-components.md",
+        "you-might-not-need-an-effect.md",
+        "adding-interactivity.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "removing-effect-dependencies.md": 1
+      },
+      "gold_page_ranks_before": {
+        "removing-effect-dependencies.md": 3
+      },
+      "id": "real-so-55840294",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 13039.755290999892,
+      "retrieved_source_paths": [
+        "removing-effect-dependencies.md",
+        "synchronizing-with-effects.md",
+        "escape-hatches.md",
+        "you-might-not-need-an-effect.md",
+        "separating-events-from-effects.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "updating-objects-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-objects-in-state.md": 1
+      },
+      "id": "real-so-43040721",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12795.102583004336,
+      "retrieved_source_paths": [
+        "updating-objects-in-state.md",
+        "adding-interactivity.md",
+        "updating-arrays-in-state.md",
+        "choosing-the-state-structure.md",
+        "preserving-and-resetting-state.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "sharing-state-between-components.md": 1
+      },
+      "gold_page_ranks_before": {
+        "sharing-state-between-components.md": 7
+      },
+      "id": "real-so-35537229",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12757.752167002764,
+      "retrieved_source_paths": [
+        "sharing-state-between-components.md",
+        "state-a-components-memory.md",
+        "render-and-commit.md",
+        "you-might-not-need-an-effect.md",
+        "index.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "conditional-rendering.md": 3,
+        "writing-markup-with-jsx.md": 5
+      },
+      "gold_page_ranks_before": {
+        "conditional-rendering.md": 1,
+        "writing-markup-with-jsx.md": 7
+      },
+      "id": "real-so-31284169",
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.5437713091520254,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12544.48816600052,
+      "retrieved_source_paths": [
+        "tutorial-tic-tac-toe.md",
+        "describing-the-ui.md",
+        "conditional-rendering.md",
+        "index.md",
+        "writing-markup-with-jsx.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "manipulating-the-dom-with-refs.md": 2
+      },
+      "gold_page_ranks_before": {
+        "manipulating-the-dom-with-refs.md": 3
+      },
+      "id": "real-so-43441856",
+      "metrics": {
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714575,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 15137.361582994345,
+      "retrieved_source_paths": [
+        "extracting-state-logic-into-a-reducer.md",
+        "manipulating-the-dom-with-refs.md",
+        "removing-effect-dependencies.md",
+        "preserving-and-resetting-state.md",
+        "reusing-logic-with-custom-hooks.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "typescript.md": 1
+      },
+      "gold_page_ranks_before": {
+        "typescript.md": 1
+      },
+      "id": "real-so-56871384",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 9712.180458001967,
+      "retrieved_source_paths": [
+        "typescript.md",
+        "react-compiler/incremental-adoption.md",
+        "build-a-react-app-from-scratch.md",
+        "index.md",
+        "writing-markup-with-jsx.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "typescript.md": 1
+      },
+      "gold_page_ranks_before": {
+        "typescript.md": 1
+      },
+      "id": "real-so-53650468",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 11019.299458996102,
+      "retrieved_source_paths": [
+        "typescript.md",
+        "choosing-the-state-structure.md",
+        "state-a-components-memory.md",
+        "adding-interactivity.md",
+        "reacting-to-input-with-state.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "responding-to-events.md": 1
+      },
+      "gold_page_ranks_before": {
+        "responding-to-events.md": 1
+      },
+      "id": "real-so-33846682",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 12627.235375002783,
+      "retrieved_source_paths": [
+        "responding-to-events.md",
+        "choosing-the-state-structure.md",
+        "updating-arrays-in-state.md",
+        "state-as-a-snapshot.md",
+        "react-compiler/introduction.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "manipulating-the-dom-with-refs.md": 3
+      },
+      "gold_page_ranks_before": {
+        "manipulating-the-dom-with-refs.md": 2
+      },
+      "id": "real-so-54633690",
+      "metrics": {
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.5,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 10048.048165997898,
+      "retrieved_source_paths": [
+        "escape-hatches.md",
+        "referencing-values-with-refs.md",
+        "manipulating-the-dom-with-refs.md",
+        "rendering-lists.md",
+        "index.md"
+      ],
+      "slice": "general"
+    },
+    {
+      "candidate_chunks": 20,
+      "gold_page_ranks_after": {
+        "updating-arrays-in-state.md": 1
+      },
+      "gold_page_ranks_before": {
+        "updating-arrays-in-state.md": 1
+      },
+      "id": "real-so-36326612",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg": 1.0,
+        "recall": 1.0
+      },
+      "provenance": "real",
+      "rerank_ms": 11650.148166998406,
+      "retrieved_source_paths": [
+        "updating-arrays-in-state.md",
+        "preserving-and-resetting-state.md",
+        "choosing-the-state-structure.md",
+        "adding-interactivity.md",
+        "writing-markup-with-jsx.md"
+      ],
+      "slice": "general"
+    }
+  ],
+  "rrf_constant": 60,
+  "summary": {
+    "overall": {
+      "mrr": 0.7777777777777778,
+      "ndcg_at_k": 0.8180750891912849,
+      "questions": 18,
+      "recall_at_k": 0.9444444444444444
+    },
+    "provenance:real": {
+      "mrr": 0.7777777777777778,
+      "ndcg_at_k": 0.8180750891912849,
+      "questions": 18,
+      "recall_at_k": 0.9444444444444444
+    },
+    "slice:general": {
+      "mrr": 0.7777777777777778,
+      "ndcg_at_k": 0.8180750891912849,
+      "questions": 18,
+      "recall_at_k": 0.9444444444444444
+    }
+  }
+}

@@ -2,6 +2,8 @@ import json
 
 import pytest
 import run_v0
+from nimbus_api import dense
+from nimbus_api.answers import citation_status
 from nimbus_api.llm import FakeLLM
 
 
@@ -11,7 +13,8 @@ class RecordingLLM(FakeLLM):
         return super().chat(messages)
 
 
-def test_guest_prompt_and_trace_share_numbered_sources(monkeypatch):
+@pytest.mark.parametrize("ranker", ["or", "vector"])
+def test_guest_prompt_and_trace_share_numbered_sources(monkeypatch, ranker):
     def search(connection, query, persona, limit, query_mode):
         assert (persona, limit, query_mode) == ("guest", 20, "or")
         return [
@@ -27,9 +30,19 @@ def test_guest_prompt_and_trace_share_numbered_sources(monkeypatch):
         ]
 
     monkeypatch.setattr(run_v0, "search_chunks", search)
+    monkeypatch.setattr(dense, "model_spec", dict)
+    monkeypatch.setattr(
+        dense,
+        "search_vector",
+        lambda db, question, limit, spec: search(
+            db, question["query"], question["persona"], limit, "or"
+        ),
+    )
     llm = RecordingLLM("Example [2].")
-    result = run_v0.answer_guest(None, llm, "React state")
-    assert [s["source_path"] for s in result["sources"]] == list("abcde")
+    result = run_v0.answer_guest(None, llm, "React state", ranker=ranker)
+    assert [s["source_path"] for s in result["sources"]] == list(
+        "abcdea" if ranker == "vector" else "abcde"
+    )
     payload = json.loads(llm.messages[1]["content"])
     assert [s["text"] for s in payload["passages"]] == [s["content"] for s in result["sources"]]
     assert result["answer"] == "Example [2]."
@@ -58,14 +71,14 @@ def test_blocked_query_skips_retrieval():
     ],
 )
 def test_citation_status_uses_supplied_numbers(answer, status):
-    assert run_v0.citation_status(answer, [2]) == status
+    assert citation_status(answer, [2]) == status
 
 
 def test_question_restatement_can_abstain_but_appended_advice_needs_citation():
     question = "Why do I get a missing-key warning?"
     reply = run_v0.ABSTAIN[:-1] + " to answer the question about why you get a missing-key warning."
-    assert run_v0.citation_status(reply, [1], question) == "abstained"
-    assert run_v0.citation_status(reply + " Use the index.", [1], question) == "missing"
+    assert citation_status(reply, [1], question) == "abstained"
+    assert citation_status(reply + " Use the index.", [1], question) == "missing"
 
 
 def test_second_passage_prefers_distinctive_terms_on_the_same_page():
@@ -92,3 +105,33 @@ def test_second_passage_prefers_distinctive_terms_on_the_same_page():
     ]
     result = add_second_passages(Connection(), "key fragment", first)
     assert [hit["chunk_id"] for hit in result] == ["a", "c", "d"]
+
+
+def test_sibling_context_preserves_five_pages_and_limits_extras():
+    hits = [
+        {"chunk_id": str(i), "source_path": name}
+        for i, name in enumerate(["a", "a", "a", "b", "b", "c", "d", "e", "f"])
+    ]
+    selected = dense.select_answer_evidence(hits)
+    assert [row["chunk_id"] for row in selected] == ["0", "3", "5", "6", "7", "1", "4"]
+    assert dense.select_answer_evidence([]) == []
+    assert dense.select_answer_evidence(hits[:1]) == hits[:1]
+
+
+def test_truncated_cited_response_is_withheld():
+    from nimbus_api.answers import generate_answer, public_answer
+
+    model = FakeLLM("Start of an explanation [1]. Next,")
+    model.finish_reason = "length"
+    source = {
+        "chunk_id": "chunk",
+        "score": 1.0,
+        "source_path": "example.md",
+        "source_url": "example",
+        "heading": None,
+        "content": "An example.",
+    }
+    raw = generate_answer(model, "example question", [source])
+    assert raw["citation_status"] == "incomplete"
+    assert public_answer(raw)["status"] == "withheld"
+    assert public_answer(raw)["answer"] == run_v0.ABSTAIN

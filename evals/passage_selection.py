@@ -4,8 +4,8 @@ import math
 import re
 from collections import Counter
 
-from bge_m3 import embed
 from nimbus_api.access import PERSONA_ACCESS
+from nimbus_api.dense import embed
 
 
 def terms(text):

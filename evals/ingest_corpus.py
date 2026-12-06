@@ -30,6 +30,31 @@ CHUNKER_VERSION = "heading-paragraph-lexical-600-fence-repair-v3"
 FENCE_PATTERN = re.compile(r"(`{3,}|~{3,})")
 
 
+# Preserve stable chunk references and vectors when re-importing a snapshot.
+# A changed embedding input or a flagged passage must never reuse a prior vector.
+UPSERT_CHUNK = """
+    INSERT INTO chunks (document_id, ordinal, heading, content, token_count,
+                        embedding_input, content_hash, processing, flagged)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+    ON CONFLICT (document_id, ordinal) DO UPDATE SET
+        heading = EXCLUDED.heading, content = EXCLUDED.content,
+        token_count = EXCLUDED.token_count, content_hash = EXCLUDED.content_hash,
+        processing = EXCLUDED.processing, flagged = EXCLUDED.flagged,
+        embedding_input = EXCLUDED.embedding_input,
+        embedding = CASE WHEN NOT EXCLUDED.flagged
+                         AND chunks.embedding_input = EXCLUDED.embedding_input
+                         THEN chunks.embedding END,
+        embedding_spec = CASE WHEN NOT EXCLUDED.flagged
+                              AND chunks.embedding_input = EXCLUDED.embedding_input
+                              THEN chunks.embedding_spec END
+    WHERE (chunks.heading, chunks.content, chunks.token_count, chunks.content_hash,
+           chunks.processing, chunks.flagged, chunks.embedding_input)
+       IS DISTINCT FROM
+          (EXCLUDED.heading, EXCLUDED.content, EXCLUDED.token_count, EXCLUDED.content_hash,
+           EXCLUDED.processing, EXCLUDED.flagged, EXCLUDED.embedding_input)
+"""
+
+
 @dataclass(frozen=True)
 class SyntheticDocument:
     entry: dict[str, Any]
@@ -190,6 +215,11 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
     pii_masked: dict[str, int] = {}
 
     with psycopg.connect(database_url()) as connection, connection.transaction():
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (SYNTHETIC_COMMIT,))
+        connection.execute(
+            "DELETE FROM documents WHERE source_commit = %s AND NOT (source_path = ANY(%s))",
+            (SYNTHETIC_COMMIT, [doc.entry["source_path"] for doc in documents]),
+        )
         for document in documents:
             entry = document.entry
             title_result = mask_pii(entry["title"])
@@ -198,7 +228,7 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                 for category, count in result.counts.items():
                     pii_masked[category] = pii_masked.get(category, 0) + count
             title = title_result.text
-            chunks = make_chunks(body_result.text)
+            chunks = make_synthetic_chunks(title, body_result.text)
             connection.execute(
                 """
                 DELETE FROM documents
@@ -214,7 +244,8 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (source_commit, source_path, content_hash)
-                DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata
+                DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
+                              audience = EXCLUDED.audience, region = EXCLUDED.region
                 RETURNING id
                 """,
                 (
@@ -235,41 +266,32 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                     ),
                 ),
             ).fetchone()[0]
-            connection.execute("DELETE FROM chunks WHERE document_id = %s", (document_id,))
+            connection.execute(
+                "DELETE FROM chunks WHERE document_id = %s AND ordinal >= %s",
+                (document_id, len(chunks)),
+            )
             for ordinal, chunk in enumerate(chunks):
                 content = str(chunk["content"])
-                flagged = should_flag_chunk(content)
+                heading = chunk["heading"]
+                context = f"{title} / {heading}" if heading and heading != title else title
+                embedding_input = f"{context}: {content}"
+                flagged = should_flag_chunk(embedding_input)
                 flagged_chunks += int(flagged)
-                embedding_input = f"{title}: {content}"
                 content_hash = "sha256:" + hashlib.sha256(content.encode("utf-8")).hexdigest()
                 processing = Jsonb(
                     {
                         "parser_version": PARSER_VERSION,
-                        "chunker_version": CHUNKER_VERSION,
+                        "chunker_version": "titled-policy-v1/" + CHUNKER_VERSION,
                         "pii_masker": PII_VERSION,
                         "injection_detector": GUARDRAILS_VERSION,
                     }
                 )
                 connection.execute(
-                    """
-                    INSERT INTO chunks (
-                        document_id, ordinal, heading, content, token_count,
-                        embedding_input, content_hash, processing, flagged
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (document_id, ordinal)
-                    DO UPDATE SET heading = EXCLUDED.heading,
-                                  content = EXCLUDED.content,
-                                  token_count = EXCLUDED.token_count,
-                                  embedding_input = EXCLUDED.embedding_input,
-                                  content_hash = EXCLUDED.content_hash,
-                                  processing = EXCLUDED.processing,
-                                  flagged = EXCLUDED.flagged
-                    """,
+                    UPSERT_CHUNK,
                     (
                         document_id,
                         ordinal,
-                        None,
+                        heading,
                         content,
                         chunk["token_count"],
                         embedding_input,
@@ -310,6 +332,14 @@ def checkout_pinned_source(repository: str, commit: str, destination: Path) -> P
             text=True,
         )
 
+    head = subprocess.run(
+        ["git", "-C", str(destination), "rev-parse", "--verify", "HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    if head.returncode == 0 and head.stdout.strip() == commit:
+        return destination
+
     subprocess.run(
         ["git", "-C", str(destination), "fetch", "--depth", "1", "origin", commit],
         check=True,
@@ -317,7 +347,7 @@ def checkout_pinned_source(repository: str, commit: str, destination: Path) -> P
         text=True,
     )
     subprocess.run(
-        ["git", "-C", str(destination), "checkout", "--force", "--detach", commit],
+        ["git", "-C", str(destination), "checkout", "--detach", commit],
         check=True,
         capture_output=True,
         text=True,
@@ -567,6 +597,11 @@ def make_chunks(markdown: str) -> list[dict[str, str | int | None]]:
     return chunks
 
 
+def make_synthetic_chunks(title: str, body: str) -> list[dict[str, str | int | None]]:
+    """Give short policy preambles a section so the rule stays with its scope."""
+    return make_chunks(f"# {title}\n\n{body}")
+
+
 def source_page_url(relative_path: Path) -> str:
     page = relative_path.with_suffix("")
     if page.name == "index":
@@ -597,6 +632,7 @@ def ingest(source_root: Path, manifest: dict) -> dict:
     pii_masked: dict[str, int] = {}
     file_records = []
     with psycopg.connect(database_url()) as connection, connection.transaction():
+        connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("learn-react",))
         # Retire the previous docs and stale React revisions atomically with the import.
         connection.execute(
             "DELETE FROM documents WHERE source_url LIKE 'https://fastapi.tiangolo.com/%%' "
@@ -629,6 +665,10 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                 pii_masked[category] = pii_masked.get(category, 0) + count
             chunks = make_chunks(markdown)
             if not chunks:
+                connection.execute(
+                    "DELETE FROM documents WHERE source_commit = %s AND source_path = %s",
+                    (commit, source_path),
+                )
                 continue
 
             # The exact pinned path is the replacement boundary, making reruns idempotent.
@@ -646,7 +686,8 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                         content_hash, metadata
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (source_commit, source_path, content_hash)
-                    DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata
+                    DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
+                              audience = EXCLUDED.audience, region = EXCLUDED.region
                     RETURNING id
                     """,
                 (
@@ -662,9 +703,11 @@ def ingest(source_root: Path, manifest: dict) -> dict:
             ).fetchone()[0]
 
             # Chunk boundaries may change when the chunker version changes.
-            # Remove prior rows first so stale higher ordinals cannot survive
-            # a re-ingestion with fewer chunks.
-            connection.execute("DELETE FROM chunks WHERE document_id = %s", (document_id,))
+            # Retire only ordinals beyond the new last passage.
+            connection.execute(
+                "DELETE FROM chunks WHERE document_id = %s AND ordinal >= %s",
+                (document_id, len(chunks)),
+            )
 
             for ordinal, chunk in enumerate(chunks):
                 # Keep original text for keyword search, but give future embeddings
@@ -684,24 +727,10 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                         "injection_detector": GUARDRAILS_VERSION,
                     }
                 )
-                flagged = should_flag_chunk(str(chunk["content"]))
+                flagged = should_flag_chunk(embedding_input)
                 flagged_chunks += int(flagged)
                 connection.execute(
-                    """
-                        INSERT INTO chunks (
-                            document_id, ordinal, heading, content, token_count,
-                            embedding_input, content_hash, processing, flagged
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (document_id, ordinal)
-                        DO UPDATE SET heading = EXCLUDED.heading,
-                                      content = EXCLUDED.content,
-                                      token_count = EXCLUDED.token_count,
-                                      embedding_input = EXCLUDED.embedding_input,
-                                      content_hash = EXCLUDED.content_hash,
-                                      processing = EXCLUDED.processing,
-                                      flagged = EXCLUDED.flagged
-                        """,
+                    UPSERT_CHUNK,
                     (
                         document_id,
                         ordinal,
@@ -762,7 +791,14 @@ def main() -> None:
         type=Path,
         help="ingest a validated Nimbus Cloud synthetic manifest instead of Learn React docs",
     )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="import both corpora, then index all eligible passages with BGE-M3",
+    )
     args = parser.parse_args()
+    if args.all and (args.synthetic or args.report):
+        parser.error("--all writes both standard reports and cannot take --synthetic or --report")
     if args.synthetic and args.source_dir:
         parser.error("--synthetic cannot be combined with --source-dir")
     if args.synthetic:
@@ -789,9 +825,35 @@ def main() -> None:
                 manifest["source_commit"],
                 args.checkout_dir,
             )
+        dirty = subprocess.check_output(
+            [
+                "git",
+                "-C",
+                str(source_root),
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+                "--",
+                manifest["documentation_root"],
+            ],
+            text=True,
+        )
+        if dirty.strip():
+            raise RuntimeError("Learn React checkout contains local changes in the pinned docs")
         report = ingest(source_root.resolve(), manifest)
         default_report = ROOT / "data" / "processed" / "corpus-ingestion-report.json"
-    report_path = (args.report or default_report).resolve()
+    write_report(report, args.report or default_report)
+    if args.all:
+        from bge_m3 import index_chunks, model_spec
+
+        synthetic = ingest_synthetic(ROOT / "data/synthetic/manifest.json")
+        write_report(synthetic, ROOT / "data/processed/synthetic-ingestion-report.json")
+        with psycopg.connect(database_url(), autocommit=True) as connection:
+            indexed = index_chunks(connection, model_spec())
+        print(f"Indexed {indexed} new or changed passages")
+
+
+def write_report(report: dict, report_path: Path) -> None:
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(

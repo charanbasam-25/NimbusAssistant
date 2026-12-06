@@ -10,10 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import psycopg
-from bge_m3 import model_spec, search_vector
 from nimbus_api.access import PERSONA_ACCESS, Persona, can_see
 from nimbus_api.config import database_url
-from nimbus_api.retrieval import search_chunks
+from nimbus_api.dense import model_spec, search_answer_evidence
+from rerank import PassageReranker
+from run_retrieval import rank_candidates
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_MANIFEST = ROOT / "data" / "synthetic" / "manifest.json"
@@ -96,7 +97,9 @@ def evaluate(
     }
 
 
-def run(manifest_path: Path = DEFAULT_MANIFEST, ranker: str = "or") -> dict[str, Any]:
+def run(
+    manifest_path: Path = DEFAULT_MANIFEST, ranker: str = "or", rerank: bool = False
+) -> dict[str, Any]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     documents = manifest["documents"]
     source_paths = sorted({document["source_path"] for document in documents})
@@ -110,14 +113,21 @@ def run(manifest_path: Path = DEFAULT_MANIFEST, ranker: str = "or") -> dict[str,
         if missing:
             raise RuntimeError(f"Synthetic manifest source_paths missing from database: {missing}")
 
-        spec = model_spec() if ranker == "vector" else None
+        spec = model_spec() if ranker in {"vector", "hybrid"} else None
+
+        scorer = PassageReranker() if rerank else None
 
         def search_fn(query: str, persona: Persona, limit: int, query_mode: str):
-            if spec:
-                return search_vector(connection, {"query": query, "persona": persona}, limit, spec)
-            return search_chunks(connection, query, persona, limit, query_mode=query_mode)
+            if ranker == "answer-context":
+                return search_answer_evidence(connection, query, persona)
+            _, ranked, _ = rank_candidates(
+                connection, {"query": query, "persona": persona}, limit, ranker, spec, scorer
+            )
+            return ranked
 
         result = evaluate(build_cases(documents), search_fn)
+    if scorer:
+        result["reranker"] = scorer.metadata()
     return {"corpus_id": manifest["corpus_id"], "ranker": ranker, **result}
 
 
@@ -125,9 +135,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--output", type=Path)
-    parser.add_argument("--ranker", choices=("or", "vector"), default="or")
+    parser.add_argument(
+        "--ranker", choices=("or", "vector", "hybrid", "answer-context"), default="or"
+    )
+    parser.add_argument("--rerank", action="store_true")
     args = parser.parse_args()
-    report = run(args.manifest, args.ranker)
+    if args.rerank and args.ranker == "answer-context":
+        parser.error("the serving answer context uses dense retrieval without reranking")
+    report = run(args.manifest, args.ranker, args.rerank)
     rendered = json.dumps(report, indent=2)
     if args.output:
         args.output.parent.mkdir(parents=True, exist_ok=True)

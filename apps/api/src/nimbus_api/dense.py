@@ -1,0 +1,128 @@
+"""Index eligible passages locally and run exact, access-scoped cosine search."""
+
+import json
+import math
+from urllib.error import URLError
+from urllib.request import Request, urlopen
+
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from nimbus_api.access import PERSONA_ACCESS
+from nimbus_api.retrieval import top_k_documents
+
+MODEL = "bge-m3:567m"
+URL = "http://127.0.0.1:11434/api/"
+
+
+class DenseUnavailable(RuntimeError):
+    """The embedding service or the visible index is not ready for search."""
+
+
+def read_ollama(request, timeout):
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            payload = json.load(response)
+            if not isinstance(payload, dict):
+                raise DenseUnavailable("Expected an Ollama response object")
+            return payload
+    except (URLError, TimeoutError, ValueError, OSError) as error:
+        raise DenseUnavailable("Ollama embedding service unavailable") from error
+
+
+def model_spec():
+    models = read_ollama(URL + "tags", 10).get("models", [])
+    if not isinstance(models, list):
+        raise DenseUnavailable("Invalid Ollama model inventory")
+    for model in models:
+        if isinstance(model, dict) and model.get("name") == MODEL and model.get("digest"):
+            return {"model": MODEL, "digest": model["digest"], "dimensions": 1024}
+    raise DenseUnavailable(f"Install {MODEL} in local Ollama first")
+
+
+def embed(inputs):
+    body = {"model": MODEL, "input": inputs, "truncate": False}
+    request = Request(
+        URL + "embed", json.dumps(body).encode(), {"Content-Type": "application/json"}
+    )
+    vectors = read_ollama(request, 300).get("embeddings", [])
+    if (
+        not isinstance(vectors, list)
+        or len(vectors) != len(inputs)
+        or any(
+            not isinstance(v, list)
+            or len(v) != 1024
+            or not all(isinstance(x, (float, int)) and math.isfinite(x) for x in v)
+            or not any(v)
+            for v in vectors
+        )
+    ):
+        raise DenseUnavailable("Unexpected BGE-M3 embedding output")
+    return vectors
+
+
+def search_vector(connection, question, limit, spec):
+    audiences, regions = PERSONA_ACCESS[question["persona"]]
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            """WITH visible AS MATERIALIZED (
+                   SELECT d.source_path, d.source_url, d.audience, d.region,
+                          c.id::text AS chunk_id, d.id::text AS document_id, c.heading,
+                          c.ordinal, c.content, c.embedding, c.embedding_spec
+                   FROM chunks c JOIN documents d ON d.id = c.document_id
+                   WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s)
+               ) SELECT source_path, source_url, document_id, chunk_id, heading, content,
+                    embedding <=> %s::vector AS distance,
+                    json_build_object('audience', audience, 'region', region) AS classification,
+                    bool_and(embedding IS NOT NULL AND embedding_spec IS NOT DISTINCT FROM %s)
+                    OVER () AS ready
+                 FROM visible ORDER BY distance, source_path, ordinal LIMIT %s""",
+            (
+                audiences,
+                regions,
+                str(embed([question["query"]])[0]),
+                Jsonb(spec),
+                limit,
+            ),
+        )
+        rows = cursor.fetchall()
+    if rows and not rows[0]["ready"]:
+        raise DenseUnavailable("Index the visible corpus with the current BGE-M3 model first")
+    for row in rows:
+        row["score"] = 1.0 - row["distance"]
+    return rows
+
+
+CANDIDATE_LIMIT = 20
+ANSWER_PAGES = 5
+
+
+def dense_candidates(connection, query, persona):
+    return search_vector(
+        connection, {"query": query, "persona": persona}, CANDIDATE_LIMIT, model_spec()
+    )
+
+
+def search_dense_pages(connection, query, persona, limit=ANSWER_PAGES):
+    """Return the highest-ranked passage from each selected page for search clients."""
+    return top_k_documents(dense_candidates(connection, query, persona), limit)
+
+
+def select_answer_evidence(hits):
+    """Keep five distinct pages, then up to two high-ranking sibling passages."""
+    primary = top_k_documents(hits, ANSWER_PAGES)
+    seen = {hit["chunk_id"] for hit in primary}
+    pages = {hit["source_path"] for hit in primary}
+    siblings = []
+    for hit in hits[:ANSWER_PAGES]:
+        if hit["chunk_id"] not in seen and hit["source_path"] in pages:
+            siblings.append(hit)
+            seen.add(hit["chunk_id"])
+            pages.remove(hit["source_path"])
+            if len(siblings) == 2:
+                break
+    return primary + siblings
+
+
+def search_answer_evidence(connection, query, persona):
+    return select_answer_evidence(dense_candidates(connection, query, persona))

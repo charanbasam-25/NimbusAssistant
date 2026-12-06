@@ -93,3 +93,17 @@ def search_chunks(
         }
         for row in rows
     ]
+
+
+def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, Any]]:
+    """Keep each page's best-ranked passage, then return the first k pages."""
+    seen_paths: set[str] = set()
+    documents: list[dict[str, Any]] = []
+    for passage in passages:
+        source_path = passage["source_path"]
+        if source_path not in seen_paths:
+            seen_paths.add(source_path)
+            documents.append(passage)
+            if len(documents) == k:
+                break
+    return documents
