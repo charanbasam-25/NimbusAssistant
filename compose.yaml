@@ -33,6 +33,25 @@ services:
       retries: 12
     restart: unless-stopped
 
+  trace-retention:
+    image: postgres:16-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-nimbus}
+      PGDATABASE: ${POSTGRES_DB:-nimbus}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGCONNECT_TIMEOUT: "5"
+    command:
+      - sh
+      - -c
+      - while true; do psql -X -v ON_ERROR_STOP=1 -f /purge_trace_review.sql; sleep 60; done
+    volumes:
+      - ./infra/postgres/purge_trace_review.sql:/purge_trace_review.sql:ro
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.9.1
     command:
@@ -59,6 +78,8 @@ services:
       - "${GRAFANA_PORT:-3000}:3000"
     volumes:
       - grafana-data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
     restart: unless-stopped
 
 volumes:

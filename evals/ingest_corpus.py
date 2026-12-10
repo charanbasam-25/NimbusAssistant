@@ -334,6 +334,7 @@ def checkout_pinned_source(repository: str, commit: str, destination: Path) -> P
 
     head = subprocess.run(
         ["git", "-C", str(destination), "rev-parse", "--verify", "HEAD"],
+        check=False,
         capture_output=True,
         text=True,
     )

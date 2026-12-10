@@ -1,0 +1,85 @@
+{
+  "title": "Nimbus review quality",
+  "uid": "nimbus-review-quality",
+  "schemaVersion": 41,
+  "refresh": "30s",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "nimbus-prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "y": 0,
+        "x": 0
+      },
+      "id": 1,
+      "type": "stat",
+      "title": "Human judgment pass rate",
+      "description": "Passing human judgments as a share of judged traces in the current rolling seven-day sample.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "No judgments"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "nimbus-prometheus"
+          },
+          "instant": true,
+          "range": false,
+          "expr": "100 * sum(nimbus_trace_review_judged{outcome=\"pass\"}) / (sum(nimbus_trace_review_judged) > 0)"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "nimbus-prometheus"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "y": 0,
+        "x": 12
+      },
+      "id": 2,
+      "type": "bargauge",
+      "title": "Failures by category",
+      "description": "Counts from human judgments in the current rolling seven-day sample.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "nimbus-prometheus"
+          },
+          "instant": true,
+          "range": false,
+          "legendFormat": "{{category}}",
+          "expr": "nimbus_trace_review_failures > 0"
+        }
+      ]
+    }
+  ]
+}

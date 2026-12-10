@@ -2,17 +2,30 @@
 
 from __future__ import annotations
 
+import json
 import os
-from collections.abc import Iterator
+from asyncio import gather
+from collections.abc import AsyncIterator, Iterator
 from functools import lru_cache
+from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Any, Literal
+from uuid import UUID
 
 import jwt
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
+from redis.exceptions import RedisError
 
+from nimbus_api import readiness, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims
+from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
     TokenSettings,
@@ -23,18 +36,56 @@ from nimbus_api.auth import (
 )
 from nimbus_api.config import REPOSITORY_ROOT, database_url
 from nimbus_api.dense import DenseUnavailable, search_answer_evidence, search_dense_pages
+from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.guardrails import check_input
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
+from nimbus_api.rate_limit import answer_retry_after, get_rate_store
 from nimbus_api.retrieval import search_chunks
 
 app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0")
+CHAT_DIR = Path(__file__).with_name("web")
+app.mount("/chat/assets", StaticFiles(directory=CHAT_DIR), name="chat-assets")
+
+
+@app.get("/chat", include_in_schema=False)
+def chat_page() -> FileResponse:
+    return FileResponse(CHAT_DIR / "index.html")
 
 
 @app.get("/health/live", tags=["health"])
 async def liveness() -> dict[str, str]:
     """Confirm that the API process is accepting requests."""
     return {"status": "ok"}
+
+
+@app.get("/health/ready", tags=["health"])
+async def ready() -> JSONResponse:
+    spec, redis_ok, model_ok = await gather(
+        run_in_threadpool(readiness.dense_model_ready),
+        run_in_threadpool(readiness.rate_store_ready),
+        run_in_threadpool(readiness.answer_model_ready, ChatLLM.from_env()),
+    )
+    db_ok, index_ok = await run_in_threadpool(readiness.database_ready, spec)
+    checks = {
+        "database": db_ok,
+        "redis": redis_ok,
+        "embedding_model": bool(spec),
+        "embedding_index": index_ok,
+        "answer_model": model_ok,
+    }
+    healthy = all(checks.values())
+    return JSONResponse(
+        {"status": "ready" if healthy else "not_ready", "checks": checks},
+        status_code=200 if healthy else 503,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics() -> Response:
+    body = generate_latest(REGISTRY) + trace_review.judgment_metrics()
+    return Response(body, media_type=CONTENT_TYPE_LATEST)
 
 
 def get_db_connection() -> Iterator[psycopg.Connection[Any]]:
@@ -85,6 +136,34 @@ def current_claims(
         raise _unauthorized() from error
 
 
+def check_answer_budget(
+    request: Request,
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+) -> str:
+    caller = "signed_in" if claims is not None else "guest"
+    identity = (
+        claims["sub"]
+        if claims is not None
+        else (request.client.host if request.client else "unknown-peer")
+    )
+    delivery = "stream" if request.scope["route"].name == "stream_answer" else "json"
+    try:
+        retry = answer_retry_after(get_rate_store(), caller, identity)
+    except (RedisError, ValueError) as error:
+        ANSWERS.labels(delivery, caller, "limit_unavailable").inc()
+        raise HTTPException(
+            status_code=503, detail="Answer requests are temporarily unavailable"
+        ) from error
+    if retry:
+        ANSWERS.labels(delivery, caller, "rate_limited").inc()
+        raise HTTPException(
+            status_code=429,
+            detail="Answer request limit reached",
+            headers={"Retry-After": str(retry), "Cache-Control": "no-store"},
+        )
+    return caller
+
+
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -96,6 +175,21 @@ class AnswerRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     query: str = Field(min_length=3, max_length=1000)
+
+
+class StreamAnswerRequest(AnswerRequest):
+    review_opt_in: bool = Field(default=False, strict=True)
+
+
+@app.get("/v1/trace-review/settings")
+def review_settings() -> dict[str, bool]:
+    return {"capture_enabled": trace_review.capture_enabled()}
+
+
+class FeedbackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    vote: Literal["helpful", "unhelpful"]
 
 
 class RetrievalRequest(AnswerRequest):
@@ -117,6 +211,11 @@ def validate_retrieval_request(request: RetrievalRequest) -> RetrievalRequest:
 
 
 def validate_answer_request(request: AnswerRequest) -> AnswerRequest:
+    check_query(request.query)
+    return request
+
+
+def validate_stream_request(request: StreamAnswerRequest) -> StreamAnswerRequest:
     check_query(request.query)
     return request
 
@@ -185,18 +284,262 @@ def retrieve(
 def answer(
     request: Annotated[AnswerRequest, Depends(validate_answer_request)],
     claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+    caller: Annotated[str, Depends(check_answer_budget)],
     connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ) -> dict[str, Any]:
     """Use access-scoped dense evidence and release a citation-checked response."""
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
+    started = perf_counter()
+    result = None
     try:
-        passages = search_answer_evidence(connection, query, persona)
+        passages = answer_passages(connection, query, persona)
+        result = checked_answer(llm, query, passages, persona)
+        return result
+    finally:
+        observe_answer("json", caller, result["status"] if result else "error", started, result)
+
+
+def answer_passages(connection, query, persona):
+    try:
+        return search_answer_evidence(connection, query, persona)
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+def checked_answer(llm, query, passages, persona):
     try:
         result = generate_answer(llm, query, passages, persona)
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Answer model unavailable") from error
     return {"persona": persona, **public_answer(result)}
+
+
+def stream_event(event: str, **data: Any) -> str:
+    return json.dumps({"type": event, **data}, ensure_ascii=False) + "\n"
+
+
+@app.post("/v1/answers/stream", tags=["answers"], response_class=StreamingResponse)
+async def stream_answer(
+    request: Annotated[StreamAnswerRequest, Depends(validate_stream_request)],
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+    caller: Annotated[str, Depends(check_answer_budget)],
+    connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
+    llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
+) -> StreamingResponse:
+    """Stream progress, then release only content that passed the answer checks."""
+    query = mask_pii(request.query).text
+    persona = persona_from_claims(claims)
+    user_id = claims["sub"] if claims else None
+
+    def retrieve_passages():
+        with connection.transaction():
+            return answer_passages(connection, query, persona)
+
+    async def events() -> AsyncIterator[str]:
+        started = perf_counter()
+        outcome = "interrupted"
+        result = None
+        try:
+            yield stream_event("progress", stage="retrieving")
+            passages = await run_in_threadpool(retrieve_passages)
+            yield stream_event("progress", stage="checking")
+            result = await run_in_threadpool(checked_answer, llm, query, passages, persona)
+            answer_id = await run_in_threadpool(
+                register_answer, connection, user_id, persona, result["status"]
+            )
+            if request.review_opt_in and trace_review.capture_enabled():
+                try:
+                    await run_in_threadpool(
+                        trace_review.capture, connection, answer_id, query, result
+                    )
+                except psycopg.Error:
+                    # Optional review storage must never prevent a checked answer.
+                    pass
+            if result["status"] == "answered":
+                text = result.pop("answer")
+                for start in range(0, len(text), 64):
+                    yield stream_event("delta", text=text[start : start + 64])
+            else:
+                result["sources"] = []
+            outcome = result["status"]
+            yield stream_event("complete", answer_id=str(answer_id), **result)
+        except (HTTPException, psycopg.Error):
+            outcome = "error"
+            yield stream_event("error")
+        finally:
+            observe_answer("stream", caller, outcome, started, result)
+
+    return StreamingResponse(
+        events(),
+        media_type="application/x-ndjson",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@app.put("/v1/answers/{answer_id}/feedback", tags=["answers"])
+def feedback(
+    answer_id: UUID,
+    request: FeedbackRequest,
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+    connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
+) -> dict[str, str]:
+    user_id = claims["sub"] if claims else None
+    row = record_vote(connection, answer_id, user_id, persona_from_claims(claims), request.vote)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Answer not found")
+    return {"vote": row[0]}
+
+
+def require_ticket_claims(
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+) -> dict[str, Any]:
+    if claims is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to open a ticket",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return claims
+
+
+def ticket_owner(
+    claims: Annotated[dict[str, Any], Depends(require_ticket_claims)],
+    connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
+) -> tickets.TicketOwner:
+    try:
+        user_id = UUID(claims["sub"])
+    except ValueError as error:
+        raise _unauthorized() from error
+    with connection.transaction():
+        row = connection.execute(
+            "SELECT email FROM users WHERE id = %s AND home_region = %s",
+            (user_id, claims["region"]),
+        ).fetchone()
+    if row is None:
+        raise _unauthorized()
+    return tickets.TicketOwner(user_id, claims["region"], row[0])
+
+
+def ticket_no_cache(response: Response) -> None:
+    response.headers["Cache-Control"] = "no-store"
+
+
+ticket_router = APIRouter(
+    prefix="/tickets", tags=["tickets"], dependencies=[Depends(ticket_no_cache)]
+)
+VerifiedTicketOwner = Annotated[tickets.TicketOwner, Depends(ticket_owner)]
+TicketConnection = Annotated[psycopg.Connection[Any], Depends(get_db_connection)]
+
+
+@ticket_router.get("/topics")
+def ticket_topics(owner: VerifiedTicketOwner):
+    data, topics = tickets.catalog()
+    return {
+        "catalog_version": data["catalog_version"],
+        "topics": [
+            {key: topic[key] for key in ("id", "label", "description")} for topic in topics.values()
+        ],
+    }
+
+
+@ticket_router.get("/topics/{topic_id}")
+def ticket_form(topic_id: str, owner: VerifiedTicketOwner):
+    topic = tickets.get_topic(topic_id)
+    return {
+        "topic_id": topic_id,
+        "label": topic["label"],
+        "notice": topic.get("notice"),
+        "fields": tickets.editable_fields(topic),
+        "locked": {"region": owner.region, "email": owner.email},
+    }
+
+
+@ticket_router.post("/drafts", status_code=201)
+def create_ticket_draft(request: tickets.DraftInput, owner: VerifiedTicketOwner):
+    return tickets.create_draft(get_rate_store(), owner, request)
+
+
+@ticket_router.get("/drafts/{draft_id}")
+def read_ticket_draft(draft_id: UUID, owner: VerifiedTicketOwner):
+    _, draft = tickets.load_draft(get_rate_store(), owner, draft_id)
+    return tickets.public_draft(draft_id, draft, owner)
+
+
+@ticket_router.patch("/drafts/{draft_id}")
+def edit_ticket_draft(draft_id: UUID, request: tickets.DraftEdit, owner: VerifiedTicketOwner):
+    return tickets.edit_draft(get_rate_store(), owner, draft_id, request)
+
+
+@ticket_router.post("/{draft_id}/confirm")
+def confirm_ticket(
+    draft_id: UUID,
+    request: tickets.Confirmation,
+    owner: VerifiedTicketOwner,
+    connection: TicketConnection,
+):
+    store = get_rate_store()
+    with connection.transaction():
+        submitted = tickets.confirm_draft(connection, store, owner, draft_id, request.revision)
+    tickets.discard_submitted_draft(store, owner, draft_id)
+    return submitted
+
+
+@ticket_router.get("")
+def list_my_tickets(owner: VerifiedTicketOwner, connection: TicketConnection):
+    return {"tickets": tickets.my_tickets(connection, owner)}
+
+
+app.include_router(ticket_router)
+
+
+def require_admin_claims(
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+) -> dict[str, Any]:
+    if claims is None:
+        raise _unauthorized()
+    if claims["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    return claims
+
+
+def reviewer_region(
+    claims: Annotated[dict[str, Any], Depends(require_admin_claims)],
+    connection: TicketConnection,
+) -> str:
+    try:
+        user_id = UUID(claims["sub"])
+    except ValueError as error:
+        raise _unauthorized() from error
+    row = connection.execute(
+        "SELECT home_region FROM users WHERE id = %s AND role = 'admin' AND home_region = %s",
+        (user_id, claims["region"]),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=403, detail="Administrator access required")
+    return row[0]
+
+
+@app.get("/admin/trace-review", tags=["review"])
+def trace_sample(
+    region: Annotated[str, Depends(reviewer_region)], connection: TicketConnection
+) -> JSONResponse:
+    return JSONResponse(
+        jsonable_encoder({"traces": trace_review.list_sample(connection, region)}),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.put("/admin/trace-review/{answer_id}/judgment", tags=["review"])
+def judge_trace(
+    answer_id: UUID,
+    judgment: trace_review.Judgment,
+    region: Annotated[str, Depends(reviewer_region)],
+    connection: TicketConnection,
+) -> Response:
+    if not trace_review.set_judgment(connection, region, answer_id, judgment):
+        raise HTTPException(status_code=404, detail="Review trace not found")
+    # The authorization query opened the outer transaction.
+    connection.commit()
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

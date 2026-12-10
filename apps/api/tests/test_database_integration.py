@@ -57,3 +57,57 @@ def test_pgvector_schema_is_ready_after_alembic_upgrade() -> None:
     assert email_index is not None
     assert "UNIQUE INDEX users_email_lower_idx" in email_index[0]
     assert "lower(email)" in email_index[0]
+
+
+@pytest.mark.integration
+def test_answer_feedback_scopes_votes_and_updates_in_place():
+    from uuid import uuid4
+
+    from nimbus_api.feedback import record_vote, register_answer
+
+    owner, other = uuid4(), uuid4()
+    with psycopg.connect(database_url()) as connection, connection.transaction(force_rollback=True):
+        for user in (owner, other):
+            connection.execute(
+                "INSERT INTO users (id, email, password_hash, home_region) VALUES (%s,%s,%s,'R1')",
+                (user, f"{user}@test.invalid", "unused"),
+            )
+        guest = register_answer(connection, None, "guest", "abstained")
+        signed = register_answer(connection, str(owner), "R1", "answered")
+        assert record_vote(connection, guest, None, "guest", "helpful") == ("helpful",)
+        assert record_vote(connection, guest, str(owner), "R1", "unhelpful") is None
+        assert record_vote(connection, signed, None, "guest", "unhelpful") is None
+        assert record_vote(connection, signed, str(other), "R1", "unhelpful") is None
+        assert record_vote(connection, signed, str(owner), "R2", "unhelpful") is None
+        assert record_vote(connection, signed, str(owner), "R1", "helpful") == ("helpful",)
+        assert record_vote(connection, signed, str(owner), "R1", "unhelpful") == ("unhelpful",)
+        assert connection.execute(
+            "SELECT vote FROM answer_feedback WHERE answer_id = %s", (signed,)
+        ).fetchall() == [("unhelpful",)]
+
+
+@pytest.mark.integration
+def test_redis_admission_is_atomic_and_uses_a_shared_expiring_window(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from hashlib import sha256
+    from uuid import uuid4
+
+    from nimbus_api.rate_limit import answer_retry_after, get_rate_store
+
+    identity = str(uuid4())
+    store = get_rate_store()
+    monkeypatch.setenv("ANSWER_GUEST_LIMIT", "4")
+    monkeypatch.setenv("ANSWER_RATE_WINDOW_SECONDS", "60")
+    digest = sha256(identity.encode()).hexdigest()
+    key = f"nimbus:answer-limit:v1:guest:{digest}"
+    try:
+        with ThreadPoolExecutor(max_workers=8) as workers:
+            retries = list(
+                workers.map(lambda _: answer_retry_after(store, "guest", identity), range(12))
+            )
+        assert retries.count(0) == 4
+        assert all(1 <= value <= 60 for value in retries if value)
+        assert 0 < store.pttl(key) <= 60_000
+        assert store.get(key) == b"4"
+    finally:
+        store.delete(key)

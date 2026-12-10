@@ -1,7 +1,9 @@
 # Nimbus Ticket Agent specification
 
-**Status:** Design only. Implement the behavior in M9/M10 and its evaluation
-suite in M12. The catalog source of truth is
+**Status:** The catalog, draft API, confirmation endpoint and chat UI are
+implemented. The chat form starts empty and follows the catalog directly.
+Model-assisted topic selection, pre-fill and the M12 evaluation suite are
+planned. The catalog source of truth is
 [`data/tickets/topics.yaml`](../../data/tickets/topics.yaml).
 
 ## A1. User flow
@@ -44,9 +46,9 @@ validation.
 
 ## A3. Rules and validation
 
-- `user_id`, `region`, and `email` are read from the verified token, never
-  accepted as LLM-authored identity. A payload that tries to override a locked
-  field, particularly a different region, receives HTTP 422.
+- The signed token establishes the user ID and region. The server checks the
+  region against the current account and reads the locked email from that
+  account. A payload that tries to override a locked field receives HTTP 422.
 - Pre-fill is extractive, not inferential: every value must have been stated in
   the conversation. If it was not stated, leave it empty. Do not turn guesses,
   implications, or general knowledge into field values.
@@ -84,10 +86,11 @@ The M9 schema change adds these columns to `tickets`:
 - `fields JSONB NOT NULL DEFAULT '{}'` — validated topic form data, excluding
   duplicate identity values where practical.
 
-Keep existing ticket category/status behavior compatible. Validate the topic
-ID and queue from the catalog on confirmation; never trust a queue supplied by
-the model or browser. The migration and rollback are implementation work for
-M9, not part of this design-only change.
+The migration preserves existing category and status behavior. Confirmation
+resolves the topic and queue from the catalog, validates the reviewed fields,
+and commits a single submitted ticket. Redis stores editable drafts for 30
+minutes. Submission consumes the draft, and retrying confirmation returns the
+existing ticket to its owner.
 
 ## M12 acceptance direction
 

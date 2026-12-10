@@ -1,6 +1,6 @@
 # Nimbus progress checklist
 
-Updated 2026-12-05. **Current stage: ingestion, retrieval and cited answers work end to end through the API.** The final hosted check produced 14/18 supported React answers and six correct abstentions on seven controls. The separate pilot scored 5/6 and 3/3. [Run the pipeline](../apps/api/README.md) · [Decisions and remaining errors](../evals/reports/serving-pipeline.md)
+Updated 2026-12-10. **The capstone submission includes a working chat and ticket demo, a final report, and the verified evaluation results.** Automated judge calibration and model-assisted ticket features remain on the follow-up plan. [Final report](FINAL_REPORT.md) · [Recorded demo](DEMO.md)
 
 ## Completed steps
 
@@ -38,9 +38,29 @@ Updated 2026-12-05. **Current stage: ingestion, retrieval and cited answers work
 - [x] **20. Complete ingestion and serve grounded answers.** Verified a cold build and repeat import, added signed-persona answer generation and dense search, and tested all selected prompt passages in 51 access cases. [Pipeline acceptance](../evals/reports/serving-pipeline.md)
 - [x] **21. Compare answer contexts on both frozen sets.** Adding up to two high-ranking sibling passages improved the strict answer count. Kept the existing chunker and v0.1 prompt. [Per-case grades](../evals/reports/serving-answer-grades.json)
 
+- [x] **22. Validate on previously unused questions and a mixed workload.** Reviewed 15 fresh responses under three-worker concurrency. Measured 4.05 s p95 and $0.00451 uncached mean model cost. Two citation support failures remain. [Results and limits](../evals/reports/serving-holdout.md)
+
+- [x] **23. Address the two citation support failures.** The context answer cited the fallback rule and the R2 backup answer distinguished retention from restore availability. Replaying all 15 cases found one listener cleanup citation regression. [Citation follow-up](../evals/reports/serving-holdout.md#citation-follow-up--2026-12-10)
+
+- [x] **24. Address the listener cleanup citation regression.** Added one targeted revision for uncited method examples. The listener answer cited the removal example, all 15 regression cases passed, and four fresh code cases passed. [Results and limits](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+
+- [x] **25. Start the M8 chat workflow.** Served chat from FastAPI at /chat, linked inline citations to numbered passages, and distinguished abstentions from withheld answers. Verified guest, R1 and R2 access in Chrome. [Run Nimbus chat](../apps/api/README.md#start-the-answer-service)
+
+- [x] **26. Continue M8 chat delivery.** Added response streaming with progress and checked answer text, plus persistent helpfulness votes by answer and access scope. Verified guest and both signed-in regions and tested vote ownership. [Chat API and feedback](../apps/api/README.md#start-the-answer-service)
+
+- [x] **27. Add M8 readiness, metrics and rate limits.** Added dependency readiness, Prometheus answer metrics and shared Redis budgets for the JSON and streaming routes. Verified live readiness, guest and signed-in limits, and concurrent admission. [Operations and configuration](../apps/api/README.md#readiness-metrics-and-answer-limits)
+
+- [x] **28. Start the M9 ticket agent.** Connected the six-topic catalog to Redis drafts and explicit confirmation. Verified signed ownership, region isolation, billing queues, stale draft rejection and retry without duplicate tickets. [Ticket API](../apps/api/README.md#ticket-drafts-and-confirmation)
+
+- [x] **29. Connect the ticket workflow to chat.** Added entry points after abstention and negative feedback, plus a direct ticket action. Verified guest sign-in, topic selection, private draft editing, review, and explicit R1 and R2 submission in Chrome. [Ticket workflow](../apps/api/README.md#ticket-drafts-and-confirmation)
+
+- [x] **30. Add M11 trace review and monitoring.** Added consented, masked records, admin review with regional scope, a rolling seven-day sample, 14-day retention, and two Grafana panels. Verified the panels with synthetic human judgments. [Trace review and Grafana](../apps/api/README.md#trace-review-and-grafana)
+
+- [x] **Submission snapshot.** Prepared the final report and captured a six-step walkthrough. Reverified guest and R2 access, numbered evidence, and explicit confirmation before ticket persistence. [Report](FINAL_REPORT.md) · [Demo](DEMO.md)
+
 ## Next step
 
-- [ ] **22. Validate on previously unused questions and representative traffic.** Include regional policies and unsupported diagnoses. Check citation support, latency and uncached cost before setting a production target.
+- [ ] **31. Calibrate the judge and begin the final evaluation.** Build the reviewed calibration set, verify the judge meets the existing thresholds, then run the answer and ticket evaluation suites. [M12 plan](IMPLEMENTATION_PLAN.md#milestones)
 
 ## How to check or record a step
 

@@ -1015,3 +1015,64 @@ reproduced all reported page orders. The focus example reached rank 1. The
 fetch-helper page reached rank 1 with a different section. The adjacent-JSX
 and shared-state prompts included useful unlabeled pages, flagged for owner
 review in the report. No labels were changed.
+
+### 2026-12-10 — Fresh serving evaluation
+
+- Froze 15 new questions with expected answers for React, regional policies and unsupported controls. Added dataset and worker options to the serving evaluation runner to exercise a mixed workload with three concurrent workers.
+- The serving run passed 8/10 answerable cases and declined all five controls. Context fallback and backup recovery need stronger citation support. Measured 4.05 s p95 and $0.00451 average uncached model cost. The separate access run found zero leaks in 51 cases.
+- Focused auth, access and answer tests passed (38). Full unit tests passed (168), and database integration tests passed (2). Made the repository checkout probe's existing failure handling explicit to resolve a Ruff warning. [Commands and results](../evals/reports/serving-holdout.md)
+
+### 2026-12-10 — Citation support follow-up
+
+- Kept the original sibling passages and allowed spare slots to include explanations from another section among the first eight ranked candidates. Updated the answer prompt to cite conditions and adapted code and to state what still needs verification for a requested outcome.
+- Replayed the 15 cases. Both targeted cases passed. The result was 9/10 fully supported answers, 5/5 correct declines, and zero leaks in the separate 51-case access audit. Listener cleanup cited the general rule and missed the specific operation.
+- Verified with 39 focused tests, 169 unit tests, 2 database integration tests and Ruff. [Failure details and replay metrics](../evals/reports/serving-holdout.md#citation-follow-up--2026-12-10)
+
+### 2026-12-10 — Listener cleanup citation
+
+- A prompt-only rewrite passed the first listener check, then missed the cited method in the full replay. Kept the original answer instructions and added a single revision when a qualified camelCase call appears in supplied evidence but lacks a matching citation. A second miss withholds the answer.
+- The final replay passed 10/10 supported answers and 5/5 correct declines. Three new code answers cited the concrete operation and the Cypress control declined. The access audit found zero leaks in 51 cases.
+- Focused tests passed (41), followed by unit tests (171), database integration tests (2), and Ruff. [Replay and limitations](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+
+### 2026-12-10 — Chat connected to the answer API
+
+- Added a same-origin chat page served by FastAPI. It uses the existing login, identity and answer endpoints. Numbered citations expand their passages. Abstentions and withheld answers have separate messages. The bearer token stays in page memory. Signing out or losing the session clears the conversation and discards pending replies.
+- Exercised the chat in Chrome at desktop and mobile widths. Real PostgreSQL users, signed tokens and BGE-M3 retrieval verified that a guest saw public React sources and received an abstention for a regional refund question. R1 and R2 saw their own refund terms without sources from the other region. Used a deterministic generator fixture and simulated expired, withheld and delayed responses for UI checks.
+- JavaScript syntax, 172 unit tests, two PostgreSQL integration tests and Ruff checks passed. [Local chat setup](../apps/api/README.md#start-the-answer-service)
+
+### 2026-12-10 — Chat streaming and answer feedback
+
+- Added a newline-delimited response stream. It reports retrieval and checking progress and releases answer text after the existing citation checks. The JSON endpoint still serves existing evaluation clients.
+- Applied the answer feedback migration. A vote updates one answer record. The verified user and region determine signed-in ownership, while a guest uses the unguessable ID of a guest answer. Feedback stores no conversation or source text.
+- Verified progress, sources, withholding, session changes and voting in Chrome using real authentication, PostgreSQL and access-scoped retrieval with a deterministic model fixture. A guest could not rate a signed-in answer. The focused suite passed 56 checks, the full unit suite passed 184, and three database integration checks passed. [Stream and feedback API](../apps/api/README.md#start-the-answer-service)
+
+### 2026-12-10 — Readiness, answer metrics and rate limits
+
+- Added readiness checks for the feedback schema, Redis, embedding model and index, and the configured answer model's inventory. Added Prometheus answer outcome, duration, and reported token metrics.
+- The JSON and streaming answer routes share an atomic Redis budget of 30 requests per guest IP and 60 per signed-in user over 60 seconds by default. The UI shows the retry delay for 429 responses. A Redis outage blocks answer requests before retrieval.
+- Verified all five readiness checks against the local services and exercised both caller budgets and metric series with a deterministic answer fixture. The real Redis integration check admitted four of twelve concurrent requests under a four-request budget. Focused tests passed (65), followed by 188 unit tests, four integration tests, Ruff and the JavaScript syntax check. [Operations and configuration](../apps/api/README.md#readiness-metrics-and-answer-limits)
+
+### 2026-12-10 — Ticket catalog, drafts and confirmation
+
+- Connected the existing six-topic catalog to authenticated form and draft endpoints. Drafts expire after 30 minutes and carry revision IDs. Locked fields come from the verified account, and catalog validation rejects unknown fields, invalid options, card numbers and recognized keys.
+- Applied the ticket catalog migration. A separate confirmation endpoint freezes the reviewed revision, revalidates required fields, and submits once. Billing queues derive from the account region. A repeated confirmation returns the same ticket.
+- Focused checks passed. The local PostgreSQL and Redis integration exercised guest denial, wrong owner and region, locked fields, stale revision, explicit confirmation, both billing queues and duplicate prevention. [Ticket API setup](../apps/api/README.md#ticket-drafts-and-confirmation)
+
+### 2026-12-10 — Ticket workflow in chat
+
+- Connected the chat ticket action and answer follow-up to the existing catalog and draft API. Signed-in users see locked account details, can edit the reviewed draft, and must confirm separately to submit.
+- Used a manual catalog form with empty editable fields. Browser verification exercised guest sign-in and resume, topic expansion, negative feedback, a typed ticket request, and desktop and mobile layouts.
+- With real PostgreSQL and Redis, Chrome verified that reviewing and editing still produced zero submitted tickets, then confirmed billing tickets in R1 and R2 with the expected route. [Using the ticket workflow](../apps/api/README.md#ticket-drafts-and-confirmation)
+
+### 2026-12-10 — Trace review and Grafana monitoring
+
+- Added opt-in storage for masked questions, released answers and bounded evidence excerpts. Capture defaults off, and enabling it still requires per-question consent. Verified administrators can review guest traces and traces from their own region.
+- The rolling seven-day sample keeps up to 20 eligible records, prioritizing negative feedback, abstentions and low retrieval scores. The API excludes expired records immediately, and the retention worker removes records at 14 days. The running worker deleted the expired synthetic probe and kept both fresh ones.
+- Provisioned Grafana panels for human judgment pass rate and failure categories. Verified 50% and one bad-citation failure through Grafana's Prometheus queries with two synthetic judgments, then removed the fixtures. Automated judge calibration remains open.
+- Focused tests passed (62), followed by 197 unit tests and seven integration tests. Ruff, JavaScript syntax and diff checks passed. [Operator guide](../apps/api/README.md#trace-review-and-grafana)
+
+### 2026-12-10 — Capstone submission snapshot
+
+- Consolidated the architecture, measured results, and unfinished evaluation work into the [final report](FINAL_REPORT.md).
+- Captured a six-step Chrome demo with real retrieval, signed regional access, Redis drafts, and PostgreSQL ticket submission. Used a deterministic answer fixture. Verified that review left the ticket list empty and confirmation inserted one R2 billing ticket. [Demo](DEMO.md)
+- Re-ran 197 unit tests, seven database and Redis integration tests, Ruff lint and format checks, and the repository diff check.

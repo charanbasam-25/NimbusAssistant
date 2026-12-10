@@ -1,5 +1,9 @@
 # Nimbus Support Assistant
 
+**Capstone submission** · [Final report](docs/FINAL_REPORT.md) · [Recorded demo and walkthrough](docs/DEMO.md)
+
+Start the API and open [Nimbus chat](http://127.0.0.1:8000/chat) to ask questions, read numbered sources, and sign in for regional access. [Local setup](apps/api/README.md)
+
 **Start here to check progress.** The [project checklist](docs/HANDOFF.md) lists completed steps, evidence for each result and the next experiment. The [project log](docs/PROJECT_LOG.md) keeps the dated history.
 
 Nimbus searches the official Learn React documentation and returns source passages. Its FastAPI backend verifies signed tokens and applies audience and region filters in PostgreSQL. Guests can search public global docs. Authenticated users can also search the fictional Nimbus Cloud policies allowed in their region.

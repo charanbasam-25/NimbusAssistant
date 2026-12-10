@@ -30,8 +30,8 @@ def read_ollama(request, timeout):
         raise DenseUnavailable("Ollama embedding service unavailable") from error
 
 
-def model_spec():
-    models = read_ollama(URL + "tags", 10).get("models", [])
+def model_spec(timeout=10):
+    models = read_ollama(URL + "tags", timeout).get("models", [])
     if not isinstance(models, list):
         raise DenseUnavailable("Invalid Ollama model inventory")
     for model in models:
@@ -95,6 +95,7 @@ def search_vector(connection, question, limit, spec):
 
 CANDIDATE_LIMIT = 20
 ANSWER_PAGES = 5
+ANSWER_SIBLING_CANDIDATES = 8
 
 
 def dense_candidates(connection, query, persona):
@@ -114,11 +115,26 @@ def select_answer_evidence(hits):
     seen = {hit["chunk_id"] for hit in primary}
     pages = {hit["source_path"] for hit in primary}
     siblings = []
+    early_pages = set()
     for hit in hits[:ANSWER_PAGES]:
-        if hit["chunk_id"] not in seen and hit["source_path"] in pages:
+        page = hit["source_path"]
+        if hit["chunk_id"] in seen or page not in pages or page in early_pages:
+            continue
+        siblings.append(hit)
+        seen.add(hit["chunk_id"])
+        early_pages.add(page)
+        if len(siblings) == 2:
+            return primary + siblings
+
+    used_sections = {(hit["source_path"], hit.get("heading")) for hit in primary + siblings}
+    for hit in hits[:ANSWER_SIBLING_CANDIDATES]:
+        page = hit["source_path"]
+        if page not in pages or (page, hit.get("heading")) in used_sections:
+            continue
+        body = hit.get("content", "").lstrip()
+        if body and not body.startswith(("```", "~~~", "[Example source:")):
+            used_sections.add((page, hit.get("heading")))
             siblings.append(hit)
-            seen.add(hit["chunk_id"])
-            pages.remove(hit["source_path"])
             if len(siblings) == 2:
                 break
     return primary + siblings

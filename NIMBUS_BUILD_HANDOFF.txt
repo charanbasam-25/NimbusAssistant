@@ -41,8 +41,8 @@ Build and initialize (run commands from the repository root)
 2. Install the locked Python environment:
    uv sync --project apps/api --all-groups
 
-3. Start PostgreSQL with pgvector:
-   docker compose up -d postgres
+3. Start PostgreSQL with pgvector and Redis for answer rate limits:
+   docker compose up -d postgres redis
 
 4. Create local JWT signing keys (the script refuses to overwrite existing
    keys):

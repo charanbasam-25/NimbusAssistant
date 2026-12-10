@@ -41,6 +41,11 @@ class FakeConnection:
         return self.rows
 
 
+class AvailableRateStore:
+    def eval(self, *_):
+        return 0
+
+
 @pytest.fixture
 def client(monkeypatch):
     original_settings_loader = main.get_token_settings
@@ -50,6 +55,7 @@ def client(monkeypatch):
     private_key, public_key = generate_keypair()
     settings = TokenSettings(public_key_pem=public_key, private_key_pem=private_key)
     monkeypatch.setattr(main, "get_token_settings", lambda: settings)
+    monkeypatch.setattr(main, "get_rate_store", AvailableRateStore)
     with TestClient(main.app) as test_client:
         yield test_client, connection, settings
     main.app.dependency_overrides.clear()
@@ -359,3 +365,233 @@ def test_api_withholds_invalid_citations_and_reports_unavailable_index(client, m
 
     monkeypatch.setattr(main, "search_answer_evidence", unavailable)
     assert test_client.post("/v1/answers", json={"query": "guest question"}).status_code == 503
+
+
+@pytest.mark.parametrize("persona", ["guest", "R1", "R2"])
+@pytest.mark.parametrize("status", ["answered", "withheld", "abstained"])
+def test_stream_uses_verified_scope_and_only_releases_checked_text(
+    client, monkeypatch, persona, status
+):
+    import json
+    from contextlib import nullcontext
+
+    from nimbus_api.answers import ABSTAIN
+    from nimbus_api.llm import ChatLLM, FakeLLM
+
+    test_client, connection, settings = client
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+    answer_id = uuid4()
+    subject = str(uuid4()) if persona != "guest" else None
+    headers = (
+        {"Authorization": "Bearer " + issue_token(settings, subject, "user", persona)}
+        if subject
+        else {}
+    )
+    passage = {
+        "source_path": "test.md",
+        "source_url": "synthetic://test",
+        "chunk_id": "1",
+        "heading": "Test",
+        "content": "Scoped guidance.",
+        "score": 1.0,
+    }
+
+    def retrieve(db, query, scope):
+        assert (db, query, scope) == (connection, "Question for [EMAIL]", persona)
+        return [passage]
+
+    def register(db, user_id, scope, outcome):
+        assert (db, user_id, scope, outcome) == (connection, subject, persona, status)
+        return answer_id
+
+    responses = {
+        "answered": "Scoped guidance [1]. " * 8,
+        "withheld": "Private draft [99].",
+        "abstained": ABSTAIN,
+    }
+    monkeypatch.setattr(main, "search_answer_evidence", retrieve)
+    monkeypatch.setattr(main, "register_answer", register)
+    main.app.dependency_overrides[ChatLLM.from_env] = lambda: FakeLLM(responses[status].strip())
+    response = test_client.post(
+        "/v1/answers/stream", headers=headers, json={"query": "Question for user@private.test"}
+    )
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/x-ndjson"
+    assert response.headers["cache-control"] == "no-store"
+    events = [json.loads(line) for line in response.iter_lines()]
+    assert events[:2] == [
+        {"type": "progress", "stage": "retrieving"},
+        {"type": "progress", "stage": "checking"},
+    ]
+    final = events[-1]
+    assert (final["type"], final["persona"], final["status"], final["answer_id"]) == (
+        "complete",
+        persona,
+        status,
+        str(answer_id),
+    )
+    if status == "answered":
+        assert len(events[2:-1]) > 1
+        assert all(event["type"] == "delta" for event in events[2:-1])
+        assert "".join(event["text"] for event in events[2:-1]) == responses[status].strip()
+        assert final["sources"][0]["number"] == 1
+    else:
+        assert len(events) == 3
+        assert final["answer"] == ABSTAIN
+        assert final["sources"] == []
+        assert "Private draft" not in response.text
+
+
+def test_stream_rejects_bad_auth_before_sending_events(client):
+    response = client[0].post(
+        "/v1/answers/stream",
+        headers={"Authorization": "Bearer invalid"},
+        json={"query": "Test question"},
+    )
+    assert response.status_code == 401
+
+
+def test_stream_reports_failure_without_answer_or_feedback_id(client, monkeypatch):
+    import json
+    from contextlib import nullcontext
+
+    test_client, connection, _ = client
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+
+    def unavailable(*args):
+        raise main.DenseUnavailable("Provider details")
+
+    monkeypatch.setattr(main, "search_answer_evidence", unavailable)
+    response = test_client.post("/v1/answers/stream", json={"query": "Test question"})
+    assert [json.loads(line) for line in response.iter_lines()] == [
+        {"type": "progress", "stage": "retrieving"},
+        {"type": "error"},
+    ]
+
+
+def test_feedback_checks_signed_identity_and_refuses_scope_from_body(client, monkeypatch):
+    test_client, _, settings = client
+    answer_id = uuid4()
+    calls = []
+
+    def vote(db, answer, user, persona, value):
+        calls.append((answer, user, persona, value))
+        return (value,) if user == "owner" else None
+
+    monkeypatch.setattr(main, "record_vote", vote)
+    path = f"/v1/answers/{answer_id}/feedback"
+    owner = {"Authorization": "Bearer " + issue_token(settings, "owner", "user", "R1")}
+    assert test_client.put(path, json={"vote": "helpful"}, headers=owner).json() == {
+        "vote": "helpful"
+    }
+    assert test_client.put(path, json={"vote": "helpful"}).status_code == 404
+    assert test_client.put(path, json={"vote": "helpful", "persona": "R1"}).status_code == 422
+    assert (
+        test_client.put(
+            path, json={"vote": "helpful"}, headers={"Authorization": "Bearer invalid"}
+        ).status_code
+        == 401
+    )
+    assert calls == [(answer_id, "owner", "R1", "helpful"), (answer_id, None, "guest", "helpful")]
+
+
+def test_answer_budget_is_shared_by_json_and_stream_and_scoped_by_caller(client, monkeypatch):
+    from collections import Counter
+    from contextlib import nullcontext
+
+    test_client, connection, settings = client
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [])
+    monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
+    monkeypatch.setenv("ANSWER_GUEST_LIMIT", "1")
+    monkeypatch.setenv("ANSWER_USER_LIMIT", "2")
+
+    class RateStore:
+        def __init__(self):
+            self.counts = Counter()
+
+        def eval(self, script, number_of_keys, key, limit, window_ms):
+            assert number_of_keys == 1
+            assert ":" in key and "owner" not in key and "testclient" not in key
+            self.counts[key] += 1
+            return 0 if self.counts[key] <= limit else 23
+
+    store = RateStore()
+    monkeypatch.setattr(main, "get_rate_store", lambda: store)
+    payload = {"query": "Test question"}
+    assert test_client.post("/v1/answers", json=payload).status_code == 200
+    guest = test_client.post(
+        "/v1/answers/stream", json=payload, headers={"X-Forwarded-For": "192.0.2.42"}
+    )
+    assert guest.status_code == 429
+    assert guest.headers["retry-after"] == "23"
+
+    def headers(user, region):
+        return {"Authorization": "Bearer " + issue_token(settings, user, "user", region)}
+
+    assert (
+        test_client.post(
+            "/v1/answers/stream", json=payload, headers=headers("owner", "R1")
+        ).status_code
+        == 200
+    )
+    assert (
+        test_client.post("/v1/answers", json=payload, headers=headers("owner", "R1")).status_code
+        == 200
+    )
+    assert (
+        test_client.post("/v1/answers", json=payload, headers=headers("owner", "R1")).status_code
+        == 429
+    )
+    assert (
+        test_client.post("/v1/answers", json=payload, headers=headers("other", "R1")).status_code
+        == 200
+    )
+
+
+def test_rate_store_failure_rejects_before_retrieval(client, monkeypatch):
+    from redis.exceptions import ConnectionError as RedisConnectionError
+
+    class OfflineStore:
+        def eval(self, *args):
+            raise RedisConnectionError("private connection details")
+
+    monkeypatch.setattr(main, "get_rate_store", OfflineStore)
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: pytest.fail("retrieval ran"))
+    for path in ["/v1/answers", "/v1/answers/stream"]:
+        response = client[0].post(path, json={"query": "Test question"})
+        assert response.status_code == 503
+        assert "private connection details" not in response.text
+
+
+def test_answer_metrics_measure_completion_without_identifiers(client, monkeypatch):
+    from contextlib import nullcontext
+
+    test_client, connection, _ = client
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [])
+    monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
+
+    def result(llm, query, passages, persona):
+        return {
+            "status": "answered",
+            "answer": "Example [1].",
+            "sources": [],
+            "usage": {"prompt_tokens": 31, "completion_tokens": 9},
+            "persona": persona,
+        }
+
+    monkeypatch.setattr(main, "checked_answer", result)
+    labels = {"delivery": "stream", "caller": "guest", "outcome": "answered"}
+    count_name = "nimbus_answer_requests_total"
+    previous = main.REGISTRY.get_sample_value(count_name, labels) or 0
+    assert (
+        test_client.post("/v1/answers/stream", json={"query": "private-metric-canary"}).status_code
+        == 200
+    )
+    assert main.REGISTRY.get_sample_value(count_name, labels) == previous + 1
+    metrics = test_client.get("/metrics")
+    assert metrics.status_code == 200
+    assert 'nimbus_answer_duration_seconds_count{caller="guest",delivery="stream"}' in metrics.text
+    assert 'nimbus_answer_model_tokens_total{delivery="stream",direction="input"}' in metrics.text
+    assert "private-metric-canary" not in metrics.text

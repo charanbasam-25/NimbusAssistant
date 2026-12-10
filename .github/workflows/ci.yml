@@ -30,6 +30,15 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,5 +66,5 @@ jobs:
         working-directory: apps/api
         run: uv run alembic upgrade head
 
-      - name: Run PostgreSQL/pgvector integration tests
+      - name: Run PostgreSQL/pgvector and Redis integration tests
         run: uv run --project apps/api pytest apps/api/tests evals -q -m integration

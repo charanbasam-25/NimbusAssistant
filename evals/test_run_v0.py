@@ -3,7 +3,7 @@ import json
 import pytest
 import run_v0
 from nimbus_api import dense
-from nimbus_api.answers import citation_status
+from nimbus_api.answers import citation_status, generate_answer, public_answer
 from nimbus_api.llm import FakeLLM
 
 
@@ -118,9 +118,35 @@ def test_sibling_context_preserves_five_pages_and_limits_extras():
     assert dense.select_answer_evidence(hits[:1]) == hits[:1]
 
 
-def test_truncated_cited_response_is_withheld():
-    from nimbus_api.answers import generate_answer, public_answer
+def test_sibling_can_add_a_later_explanation_from_a_different_section():
+    hits = [
+        {"chunk_id": str(i), "source_path": page, "heading": heading, "content": body}
+        for i, (page, heading, body) in enumerate(
+            [
+                ("a", "Overview", "Overview"),
+                ("a", "Overview", "Another example"),
+                ("b", "Start", "Introduction"),
+                ("c", "Start", "Introduction"),
+                ("d", "Start", "Introduction"),
+                ("e", "Start", "Introduction"),
+                ("a", "Example", "[Example source: example-1]"),
+                ("a", "Defaults", "The default applies without configuration."),
+                ("b", "Details", "Explanation outside the sibling candidate window."),
+            ]
+        )
+    ]
+    assert [hit["chunk_id"] for hit in dense.select_answer_evidence(hits)] == [
+        "0",
+        "2",
+        "3",
+        "4",
+        "5",
+        "1",
+        "7",
+    ]
 
+
+def test_truncated_cited_response_is_withheld():
     model = FakeLLM("Start of an explanation [1]. Next,")
     model.finish_reason = "length"
     source = {
@@ -135,3 +161,33 @@ def test_truncated_cited_response_is_withheld():
     assert raw["citation_status"] == "incomplete"
     assert public_answer(raw)["status"] == "withheld"
     assert public_answer(raw)["answer"] == run_v0.ABSTAIN
+
+
+@pytest.mark.parametrize("revised_citation", [1, 2])
+def test_method_example_requires_a_citation_to_the_demonstration(revised_citation):
+    class RevisingLLM(FakeLLM):
+        def chat(self, messages):
+            self.usage = {"completion_tokens": 10}
+            if len(messages) == 2:
+                return self.reply
+            assert '"removeEventListener": [2]' in messages[-1]["content"]
+            return f"Call window.removeEventListener('scroll', handler) [{revised_citation}]."
+
+    sources = [
+        {
+            "chunk_id": str(i),
+            "score": 1.0,
+            "source_path": "example.md",
+            "source_url": "example",
+            "heading": None,
+            "content": content,
+        }
+        for i, content in enumerate(
+            ["Return a cleanup function.", "window.removeEventListener('pointermove', handler);"]
+        )
+    ]
+    model = RevisingLLM("Call window.removeEventListener('scroll', handler) [1].")
+    result = generate_answer(model, "How do I remove the listener?", sources)
+    expected = "answered" if revised_citation == 2 else "withheld"
+    assert public_answer(result)["status"] == expected
+    assert result["usage"]["completion_tokens"] == 20

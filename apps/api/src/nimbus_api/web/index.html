@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Support</title>
+  <link rel="stylesheet" href="/chat/assets/chat.css">
+  <script type="module" src="/chat/assets/chat.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Workspace">
+      <a class="brand" href="/chat"><span aria-hidden="true" class="brand-mark">N</span> Nimbus</a>
+      <div class="account">
+        <p id="scope" role="status">Guest · Public docs</p>
+        <button id="account-action" type="button">Sign in</button>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">Support chat <button id="open-ticket" type="button">Open a ticket</button></header>
+      <div class="workspace">
+        <section id="welcome" aria-labelledby="welcome-title">
+          <h1 id="welcome-title">How can we help?</h1>
+          <p>Ask about React or a Nimbus Cloud policy. Open the sources to check the answer.</p>
+          <div class="suggestions" aria-label="Suggested questions">
+            <button type="button">How do I update an item in a React state array?</button>
+            <button type="button">How long is my Nimbus Cloud refund window?</button>
+          </div>
+        </section>
+        <ol id="conversation" aria-label="Conversation" aria-live="polite"></ol>
+        <form id="chat-form" class="composer">
+          <label for="question">Your question</label>
+          <div class="composer-row">
+            <textarea id="question" name="query" rows="2" minlength="3" maxlength="1000" required placeholder="Ask a question…"></textarea>
+            <button type="submit" id="send">Send <span aria-hidden="true">↑</span></button>
+          </div>
+          <label id="trace-consent" hidden>
+            <input type="checkbox" id="review-opt-in">
+            Share this exchange with reviewers for up to 14 days
+          </label>
+          <p id="chat-status" role="status"></p>
+        </form>
+      </div>
+    </main>
+  </div>
+  <dialog id="login-dialog" aria-labelledby="login-title">
+    <form id="login-form">
+      <h2 id="login-title">Sign in to Nimbus</h2>
+      <label for="email">Email</label>
+      <input name="email" id="email" type="email" autocomplete="username" maxlength="320" required>
+      <label for="password">Password</label>
+      <input name="password" id="password" type="password" autocomplete="current-password" maxlength="1024" required>
+      <p id="login-status" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="cancel-login" type="button">Cancel</button>
+        <button id="submit-login" type="submit">Sign in</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="ticket-dialog" aria-labelledby="ticket-title">
+    <div class="ticket-header">
+      <h2 id="ticket-title" tabindex="-1">Open a ticket</h2>
+      <button id="close-ticket" type="button" aria-label="Close ticket">Close</button>
+    </div>
+    <div id="ticket-content"></div>
+    <p id="ticket-status" role="status" aria-live="polite"></p>
+  </dialog>
+</body>
+</html>
