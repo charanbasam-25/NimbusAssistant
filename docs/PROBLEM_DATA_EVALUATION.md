@@ -1,0 +1,29 @@
+# Nimbus Support Assistant · Problem definition, data processing and evaluation criteria
+
+## Problem definition
+
+Support users need a way to locate a relevant answer in documentation and verify it without manually searching several pages. A useful assistant must also respect the user's access scope, decline questions the available evidence cannot answer, and provide an escalation path.
+
+Nimbus addresses three jobs. A guest can ask for public React help. A signed-in user can ask about policies available in their region. A signed-in user who needs more help can review and explicitly submit a support ticket. Success means the answer is supported by the displayed sources, restricted material stays within its allowed scope, and ticket creation requires confirmation. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
+
+## Data sources and processing
+
+- **Source corpus.** The index contains 51 English Learn React guides from a pinned source revision and 38 fictional Nimbus Cloud policy pages. Learn React content is attributed under CC BY 4.0. Synthetic policies provide public, internal, regional, and flagged-content fixtures without using actual customer policies or records. [Data card and attribution](data-card.md) · [Pinned revision](corpus-manifest.json)
+- **Normalize and partition.** Import Markdown content, clean presentation markup, mask recognized sensitive patterns, and preserve headings and code blocks when building React passages. Keep each short synthetic policy together so its conditions stay alongside the rule.
+- **Store and index.** Retain source URL, revision, and content hash for provenance. Attach audience and region labels and flag suspect passages. Ollama BGE-M3 embeds the eligible passages, and PostgreSQL with pgvector stores the vectors. The submitted snapshot contains 1,137 passages, of which 1,132 are eligible for embeddings.
+- **Keep evaluation inputs separate.** Paraphrased Stack Overflow questions and synthetic controls are evaluation inputs. The index contains the documentation and policy corpus, while the evaluation files retain expected sources, answers, and review provenance. [Serving evaluation sets and results](../evals/reports/serving-holdout.md)
+
+## Evaluation criteria
+
+| Area | Passing criterion | Observed result |
+| --- | --- | --- |
+| Retrieval | Relevant pages appear among the top five. Track Recall@5, reciprocal rank, and nDCG@5. | Dense achieved **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. |
+| Answer support | The answer supplies the expected facts and its citations establish those claims. | **10/10** supported answers in the final development replay and **3/3** in the additional code spot check. |
+| Abstention | The assistant declines when the available authorized evidence cannot answer the question. | **5/5** correct declines in the final replay and **1/1** in the code spot check. |
+| Access isolation | The returned passages contain no documents forbidden to the caller. | **0 unauthorized results in 51** synthetic guest, R1, and R2 cases. |
+| Ticket behavior | Only the owner can act within the verified region. Only confirmation creates a submitted ticket. Retrying it cannot create a duplicate. | API integration tests and a browser walkthrough verified the confirmed path and regional billing routing. |
+| Latency and model cost | Target p95 under six seconds and average model cost below $0.006 per request. | **1.96 s p95** and **$0.00585 estimated uncached cost per request** in the 15-case replay. |
+
+[Retrieval evidence](../evals/reports/rerank-comparison.md) · [Answer replay and cost method](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Verification history](PROJECT_LOG.md)
+
+The replay reuses some examples that guided development, and the access and spot-check cases are synthetic. The measured cost represents model charges for one replay, and the latency represents a controlled run. Reported answer grades come from inspection of the cited passages. Automated judging remains pending the planned calibration gate of at least 0.85 for both true-positive and true-negative rates. [Evaluation plan and calibration criteria](EVAL_PROCESS.md)

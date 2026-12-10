@@ -1,6 +1,6 @@
 # Nimbus Support Assistant
 
-**Capstone submission** · [Final report](docs/FINAL_REPORT.md) · [Recorded demo and walkthrough](docs/DEMO.md)
+**Capstone submission** · [Final report](docs/FINAL_REPORT.md) · [Recorded demo and walkthrough](docs/DEMO.md) · [System design](docs/SYSTEM_DESIGN.md) · [Problem, data and evaluation](docs/PROBLEM_DATA_EVALUATION.md)
 
 Start the API and open [Nimbus chat](http://127.0.0.1:8000/chat) to ask questions, read numbered sources, and sign in for regional access. [Local setup](apps/api/README.md)
 
