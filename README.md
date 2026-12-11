@@ -10,6 +10,20 @@ The GIF shows the original manual ticket flow in Chrome with a repeatable answer
 
 ## How it works
 
+```mermaid
+flowchart TD
+    A["Product docs and policies"] --> B["Clean, chunk, and embed"]
+    B --> C["PostgreSQL + pgvector"]
+    D["Chat or API request"] --> E["Validate query and resolve access scope"]
+    E --> F["Retrieve passages the caller can access"]
+    C --> F
+    F --> G["Generate answer and check citations"]
+    G --> H["Cited answer or decline"]
+    H --> I["Optional ticket draft in Redis"]
+    I --> J["User reviews and confirms"]
+    J --> K["Server submits the ticket to PostgreSQL"]
+```
+
 1. **Prepare the knowledge base.** The importer cleans Markdown, masks recognized sensitive text, preserves headings and code fences when chunking, and attaches source revision, audience, and region metadata. Unchanged content reuses its embeddings. [Data card](docs/data-card.md)
 2. **Retrieve evidence within scope.** FastAPI derives permissions from the signed session. Guests get public global sources. Signed-in callers can also get sources allowed in their region. BGE-M3 embeds the question locally, and PostgreSQL with pgvector searches authorized passages by exact cosine similarity. Nimbus ranks five distinct source pages from 20 candidates and can include related passages from the same pages. [Retrieval design](evals/reports/serving-pipeline.md#retrieval-and-access)
    Every query first passes pre-retrieval validation: a length check, input guardrails
@@ -19,7 +33,7 @@ The GIF shows the original manual ticket flow in Chrome with a repeatable answer
 3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](docs/SYSTEM_DESIGN.md)
 4. **Draft and confirm tickets.** Server rules handle explicit takeover reports and unprioritized billing/deploy conflicts. The model can propose a catalog topic and pre-fill supported fields for other issues. Redis stores an editable draft. PostgreSQL receives a ticket only after the verified owner confirms the reviewed revision. [Ticket specification](docs/specs/ticket-agent.md)
 
-FastAPI and plain Python keep the retrieval, permission, and confirmation steps explicit and testable. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](docs/adr/004-orchestration-framework.md) · [Observability](docs/SYSTEM_DESIGN.md#observability)
+FastAPI and plain Python coordinate retrieval, permission checks, and confirmation. Redis enforces request limits as well as storing drafts. Opt-in trace review masks sensitive text and expires review records after 14 days. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](docs/adr/004-orchestration-framework.md) · [Observability](docs/SYSTEM_DESIGN.md#observability)
 
 ## Evaluation results
 
@@ -34,21 +48,28 @@ The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud pol
 ### Benchmark results
 
 - **Retrieval:** **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. The submitted index reproduced all 18 ranked page lists. The separate access audit found **0 leaks in 51 synthetic cases**. [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification)
-- **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case replay. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates. Across the replay and four spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
+- **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case development replay. Four separate code spot checks returned **3/3** supported answers and **1/1** correct decline. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates using the pinned GPT-4.1 snapshot. Across the replay and spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
 - **LLM judge:** Frozen v4 matched **27/28** owner judgments. The 95% Wilson intervals are **0.717–0.989 sensitivity** and **0.758–1.000 specificity**. Point estimates meet the 0.85 gate. Both lower bounds fall below it. All 12 held-out failures were planted edits. On 8 unedited answers, the judge agreed on 5/8 and passed 3 owner failures. Owner grades remain the source of truth. [Runnable judge, inputs, and labels](evals/datasets/capstone-judge/README.md) · [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
-- **Tickets:** The original assisted benchmark passed **66/90** trials with scripted replies, with **51/69** expected topics correct. The follow-up passed **30/30 per flow** on **10 scenarios (7 decided by rules)** authored by the assistant after the fix, with identical verdicts on all three repeats. Neither flow wrote a ticket before confirmation or in a control case. Successful assisted drafts needed **48 detail entries versus 54** manually. [Paired routing benchmark](evals/reports/ticket-drafting-routing-2026-12-11.md)
+- **Tickets:** The original assisted benchmark passed **66/90** trials with scripted replies, with **51/69** expected topics correct. The local user-model run passed **21/90**. The follow-up passed **30/30 per flow** on **10 scenarios (7 decided by rules)** authored by the assistant after the fix, with identical verdicts on all three repeats. The routing replay matched all 60 outcomes with zero unexpected ticket writes. Successful assisted drafts needed **48 detail entries versus 54** manually. [Original benchmark](evals/reports/conversational-tickets-2026-12-11.md) · [Paired routing benchmark](evals/reports/ticket-drafting-routing-2026-12-11.md)
+- **Verification:** The original submission passed **197 unit tests and 7 integration tests**. The final ticket release passed **249 unit tests** and the signed PostgreSQL/Redis ticket integration. The Grafana smoke check showed **50% pass rate and one citation failure** from two synthetic judgments. [Final report](docs/FINAL_REPORT.md#results) · [Ticket release verification](evals/reports/ticket-drafting-routing-2026-12-11.md) · [Trace review and Grafana](apps/api/README.md#trace-review-and-grafana)
 
 ## Failure Analysis
 
-- **Reranking missed the serving budget.** Hybrid reranking improved development MRR. On six fresh cases, Recall@5 fell from 83.33% to 75%, and CPU reranking alone reached 12.68 s p95 against a six-second request target. Dense retrieval remains the default. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
+- **Reranking missed the serving budget.** Hybrid reranking raised development MRR to **0.7778** at the same Recall@5. On six fresh cases, Recall@5 fell from 83.33% to 75%, and CPU reranking alone reached 12.68 s p95 against a six-second request target. Dense retrieval remains the default. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
 - **Correct code cited the wrong passage.** The listener answer cited general Effect cleanup. A broad rewrite introduced new failures, so the API now requests one targeted revision when it detects a missing code citation. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
 - **A cited policy answer made an unsupported promise.** The R2 answer promised pickup when staffing began. The source only supports queueing for that period. The publication audit corrected the grade from 10/10 to 9/10 and preserved the original grade in the evidence. [Replay audit](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
 - **The judge missed a supported answer.** It rejected a default-import explanation that the owner accepted. The small calibration sample leaves uncertainty about its accuracy on new questions. [Judge verdicts](evals/reports/capstone-judge-evidence.json)
 - **The judge passed naturally occurring errors.** It accepted answers that gave a quoted phrase a role the source never assigns (3 of 4 unedited failures). [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
 - **Ticket pre-fill skipped a required question.** Earlier trials used “staging” as an app name. The server now requires an explicitly named app for pre-fill and treats a generic value as a missing detail. [Routing and validation results](evals/reports/ticket-drafting-routing-2026-12-11.md)
 
+## Evaluation limits
+
+The answer replay is a small development set, and the access and routing benchmarks use synthetic scenarios. Latency and cost describe the recorded test conditions. Citation checks catch structural issues and some missing code citations. Owner review establishes whether the cited evidence supports the answer. On six fresh React answers, local v4 and v6 each matched **3/6** owner labels, so v4 remains the default. [React judge comparison](evals/reports/judge-react-unedited-holdout-2026-12-11.md)
+
 ## Run locally
 
 Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
 
-[Final report](docs/FINAL_REPORT.md) · [Implementation status](docs/HANDOFF.md)
+To reproduce the capstone checks, run the serving replay and access audit from the repository root after setup. The serving replay uses the configured answer model. [Evaluation commands](evals/README.md#evaluate-the-serving-pipeline) · [Browser walkthrough](docs/DEMO.md)
+
+[Final report and evidence](docs/FINAL_REPORT.md) · [Implementation status](docs/HANDOFF.md)
