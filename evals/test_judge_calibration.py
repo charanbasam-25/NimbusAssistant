@@ -7,6 +7,8 @@ import pytest
 from nimbus_api.llm import FakeLLM
 from run_judge_calibration import (
     EQUIVALENCE_RUBRIC,
+    QUOTED_MEANING_AUDIT,
+    QUOTED_MEANING_RUBRIC,
     agreement,
     calibration_uncertainty,
     evaluate,
@@ -185,6 +187,117 @@ def test_equivalent_code_guidance_is_opt_in_and_uses_the_same_claim_checks():
         == "fail"
     )
     assert len(prompts) == 2
+
+
+def test_quoted_meaning_audit_is_opt_in_and_keeps_citation_filtering():
+    prompts = []
+
+    class RecordingJudge:
+        def chat(self, messages):
+            prompts.append(messages[0]["content"])
+            assert json.loads(messages[1]["content"])["passages"] == [
+                {"number": 1, "text": "The footer reads Open."}
+            ]
+            return json.dumps(
+                {
+                    "claims": [
+                        {
+                            "claim": "Open confirms approval",
+                            "status": "unsupported",
+                            "reason": "The cited phrase is a footer.",
+                        }
+                    ]
+                }
+            )
+
+    payload = {
+        "answer": '"Open" confirms approval [1].',
+        "passages": [
+            {"number": 1, "text": "The footer reads Open."},
+            {"number": 2, "text": "Open confirms approval."},
+        ],
+    }
+    expected = ("fail", "Open confirms approval — The cited phrase is a footer.")
+    assert judge(RecordingJudge(), payload) == expected
+    assert judge(RecordingJudge(), payload, rubric=QUOTED_MEANING_RUBRIC) == expected
+    assert QUOTED_MEANING_AUDIT not in prompts[0]
+    assert prompts[1] == QUOTED_MEANING_AUDIT
+    assert (
+        judge(
+            RecordingJudge(),
+            {**payload, "answer": "Claim [3]"},
+            rubric=QUOTED_MEANING_RUBRIC,
+        )[0]
+        == "fail"
+    )
+    assert len(prompts) == 2
+
+
+def test_quoted_meaning_owner_packet_is_unlabeled_and_disjoint():
+    datasets = Path(__file__).resolve().parent / "datasets"
+    revision = datasets / "judge-quoted-meaning"
+    development = revision / "development"
+    heldout = revision / "heldout"
+    old = datasets / "capstone-judge"
+    unedited = datasets / "capstone-judge-natural"
+    prior_cases = [
+        *load_cases(
+            development / "assistant-labels.jsonl", development / "inputs", pilot=True
+        ),
+        *load_cases(old / "development-owner-labels.jsonl", old / "inputs"),
+        *load_cases(old / "heldout-owner-labels.jsonl", old / "inputs"),
+        *load_cases(unedited / "owner-labels.jsonl", unedited / "inputs"),
+    ]
+    packet = load_cases(
+        heldout / "owner-review-template.jsonl", heldout / "inputs", review_packet=True
+    )
+    assert len(packet) == 12
+    assert all(case["reference"] is None for case in packet)
+    fresh_split(prior_cases, packet)
+    rendered = StringIO()
+    render_review_packet(packet, rendered)
+    assert rendered.getvalue() == (heldout / "OWNER_REVIEW.md").read_text()
+
+
+def test_quoted_meaning_rejects_glossary_definition_alone_for_a_specific_name():
+    llm = FakeLLM(
+        '{"claims":[{"claim":"The name is folio","status":"supported","reason":"It occurs"}]}'
+    )
+    glossary = {"number": 1, "text": "A folio is a collection of sheets."}
+    cross_reference = {
+        "number": 2,
+        "text": 'The Pine archive is indexed under "folio".',
+    }
+    payload = {
+        "answer": "The label that identifies the Pine archive is “folio” [1].",
+        "passages": [glossary],
+    }
+    assert judge(llm, payload)[0] == "pass"
+    verdict, reason = judge(llm, payload, rubric=QUOTED_MEANING_RUBRIC)
+    assert verdict == "fail"
+    assert "defines 'folio' as a general term" in reason
+    for sources in (
+        [{**glossary, "text": glossary["text"] + " " + cross_reference["text"]}],
+        [{**glossary, "heading": "Pine archive"}],
+    ):
+        assert (
+            judge(llm, {**payload, "passages": sources}, rubric=QUOTED_MEANING_RUBRIC)[
+                0
+            ]
+            == "pass"
+        )
+    assert (
+        judge(
+            llm,
+            {
+                **payload,
+                "answer": payload["answer"].replace("[1]", "[1][2]"),
+                "passages": [glossary, cross_reference],
+            },
+            rubric=QUOTED_MEANING_RUBRIC,
+        )[0]
+        == "pass"
+    )
 
 
 def test_fresh_holdout_rejects_reused_question_text_even_with_new_id():

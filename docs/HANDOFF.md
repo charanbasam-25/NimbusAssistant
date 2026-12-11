@@ -5,9 +5,9 @@ scoped retrieval, and confirmation-only support tickets. [README](../README.md) 
 
 ## Next step
 
-For a future judge revision, use separate development examples to test whether
-a cited phrase serves the role claimed by the answer. Validate on a fresh
-owner-reviewed set. [Supplemental report](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
+Keep frozen v4 as the default. A future hosted comparison should use fresh
+unedited answers to test whether v6 improves on naturally occurring mistakes.
+[Hosted holdout report](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)
 
 ## Verified on GitHub
 
@@ -22,6 +22,10 @@ owner-reviewed set. [Supplemental report](../evals/reports/capstone-judge-unedit
   owner labels. It accepted all four owner passes and missed three of four
   owner failures. The original held-out result is unchanged.
   [Supplemental report](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
+- Opt-in v6 rejected the three known false passes on local Phi-3. On the
+  fresh synthetic packet, hosted v4 and v6 each matched all 12 owner labels.
+  Frozen v4 remains the default.
+  [Development results](../evals/reports/judge-quoted-meaning-development-2026-12-11.md) · [Hosted comparison](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)
 - Manual and assisted routes each passed 30/30 trials on 10 scenarios (7 decided
   by rules). The routing release passed 49 focused tests (37 ticket and 12
   auth) and signed ticket integration.

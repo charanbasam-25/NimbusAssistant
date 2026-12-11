@@ -1084,3 +1084,22 @@ review in the report. No labels were changed.
   passes where a cited phrase did not serve the role claimed by the answer.
   Original held-out scores were preserved. All 13 focused judge tests passed.
   [Supplemental report](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
+
+### 2026-12-11 — Quoted-meaning judge revision
+
+- Added an opt-in audit of the role assigned to a cited phrase and a narrow
+  check for generic glossary definitions used as specific identifiers.
+  Preserved frozen v4 as the default.
+- On local Phi-3, v6 improved from 5/10 to 9/10 on new development cases and
+  from 5/8 to 7/8 on known unedited regressions. It rejected all three known
+  false passes. Passed 16 focused judge tests and 303 API/evaluation unit
+  tests. Froze a separate 12-case owner packet without scoring it.
+  [Development report](../evals/reports/judge-quoted-meaning-development-2026-12-11.md)
+
+### 2026-12-11 — Hosted quoted-meaning holdout
+
+- Compared frozen v4 and opt-in v6 using the same hosted GPT-4o snapshot
+  on 12 new owner-graded synthetic cases. Each matched all 12 labels.
+  Kept v4 as the default and preserved the earlier reports and labels.
+- Verified evidence digests, overlap checks, and per-case metrics. All 16
+  focused judge tests passed. [Hosted comparison](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)

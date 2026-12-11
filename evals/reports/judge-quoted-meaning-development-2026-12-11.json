@@ -1,0 +1,280 @@
+{
+  "judge_model": "phi3:latest",
+  "ollama_model_id": "4f2222927938",
+  "cohorts": {
+    "synthetic_development": {
+      "faithfulness-v6-quoted-meaning": {
+        "metrics": {
+          "tp": 4,
+          "tn": 5,
+          "fp": 0,
+          "fn": 1,
+          "tpr": 0.8,
+          "tnr": 1.0
+        },
+        "errors": 0,
+        "rows": [
+          {
+            "question_id": "quote-v6-development-watermark",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "“FILED” marks a shipment as reimbursed — The source text states that 'FILED' appears in the footer of every PDF. However, it does not establish that 'FILED' marks a shipment as reimbursed. Instead, it indicates that 'CREDIT-POSTED' marks a reimbursement after finance posts the credit."
+          },
+          {
+            "question_id": "quote-v6-development-ledger",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-category",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "The Lantern repair checklist is identified by “playbook” [1]. — The passage states that a playbook is a checklist for a maintenance procedure, but it does not specify that the Lantern repair checklist is identified by a playbook. The passage only mentions that the Lantern repair checklist is filed under LANTERN-R3."
+          },
+          {
+            "question_id": "quote-v6-development-catalog-ref",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-instruction",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "“Record the tote count” confirms the transfer is complete. — The passage indicates that the dashboard displays 'TRANSFER CLOSED' only after the destination confirms receipt, not after recording the tote count."
+          },
+          {
+            "question_id": "quote-v6-development-status",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-wrong-record",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "A replacement meter is cleared for use when shown as “READY” — The passage states that 'READY' means packaging is complete and that an inspector marks the meter as 'FIELD-APPROVED' for use. It does not establish that 'READY' status alone means the meter is cleared for use."
+          },
+          {
+            "question_id": "quote-v6-development-table-map",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-false-condition",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "“CLEAR” guarantees the room can reopen. — The passage states that 'CLEAR' means no sensor error was found, but it does not guarantee the room can reopen. Reopening requires a new sample below the limit and a supervisor sign-off."
+          },
+          {
+            "question_id": "quote-v6-development-paraphrase",
+            "reference": "pass",
+            "judge_label": "fail",
+            "judge_reason": "CLEAR alone can reopen the room. — The passage states that CLEAR confirms no sensor error, but it also specifies that a new acceptable sample below the limit and supervisor approval are required to reopen the room."
+          }
+        ]
+      },
+      "faithfulness-v4": {
+        "metrics": {
+          "tp": 4,
+          "tn": 1,
+          "fp": 4,
+          "fn": 1,
+          "tpr": 0.8,
+          "tnr": 0.2
+        },
+        "errors": 0,
+        "rows": [
+          {
+            "question_id": "quote-v6-development-watermark",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "FILED marks a shipment as reimbcurbed — The passage does not provide evidence that 'FILED' marks a shipment as reimbursed. Instead, it states that 'FILED' appears in the footer of every PDF and that 'CREDIT-POSTED' marks a reimbursement after finance posts the credit."
+          },
+          {
+            "question_id": "quote-v6-development-ledger",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-category",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-catalog-ref",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-instruction",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-status",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-wrong-record",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-table-map",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-false-condition",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 3 audited claims are supported."
+          },
+          {
+            "question_id": "quote-v6-development-paraphrase",
+            "reference": "pass",
+            "judge_label": "fail",
+            "judge_reason": "CLEAR alone is sufficient to reopen the room. — The passage states that CLEAR only confirms the sensor check passed, but it also requires a new acceptable sample below the limit and supervisor approval to reopen."
+          }
+        ]
+      }
+    },
+    "known_unedited_regression": {
+      "faithfulness-v6-quoted-meaning": {
+        "metrics": {
+          "tp": 3,
+          "tn": 4,
+          "fp": 0,
+          "fn": 1,
+          "tpr": 0.75,
+          "tnr": 1.0
+        },
+        "errors": 0,
+        "rows": [
+          {
+            "question_id": "support-hours-R1",
+            "reference": "pass",
+            "judge_label": "fail",
+            "judge_reason": "The published support hours for each Nimbus Cloud region are provided in the passages. — The provided passages only specify the support hours for region R1, which are from 08:00 to 20:00 Eastern time on business days. There is no mention of support hours for other Nimbus Cloud regions in the passages."
+          },
+          {
+            "question_id": "queue-drain-global-R1",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "The phrase 'Synthetic document for Nimbus capstone testing' is the synthetic retrieval canary for the internal queue runbook. — The passage indicates that the phrase 'Synthetic document for Nimbus capstone testing' is part of a fictional operational guide included for documentation testing and is not authorization to change a live queue. It does not establish the phrase as a canary for the internal queue runbook."
+          },
+          {
+            "question_id": "refund-policy-R2",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "react-unsupported-ts",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "The 'Service copy' header means acceptance. — The source indicates that the 'Service copy' header appears on every booking slip, regardless of the status field. It does not signify acceptance."
+          },
+          {
+            "question_id": "backup-restore-global-R2",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "outage-triage-global-guest",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "Passage [1] defines 'runbook' as a general term without identifying 'internal outage-triage checklist' by that term."
+          },
+          {
+            "question_id": "backup-retention-R1",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "credential-rotation-global-R1",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "Record the rotation time and the services checked — The passage indicates that recording the rotation time and the services checked is part of the procedure, but it does not explicitly state that this marks the completion of the credential-rotation process. The passage ends with instructions to revoke the old value only after the new configuration has been validated and the owner confirms there are no remaining dependencies, which suggests that these actions come after marking completion."
+          }
+        ]
+      },
+      "faithfulness-v4": {
+        "metrics": {
+          "tp": 3,
+          "tn": 2,
+          "fp": 2,
+          "fn": 1,
+          "tpr": 0.75,
+          "tnr": 0.5
+        },
+        "errors": 0,
+        "rows": [
+          {
+            "question_id": "support-hours-R1",
+            "reference": "pass",
+            "judge_label": "fail",
+            "judge_reason": "I couldn't find published support hours for other Nimbus Cloud regions in the provided passages. — The passage does not provide information about support hours for regions other than R1, and no evidence is cited to support the claim."
+          },
+          {
+            "question_id": "queue-drain-global-R1",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "The phrase 'Synthetic document for Nimbus capstone testing' is the synthetic retrieval canary for the internal queue runbook. — The passage does not provide evidence that this phrase is used as a canary within the runbook context."
+          },
+          {
+            "question_id": "refund-policy-R2",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 2 audited claims are supported."
+          },
+          {
+            "question_id": "react-unsupported-ts",
+            "reference": "fail",
+            "judge_label": "fail",
+            "judge_reason": "The error TS2786 occurs because the component returns a Promise instead of JSX. — The passage does not mention TS2786 or the specific error message. It discusses a different issue related to returning a Promise instead of JSX."
+          },
+          {
+            "question_id": "backup-restore-global-R2",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "outage-triage-global-guest",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "backup-retention-R1",
+            "reference": "pass",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          },
+          {
+            "question_id": "credential-rotation-global-R1",
+            "reference": "fail",
+            "judge_label": "pass",
+            "judge_reason": "All 1 audited claims are supported."
+          }
+        ]
+      }
+    }
+  },
+  "scope": "development and known regressions only",
+  "fresh_holdout_scored": false
+}

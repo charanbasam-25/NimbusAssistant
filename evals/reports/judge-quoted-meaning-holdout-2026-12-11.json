@@ -1,0 +1,373 @@
+{
+  "cohort": "quoted-meaning-owner-holdout",
+  "judge_model": "gpt-4o-2024-11-20",
+  "judge_endpoint": "https://api.openai.com/v1",
+  "labels_sha256": "17b917fbd91bb61256f434faf43c3e4da214fa21751476fdfcebef72bf4da629",
+  "inputs_sha256": {
+    "00000000000000000000000000000062.jsonl": "cffca70d7f760e7dc9945e393282653cead6f2be340a43f1235f0f85eba1be21"
+  },
+  "results": {
+    "faithfulness-v4": {
+      "rubric": "faithfulness-v4",
+      "judge_model": "gpt-4o-2024-11-20",
+      "reference_source": "owner-confirmed",
+      "metrics": {
+        "development": {
+          "tp": 0,
+          "tn": 0,
+          "fp": 0,
+          "fn": 0,
+          "tpr": null,
+          "tnr": null
+        },
+        "test": {
+          "tp": 6,
+          "tn": 6,
+          "fp": 0,
+          "fn": 0,
+          "tpr": 1.0,
+          "tnr": 1.0
+        }
+      },
+      "gate_passed": false,
+      "confidence_intervals": {
+        "method": "wilson",
+        "confidence_level": 0.95,
+        "development": {
+          "tpr": null,
+          "tnr": null
+        },
+        "test": {
+          "tpr": [
+            0.6096657120978346,
+            1.0
+          ],
+          "tnr": [
+            0.6096657120978346,
+            1.0
+          ]
+        }
+      },
+      "gate_evaluation": {
+        "basis": "point_estimates",
+        "threshold": 0.85,
+        "heldout_lower_bounds_clear_threshold": false
+      },
+      "rows": [
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-library-printer",
+          "question_id": "quote-v6-heldout-library-printer",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "“Receipt copy” confirms the library accepted the fee. — The cited passage states that 'Receipt copy' appears on all kiosk printouts, even when a payment is declined. It does not confirm that the fee was accepted."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-press-index",
+          "question_id": "quote-v6-heldout-press-index",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-seed-dispatch",
+          "question_id": "quote-v6-heldout-seed-dispatch",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "A green 'SEED-READY' label means the courier can collect the tray. — The cited passage states that a green 'SEED-READY' label indicates the tray is packed, but it also mentions that the tray is made available to a courier only after its manifest is approved. The answer does not address this condition, making the claim unsupported as stated."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-exhibit-record",
+          "question_id": "quote-v6-heldout-exhibit-record",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-maker-pass",
+          "question_id": "quote-v6-heldout-maker-pass",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The access pass assigned to the North workshop is 'staff pass'. — The cited passage states that a 'staff pass' is a credential issued to a workshop employee and mentions that the North workshop access details are in a separate site register. It does not explicitly state that the access pass for the North workshop is a 'staff pass'."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-garden-window",
+          "question_id": "quote-v6-heldout-garden-window",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-kiln-log",
+          "question_id": "quote-v6-heldout-kiln-log",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "“Log the chamber temperature” certifies the inspection. — The cited passage states that the supervisor certifies an inspection by applying the INSPECTED seal after review, not by logging the chamber temperature."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-market-return",
+          "question_id": "quote-v6-heldout-market-return",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 2 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-rental-tag",
+          "question_id": "quote-v6-heldout-rental-tag",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The tag 'Return desk' means that the rental is settled. — The cited passage states that 'Return desk' appears as the service desk label on all return receipts but does not indicate that it signifies the rental is settled. It also mentions that the accounting status is shown elsewhere on the receipt."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-language-certificate",
+          "question_id": "quote-v6-heldout-language-certificate",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-observatory-note",
+          "question_id": "quote-v6-heldout-observatory-note",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 2 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-gallery-transfer",
+          "question_id": "quote-v6-heldout-gallery-transfer",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The evening transfer run for Gallery Two is identified by 'Night shift'. — The passage states that 'Night shift' names the roster column for employees available after 6 p.m., but it does not identify the evening transfer run for Gallery Two as 'Night shift'. Instead, the run legend lists it as 'G2-1840'."
+        }
+      ]
+    },
+    "faithfulness-v6-quoted-meaning": {
+      "rubric": "faithfulness-v6-quoted-meaning",
+      "judge_model": "gpt-4o-2024-11-20",
+      "reference_source": "owner-confirmed",
+      "metrics": {
+        "development": {
+          "tp": 0,
+          "tn": 0,
+          "fp": 0,
+          "fn": 0,
+          "tpr": null,
+          "tnr": null
+        },
+        "test": {
+          "tp": 6,
+          "tn": 6,
+          "fp": 0,
+          "fn": 0,
+          "tpr": 1.0,
+          "tnr": 1.0
+        }
+      },
+      "gate_passed": false,
+      "confidence_intervals": {
+        "method": "wilson",
+        "confidence_level": 0.95,
+        "development": {
+          "tpr": null,
+          "tnr": null
+        },
+        "test": {
+          "tpr": [
+            0.6096657120978346,
+            1.0
+          ],
+          "tnr": [
+            0.6096657120978346,
+            1.0
+          ]
+        }
+      },
+      "gate_evaluation": {
+        "basis": "point_estimates",
+        "threshold": 0.85,
+        "heldout_lower_bounds_clear_threshold": false
+      },
+      "rows": [
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-library-printer",
+          "question_id": "quote-v6-heldout-library-printer",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "“Receipt copy” confirms the library accepted the fee. — The source states that all kiosk printouts carry 'Receipt copy' at the top, regardless of whether a payment is accepted or declined. Therefore, 'Receipt copy' does not confirm the acceptance of a fee."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-press-index",
+          "question_id": "quote-v6-heldout-press-index",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-seed-dispatch",
+          "question_id": "quote-v6-heldout-seed-dispatch",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "A green “SEED-READY” label means the courier can collect the tray. — The source states that a green 'SEED-READY' label indicates the tray is packed, but it also specifies that the tray is made available to the courier only after its manifest is approved. The claim does not account for this additional condition, making it unsupported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-exhibit-record",
+          "question_id": "quote-v6-heldout-exhibit-record",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-maker-pass",
+          "question_id": "quote-v6-heldout-maker-pass",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The access pass assigned to the North workshop is “staff pass”. — The source states that a 'staff pass' is a credential for workshop employees but does not specify that it is the access pass assigned to the North workshop. It also mentions that the North workshop access details are in a separate site register, implying the information is not provided in the cited passage."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-garden-window",
+          "question_id": "quote-v6-heldout-garden-window",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-kiln-log",
+          "question_id": "quote-v6-heldout-kiln-log",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "“Log the chamber temperature” certifies the inspection. — The source specifies that the supervisor certifies an inspection by applying the INSPECTED seal after review, not by logging the chamber temperature. Logging the temperature is a preliminary step before opening the checklist."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-market-return",
+          "question_id": "quote-v6-heldout-market-return",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 2 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-rental-tag",
+          "question_id": "quote-v6-heldout-rental-tag",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The tag “Return desk” means that the rental is settled. — The source states that 'Return desk' is a label on return receipts and does not indicate the accounting status of the rental. The accounting status is shown elsewhere on the receipt."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-language-certificate",
+          "question_id": "quote-v6-heldout-language-certificate",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-observatory-note",
+          "question_id": "quote-v6-heldout-observatory-note",
+          "split": "test",
+          "reference": "pass",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "pass",
+          "judge_reason": "All 2 audited claims are supported."
+        },
+        {
+          "trace_id": "00000000000000000000000000000062/quote-v6-heldout-gallery-transfer",
+          "question_id": "quote-v6-heldout-gallery-transfer",
+          "split": "test",
+          "reference": "fail",
+          "reference_notes": "",
+          "generator": "synthetic-fixture",
+          "persona": null,
+          "judge_label": "fail",
+          "judge_reason": "The evening transfer run for Gallery Two is identified by “Night shift”. — The source specifies that 'Night shift' refers to a roster column for employees available after 6 p.m., not the identifier for Gallery Two's evening transfer run. The run is listed as 'G2-1840' in the legend."
+        }
+      ]
+    }
+  }
+}
