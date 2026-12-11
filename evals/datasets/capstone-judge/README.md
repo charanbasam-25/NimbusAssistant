@@ -3,7 +3,10 @@
 This packet contains the 62 development judgments and 28 held-out judgments
 used in the published `faithfulness-v4` calibration. The held-out packet has
 16 saved answers and 12 controlled edits across 16 questions. The owner
-confirmed the labels during the December 10, 2026 calibration. Labels assess
+confirmed the labels by packet number on December 10, 2026. The reviewer's
+recorded identity is the Nimbus capstone owner. The owner provided pass/fail
+verdicts by packet number without per-case notes. The empty `reference_notes`
+fields preserve that record. Labels assess
 whether citations support the answer's claims. They are separate from the
 assistant's grading of the 15-case answer replay.
 
@@ -47,11 +50,12 @@ JUDGE_BASE_URL=https://api.openai.com/v1 \
   --output /tmp/nimbus-capstone-judge-rerun.json
 ```
 
-The historical run matched 27/28 held-out judgments (15/16 sensitivity and
-12/12 specificity). Those point estimates clear the 0.85 gate. The sample is
-small, and all held-out negatives were edited controls. These results describe
-judge agreement on the packet. The owner labels and masked inputs are
-published here so reviewers can inspect that distinction or run the judge.
+The historical run matched 27/28 held-out judgments. Sensitivity was 15/16
+(93.75%, 95% Wilson interval 0.717–0.989) and specificity was 12/12 (100%,
+0.758–1.000). The runner emits both intervals. The gate is met on point
+estimates only. Both lower bounds are under 0.85. The intervals treat answers
+as independent for this calculation. The 28 answers cover 16 questions, and
+all 12 held-out failures were planted edits.
 [Historical results](../../reports/capstone-judge-evidence.json)
 
 The two development rows for `policy-backup-r2` grade different answers. One

@@ -57,7 +57,7 @@ and add field-specific pre-fill validation, then retest on fresh descriptions.
 ## Reproduce
 
 The original focused suite passed 29 tests. Before publication, the isolated
-release passed 25 ticket and auth focused tests, all 205 API and eval unit
+`24a695d` release passed 25 ticket and auth focused tests, all 205 API and eval unit
 tests, and the signed PostgreSQL/Redis ticket integration. The Chrome
 walkthrough also passed on that release. Run with local PostgreSQL, Redis
 and Ollama. Choose new output filenames on reruns.

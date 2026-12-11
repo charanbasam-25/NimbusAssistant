@@ -1,27 +1,28 @@
 # Capstone review issues
 
-Source: the six issues from the review of commit `0dc048d`, pasted into the
-build chat. This checklist tracks fixes available to the reviewer on GitHub.
-Tick an item when its fix is published and link the evidence. Local work is
-marked separately so it can be published as a batch.
+The December 11, 2026 rubric review used commit `0dc048d`. Tick a fix
+when it is published and link its evidence.
 
-1. [ ] **Provide a three-minute demo video.** A narrated MP4 is ready locally.
-   Publish it with the demo notes and keep the existing GIF inline in the README.
-2. [ ] **Explain the judge's uncertainty and add unedited cases.** The Wilson
-   intervals are documented locally. Eight archived, unedited answers are
-   frozen for owner review. Publish the notes and keep scoring pending until
-   the owner grades the packet and authorizes any hosted judge calls.
-3. [ ] **State the scope of the ticket benchmark.** Publish the note that ten
-   distinct scenarios ran three times each, with seven routed by server rules.
-   Preserve the original 66/90 reference-reply result and 51/69 topic result
-   alongside the targeted 30/30 follow-up. The edits are ready locally.
-4. [ ] **Reconcile handoff, release test totals, and reviewer provenance.** This
-   handoff records that v4 calibration is complete and points to the routing
-   release's 49 focused tests. The final report's 241-test snapshot entry and
-   judge packet's dated owner attribution are ready locally.
-5. [ ] **Optional routing and app-name edge cases.** Check reports expressed
-   as unexplained account changes. Verify how the validator handles a legitimate
-   app whose name resembles a placeholder, such as `Test App`.
-6. [x] **Keep v5 prompt examples out of its holdout.** The published judge
+## Open
+
+- [ ] **Supplemental judge evaluation.** Collect owner grades on the separate
+  unedited-answer packet before scoring it with frozen v4.
+- [ ] **Narrated demo.** Publish the narrated video and keep the existing GIF
+  inline in the README.
+- [ ] **Optional ticket follow-up.** Review takeover phrasing, explicitly entered
+  app names, and how the benchmarks describe rejected confirmation.
+
+## Resolved
+
+- [x] **1. Judge confidence intervals.** Added 95% Wilson intervals to JSON,
+  console output, and the v4 result summaries. The 0.85 gate is met on point
+  estimates only. The existing v4 prompt, labels, and verdicts were preserved.
+- [x] **2. Ticket routing scope.** Disclosed the 10 scenarios (7 decided by
+  rules), repeated trials, post-fix scenario authorship, and original results.
+- [x] **3. Documentation consistency.** Confirmed milestone 31 is complete,
+  distinguished historical test counts by snapshot, and documented the owner
+  review date and why the held-out notes are empty.
+
+- [x] **Keep v5 prompt examples out of its holdout.** The published judge
    scores use frozen v4. If v5 is evaluated, treat questions used in its
    prompt examples as development and score a disjoint packet. [Published judge](../evals/datasets/capstone-judge/README.md)

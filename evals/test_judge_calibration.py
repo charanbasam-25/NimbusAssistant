@@ -8,6 +8,7 @@ from nimbus_api.llm import FakeLLM
 from run_judge_calibration import (
     EQUIVALENCE_RUBRIC,
     agreement,
+    calibration_uncertainty,
     evaluate,
     evidence_digest,
     fresh_split,
@@ -15,6 +16,7 @@ from run_judge_calibration import (
     load_cases,
     render_review_packet,
     split,
+    wilson_interval,
 )
 from run_judge_calibration import main as judge_cli
 
@@ -212,6 +214,22 @@ def test_agreement_keeps_false_passes_separate_from_false_failures():
     assert agreement([])["tnr"] is None
 
 
+def test_frozen_calibration_reports_wilson_bounds_separately_from_point_gate():
+    path = Path(__file__).resolve().parent / "reports/capstone-judge-evidence.json"
+    recorded = json.loads(path.read_text())
+    result = calibration_uncertainty(recorded["metrics"])
+    test = result["confidence_intervals"]["test"]
+    assert test["tpr"] == pytest.approx([0.7167, 0.9889], abs=0.0001)
+    assert test["tnr"] == pytest.approx([0.7575, 1.0], abs=0.0001)
+    assert result["gate_evaluation"]["basis"] == "point_estimates"
+    assert not result["gate_evaluation"]["heldout_lower_bounds_clear_threshold"]
+    assert recorded["gate_passed"]
+    assert wilson_interval(0, 0) is None
+    assert wilson_interval(0, 10)[0] == 0
+    for key, value in result.items():
+        assert recorded[key] == value
+
+
 def test_gate_requires_owner_review_and_both_rates():
     class Judge:
         model = "judge"
@@ -236,6 +254,7 @@ def test_gate_requires_owner_review_and_both_rates():
     ]
     good = evaluate(Judge(), cases, observed_pass_rate=0.7)
     assert good["gate_passed"]
+    assert good["confidence_intervals"]["test"]["tpr"][1] == pytest.approx(1)
     assert good["bias_corrected_pass_rate"] == pytest.approx(0.7)
     assert not evaluate(Judge(), cases[:20])["gate_passed"]
     assert not evaluate(Judge(), cases, pilot=True)["gate_passed"]

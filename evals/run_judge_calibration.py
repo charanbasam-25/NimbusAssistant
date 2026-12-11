@@ -6,6 +6,7 @@ import json
 import os
 import re
 from collections import Counter
+from math import sqrt
 from pathlib import Path
 
 from nimbus_api.answers import citation_references, is_abstention
@@ -376,6 +377,44 @@ def agreement(rows):
     }
 
 
+def wilson_interval(successes, total):
+    if not total:
+        return None
+    z = 1.959963984540054
+    rate = successes / total
+    adjustment = z * z / total
+    center = (rate + adjustment / 2) / (1 + adjustment)
+    half_width = (
+        z * sqrt((rate * (1 - rate) + adjustment / 4) / total) / (1 + adjustment)
+    )
+    return [max(0.0, center - half_width), min(1.0, center + half_width)]
+
+
+def calibration_uncertainty(metrics):
+    intervals = {
+        split: {
+            "tpr": wilson_interval(row["tp"], row["tp"] + row["fn"]),
+            "tnr": wilson_interval(row["tn"], row["tn"] + row["fp"]),
+        }
+        for split, row in metrics.items()
+    }
+    return {
+        "confidence_intervals": {
+            "method": "wilson",
+            "confidence_level": 0.95,
+            **intervals,
+        },
+        "gate_evaluation": {
+            "basis": "point_estimates",
+            "threshold": MIN_RATE,
+            "heldout_lower_bounds_clear_threshold": all(
+                bounds is not None and bounds[0] >= MIN_RATE
+                for bounds in intervals["test"].values()
+            ),
+        },
+    }
+
+
 def evaluate(
     llm, cases, *, pilot=False, observed_pass_rate=None, rubric=RUBRIC_VERSION
 ):
@@ -414,6 +453,7 @@ def evaluate(
         "reference_source": "assistant-reviewed" if pilot else "owner-confirmed",
         "metrics": metrics,
         "gate_passed": gate_passed,
+        **calibration_uncertainty(metrics),
         "rows": rows,
     }
     if gate_passed and observed_pass_rate is not None:
@@ -508,7 +548,18 @@ def main():
         json.dump(report, stream, indent=2)
         stream.write("\n")
     print(
-        json.dumps({key: report[key] for key in ("metrics", "gate_passed")}, indent=2)
+        json.dumps(
+            {
+                key: report[key]
+                for key in (
+                    "metrics",
+                    "confidence_intervals",
+                    "gate_evaluation",
+                    "gate_passed",
+                )
+            },
+            indent=2,
+        )
     )
 
 
