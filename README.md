@@ -13,3 +13,12 @@ The [manifest](docs/corpus-manifest.json) pins the English Learn React guides fr
 See the [API setup](apps/api/README.md), [ingestion and evaluation commands](evals/README.md), [data card](docs/data-card.md), and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
 
 The capstone targets p95 query latency under 6 seconds, average cost below $0.006 per query, and a measured improvement over keyword search with hybrid retrieval.
+
+## Failure Analysis
+
+- **Reranking missed the serving budget.** Hybrid search with BGE reranking improved MRR on development questions. On six fresh cases, Recall@5 fell from 83.33% to 75.00%, and CPU reranking alone reached 12.68 s p95. Dense retrieval remains the serving choice. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
+- **Correct code cited the wrong passage.** The scroll listener answer originally cited generic Effect cleanup. A broad prompt rewrite introduced new failures. The narrower change asks the model for one revision when an operation is supported only by an uncited passage. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+- **A cited policy answer made an unsupported promise.** The replay said an R2 case would be picked up when staffing began. The policy establishes queueing for that period. The audit records the correction alongside the original grade, leaving 9 of 10 supported answers and all five correct declines. [Masked outputs and grades](evals/reports/capstone-replay-evidence.json)
+- **The judge rejected a supported answer.** The frozen judge matched 27 of 28 fresh owner judgments and missed a supported default-import answer. The held-out set includes controlled edits, so the score describes calibration on that set. [Judge decisions and rubric](evals/reports/capstone-judge-evidence.json)
+
+[Framework decision](docs/adr/004-orchestration-framework.md) · [Replay cost and latency calculations](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)

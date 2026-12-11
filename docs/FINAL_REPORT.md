@@ -1,8 +1,8 @@
 # Nimbus Support Assistant — Capstone report
 
-**Submission snapshot · 10 December 2026**
+**Submission snapshot · 10 December 2026** · Evidence audit and judge results added 11 December 2026.
 
-Nimbus is a browser-based support assistant that answers questions from documentation, shows the sources behind its answers, and lets signed-in users submit a support ticket when they need more help. Its corpus combines 51 pinned Learn React guides with 38 fictional Nimbus Cloud policies. The completed demonstration covers public React help, an abstention for a guest asking about a regional policy, an authorized regional answer, and a ticket submitted only after confirmation. [Recorded demo and live walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)
+Nimbus is a browser-based support assistant that answers questions from documentation, shows the sources behind its answers, and lets signed-in users submit a support ticket when they need more help. Its corpus combines 51 pinned Learn React guides and 38 fictional Nimbus Cloud policies, totaling 1,137 passages. The GIF covers public React help, an abstention for a guest asking about a regional policy, an authorized regional answer, and a ticket submitted only after confirmation. [GIF and walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)
 
 ## How it works
 
@@ -29,14 +29,16 @@ flowchart LR
 | Check | Observed result | Scope |
 | --- | --- | --- |
 | Dense retrieval | Recall@5 **94.44%**, MRR **0.7444** | 18 assistant-reviewed React questions |
-| Final answer replay | **10/10** supported answers, **5/5** correct declines | Frozen 15-case development suite, reviewed against cited passages |
+| Final answer replay | **9/10** supported answers, **5/5** correct declines | Frozen 15-case development suite after correcting the unsupported R2 pickup claim |
 | Additional code spot check | **3/3** supported answers, **1/1** correct decline | Four assistant-authored cases |
 | Access isolation | **0 leaks in 51 cases** | Synthetic guest, R1, and R2 audit |
 | Answer latency and estimated model cost | **1.96 s p95**, **$0.00585 per request** at uncached rates | Same 15-case replay, three workers, pinned GPT-4.1 snapshot |
+| Combined replay and spot-check cost | **$0.00608 per request** at uncached rates | All 19 cases, excluding local compute |
+| LLM judge calibration | **27/28** matched human grades, **93.75%** sensitivity and **100%** specificity | Fresh owner-reviewed packet with 16 saved answers and 12 edited controls |
 | Submission verification | **197 unit tests and 7 integration tests passed** | Local checkout, PostgreSQL and Redis |
 | Monitoring smoke check | **50% pass rate**, **one citation failure** | Two synthetic judgments used to verify the Grafana panels |
 
-[Retrieval comparison](../evals/reports/rerank-comparison.md) · [Serving replay and pricing method](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Verification history](PROJECT_LOG.md)
+[Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Judge verdicts and rubric](../evals/reports/capstone-judge-evidence.json) · [Replay audit and pricing](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
 
 The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-question development set at the same Recall@5. On the separate six-question pilot, its Recall@5 fell from **0.8333** for dense retrieval to **0.7500**. Its CPU reranking alone took **12.68 s p95** on that pilot, above the full-request target of six seconds. Nimbus therefore serves dense search and retains the reranker for offline comparison. The measured answer replay met the latency and model-cost targets in that run. [Comparisons and operating decision](../evals/reports/serving-pipeline.md)
 
@@ -44,7 +46,7 @@ The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-q
 
 The final replay is small and reuses questions that guided the fixes. The labels and answer reviews are assistant-reviewed. The access audit tests known synthetic scenarios, and the latency and cost figures describe controlled local measurements. Citation checks cover definite structural failures and some missing code citations. Assessing whether each claim follows from its cited text still requires review.
 
-The published snapshot includes the manual catalog-guided ticket workflow and human trace review. Model-assisted ticket suggestions and pre-fill, automated judge calibration, and the larger final answer and ticket benchmarks remain open. The monitoring probe used fictional judgments to verify the dashboard, and the demo uses a controlled response fixture to keep the browser sequence repeatable. [Project handoff](HANDOFF.md) · [Evaluation plan](EVAL_PROCESS.md)
+The published application snapshot includes the manual catalog-guided ticket workflow and human trace review. The monitoring probe used fictional judgments, and the GIF uses a controlled answer fixture to keep the sequence repeatable. The published calibration scores describe judge agreement on a separate, owner-reviewed packet, including one disagreement about a supported default import. They do not estimate production answer quality. [Framework decision](adr/004-orchestration-framework.md) · [Evaluation plan](EVAL_PROCESS.md)
 
 ## Reproduce
 

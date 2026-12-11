@@ -6,4 +6,6 @@ React documentation is licensed under [CC BY 4.0](https://github.com/reactjs/rea
 
 The separate fictional Nimbus Cloud corpus exercises regional access controls and safety filters. Each of its 38 short documents fits in one titled passage (at most 224 lexical tokens in this snapshot). Keeping the whole page together retains policy conditions alongside the rule. Five poisoned pages are flagged. The two corpora together have 1,137 passages, of which 1,132 are eligible for embeddings. Ingestion masked one fixture for each of email, phone, card, IBAN and secret. Each synthetic page carries a disclaimer.
 
+The submitted count is 1,099 React passages plus 38 Nimbus passages. The earlier 1,252-passage number came from an isolated repeat-import experiment and describes that build. [Repeat-import report](../evals/reports/serving-pipeline.md)
+
 The 15 synthetic retrieval questions benchmark page ranking and code retrieval. Real evaluation questions are paraphrased, attributed, kept outside the index and subject to owner review. The first 25 proposals are in [the pilot](../evals/labeling/react-pilot.md) and [batch 02](../evals/labeling/react-batch-02.md). Scores from the synthetic set do not measure real-question performance.
