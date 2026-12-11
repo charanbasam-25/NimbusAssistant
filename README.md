@@ -1,6 +1,6 @@
 # Nimbus Support Assistant
 
-When product guides, policies, and troubleshooting instructions are spread across many pages, users spend time searching and may still need to contact support. Nimbus is a documentation-grounded support assistant for customers and workspace users. It answers from sources the caller can access, shows numbered citations, and helps signed-in users prepare a ticket when they need more help. It declines when the available evidence cannot support an answer.
+A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. Nimbus aims to deliver cited answers with 0 access leaks and p95 answer latency under 6 s.
 
 ## Demo
 
@@ -23,7 +23,7 @@ The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud pol
 
 - **Retrieval:** **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. The submitted index reproduced all 18 ranked page lists. The separate access audit found **0 leaks in 51 synthetic cases**. [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification)
 - **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case replay. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates. Across the replay and four spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
-- **LLM judge:** Frozen v4 matched **27/28** owner judgments. The 95% Wilson intervals are **0.717–0.989 sensitivity** and **0.758–1.000 specificity**. Point estimates meet the 0.85 gate. Both lower bounds fall below it. All 12 held-out failures were planted edits. [Runnable judge, inputs, and labels](evals/datasets/capstone-judge/README.md)
+- **LLM judge:** Frozen v4 matched **27/28** owner judgments. The 95% Wilson intervals are **0.717–0.989 sensitivity** and **0.758–1.000 specificity**. Point estimates meet the 0.85 gate. Both lower bounds fall below it. All 12 held-out failures were planted edits. On 8 unedited answers, the judge agreed on 5/8 and passed 3 owner failures. Owner grades remain the source of truth. [Runnable judge, inputs, and labels](evals/datasets/capstone-judge/README.md) · [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
 - **Tickets:** The original assisted benchmark passed **66/90** trials with scripted replies, with **51/69** expected topics correct. The follow-up passed **30/30 per flow** on **10 scenarios (7 decided by rules)** authored by the assistant after the fix, with identical verdicts on all three repeats. Neither flow wrote a ticket before confirmation or in a control case. Successful assisted drafts needed **48 detail entries versus 54** manually. [Paired routing benchmark](evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 ## Failure Analysis
@@ -32,6 +32,7 @@ The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud pol
 - **Correct code cited the wrong passage.** The listener answer cited general Effect cleanup. A broad rewrite introduced new failures, so the API now requests one targeted revision when it detects a missing code citation. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
 - **A cited policy answer made an unsupported promise.** The R2 answer promised pickup when staffing began. The source only supports queueing for that period. The publication audit corrected the grade from 10/10 to 9/10 and preserved the original grade in the evidence. [Replay audit](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
 - **The judge missed a supported answer.** It rejected a default-import explanation that the owner accepted. The small calibration sample leaves uncertainty about its accuracy on new questions. [Judge verdicts](evals/reports/capstone-judge-evidence.json)
+- **The judge passed naturally occurring errors.** It accepted answers that gave a quoted phrase a role the source never assigns (3 of 4 unedited failures). [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
 - **Ticket pre-fill skipped a required question.** Earlier trials used “staging” as an app name. The server now requires an explicitly named app for pre-fill and treats a generic value as a missing detail. [Routing and validation results](evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 ## Run locally

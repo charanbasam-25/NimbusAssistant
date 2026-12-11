@@ -34,9 +34,9 @@ def test_capstone_public_packet_matches_published_owner_labels():
     heldout = load_cases(packet / "heldout-owner-labels.jsonl", packet / "inputs")
     assert len(development) == 62
     assert len(heldout) == 28
-    results = json.loads((root / "reports/capstone-judge-evidence.json").read_text())[
-        "rows"
-    ]
+    results = json.loads(
+        (root / "reports/capstone-judge-evidence.json").read_text(encoding="utf-8")
+    )["rows"]
     assert [
         (row["question_id"], row["split"], row["reference"])
         for row in fresh_split(development, heldout)
@@ -61,11 +61,17 @@ def test_render_labeled_capstone_packet_without_a_model(monkeypatch, tmp_path):
         ],
     )
     judge_cli()
-    assert sum(line.startswith("## ") for line in output.read_text().splitlines()) == 28
+    assert (
+        sum(
+            line.startswith("## ")
+            for line in output.read_text(encoding="utf-8").splitlines()
+        )
+        == 28
+    )
 
 
 def write_jsonl(path, rows):
-    path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     return path
 
 
@@ -256,7 +262,9 @@ def test_quoted_meaning_owner_packet_is_unlabeled_and_disjoint():
     fresh_split(prior_cases, packet)
     rendered = StringIO()
     render_review_packet(packet, rendered)
-    assert rendered.getvalue() == (heldout / "OWNER_REVIEW.md").read_text()
+    assert rendered.getvalue() == (heldout / "OWNER_REVIEW.md").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_quoted_meaning_rejects_glossary_definition_alone_for_a_specific_name():
@@ -329,7 +337,7 @@ def test_agreement_keeps_false_passes_separate_from_false_failures():
 
 def test_frozen_calibration_reports_wilson_bounds_separately_from_point_gate():
     path = Path(__file__).resolve().parent / "reports/capstone-judge-evidence.json"
-    recorded = json.loads(path.read_text())
+    recorded = json.loads(path.read_text(encoding="utf-8"))
     result = calibration_uncertainty(recorded["metrics"])
     test = result["confidence_intervals"]["test"]
     assert test["tpr"] == pytest.approx([0.7167, 0.9889], abs=0.0001)

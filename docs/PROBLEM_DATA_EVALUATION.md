@@ -2,9 +2,7 @@
 
 ## Problem definition
 
-Customers and workspace users often have to search several product guides, policy pages, and troubleshooting articles to resolve one issue. They need an answer they can verify against a source. When available documentation cannot resolve the issue, they need a way to reach support and provide the information needed for follow-up.
-
-Nimbus supports three workflows. Guests ask questions about public documentation. Signed-in users can also ask about documentation and policies permitted for their region. Signed-in users who need more help can draft, review, and explicitly submit a support ticket. Success means answers follow from the displayed sources, the assistant declines when authorized evidence is insufficient, and ticket creation requires confirmation. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
+A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. The evaluation goal is cited answers with 0 access leaks and p95 answer latency under 6 s. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
 
 ## Data sources and processing
 
@@ -24,7 +22,7 @@ Nimbus supports three workflows. Guests ask questions about public documentation
 | Ticket behavior | Only the owner can act within the verified region. Only confirmation creates a submitted ticket. Retrying it cannot create a duplicate. | API integration tests and a browser walkthrough verified the confirmed path and regional billing routing. |
 | Assisted ticket drafting | Select the expected catalog topic or defer an ambiguous issue, ask for missing values, and preserve the confirmation boundary. | Original benchmark with scripted replies passed **66/90**, with **51/69** expected topics correct. Follow-up passed **30/30** per flow on **10 scenarios (7 decided by rules)** written by the assistant after the fix. Verdicts were identical across the three repeats. No premature or unexpected writes. [Original benchmark](../evals/reports/conversational-tickets-2026-12-11.md) · [Paired routing benchmark](../evals/reports/ticket-drafting-routing-2026-12-11.md) |
 | Latency and model cost | Target p95 under six seconds and average model cost below $0.006 per request. | **1.96 s p95** and **$0.00585 estimated uncached cost per request** in the 15-case replay. |
-| LLM judge calibration | Sensitivity and specificity point estimates each reach 85% on fresh owner-reviewed answers. | Frozen v4 matched **27/28**. The 95% Wilson intervals are **0.717–0.989 TPR** and **0.758–1.000 TNR**. The point estimates meet the gate, while both lower bounds fall below it. All 12 held-out failures were planted edits. [Judge runner and review packet](../evals/datasets/capstone-judge/README.md) |
+| LLM judge calibration | Sensitivity and specificity point estimates each reach 85% on fresh owner-reviewed answers. | Frozen v4 matched **27/28**. The 95% Wilson intervals are **0.717–0.989 TPR** and **0.758–1.000 TNR**. The point estimates meet the gate, while both lower bounds fall below it. All 12 held-out failures were planted edits. On 8 unedited answers, the judge agreed on 5/8 and passed 3 owner failures. Owner grades remain the source of truth. [Judge runner and review packet](../evals/datasets/capstone-judge/README.md) · [Unedited-answer results](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md) |
 
 [Retrieval evidence](../evals/reports/rerank-comparison.md) · [Answer replay and cost method](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Verification history](PROJECT_LOG.md)
 

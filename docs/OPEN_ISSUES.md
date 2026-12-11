@@ -9,6 +9,12 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **Headline judge disclosure.** Added the unedited-answer result next
+  to the calibration result and documented the false passes in the README.
+- [x] **Judge test encoding.** Made UTF-8 explicit for all text reads and writes.
+- [x] **Problem statement scope.** Defined the workspace user, the verified
+  answer or confirmed ticket workflow, and the measurable goal.
+
 - [x] **Demo.** The inline README GIF is the capstone demo.
   [Watch the walkthrough](../README.md#demo)
 - [x] **Optional ticket follow-up.** Extended takeover wording, scoped the
