@@ -12,6 +12,10 @@ The GIF shows the original manual ticket flow in Chrome with a repeatable answer
 
 1. **Prepare the knowledge base.** The importer cleans Markdown, masks recognized sensitive text, preserves headings and code fences when chunking, and attaches source revision, audience, and region metadata. Unchanged content reuses its embeddings. [Data card](docs/data-card.md)
 2. **Retrieve evidence within scope.** FastAPI derives permissions from the signed session. Guests get public global sources. Signed-in callers can also get sources allowed in their region. BGE-M3 embeds the question locally, and PostgreSQL with pgvector searches authorized passages by exact cosine similarity. Nimbus ranks five distinct source pages from 20 candidates and can include related passages from the same pages. [Retrieval design](evals/reports/serving-pipeline.md#retrieval-and-access)
+   Every query first passes pre-retrieval validation: a length check, input guardrails
+   (injection, unsafe URLs, abuse), PII masking, and access scope from the signed token.
+   Query rewriting was tested and rejected because it lowered Recall@5 from 94.44% to 72.22%.
+   [Query rewriting results](evals/reports/react-answers-25.md#row-count-passage-diagnosis)
 3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](docs/SYSTEM_DESIGN.md)
 4. **Draft and confirm tickets.** Server rules handle explicit takeover reports and unprioritized billing/deploy conflicts. The model can propose a catalog topic and pre-fill supported fields for other issues. Redis stores an editable draft. PostgreSQL receives a ticket only after the verified owner confirms the reviewed revision. [Ticket specification](docs/specs/ticket-agent.md)
 
