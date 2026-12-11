@@ -17,14 +17,14 @@ Nimbus addresses three jobs. A guest can ask for public React help. A signed-in 
 
 | Area | Passing criterion | Observed result |
 | --- | --- | --- |
-| Retrieval | Relevant pages appear among the top five. Track Recall@5, reciprocal rank, and nDCG@5. | Dense achieved **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. |
+| Retrieval | Relevant pages appear among the top five. Track Recall@5, reciprocal rank, and nDCG@5. | The submitted index reproduced **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. [Index verification](../evals/reports/serving-pipeline.md#recall5-index-verification) |
 | Answer support | The answer supplies the expected facts and its citations establish those claims. | **9/10** supported answers in the final development replay after the R2 pickup audit, and **3/3** in the separate code spot check. |
 | Abstention | The assistant declines when the available authorized evidence cannot answer the question. | **5/5** correct declines in the final replay and **1/1** in the code spot check. |
 | Access isolation | The returned passages contain no documents forbidden to the caller. | **0 unauthorized results in 51** synthetic guest, R1, and R2 cases. |
 | Ticket behavior | Only the owner can act within the verified region. Only confirmation creates a submitted ticket. Retrying it cannot create a duplicate. | API integration tests and a browser walkthrough verified the confirmed path and regional billing routing. |
 | Assisted ticket drafting | Select the expected catalog topic or defer an ambiguous issue, ask for missing values, and preserve the confirmation boundary. | **30/30** in each flow on a fresh routing cohort. No premature or unexpected writes across 60 trials. [Paired routing benchmark](../evals/reports/ticket-drafting-routing-2026-12-11.md) |
 | Latency and model cost | Target p95 under six seconds and average model cost below $0.006 per request. | **1.96 s p95** and **$0.00585 estimated uncached cost per request** in the 15-case replay. |
-| LLM judge calibration | Sensitivity and specificity each reach 85% on fresh owner-reviewed answers. | Frozen GPT-4o judge matched **27/28**, with **93.75%** sensitivity and **100%** specificity. |
+| LLM judge calibration | Sensitivity and specificity each reach 85% on fresh owner-reviewed answers. | Frozen GPT-4o judge matched **27/28**, with **93.75%** sensitivity and **100%** specificity. [Judge runner and review packet](../evals/datasets/capstone-judge/README.md) |
 
 [Retrieval evidence](../evals/reports/rerank-comparison.md) · [Answer replay and cost method](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Verification history](PROJECT_LOG.md)
 

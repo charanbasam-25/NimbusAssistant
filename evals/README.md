@@ -27,6 +27,13 @@ apps/api/.venv/bin/python evals/run_access.py --ranker answer-context
 
 The first command evaluates 18 answerable questions and seven controls. The second evaluates the separate frozen pilot. The Nimbus run uses 51 manifest-derived questions and personas. It creates ephemeral test signing keys, sends each question through the same verified-token route, and records responses for grading against the regional facts. The access run checks every passage eligible to enter each prompt. Dense retrieval reports at the serving settings (20 candidates, five pages, no reranker) include the ordered prompt chunk IDs under `answer_evidence`. Code cases report both the first five passages and the full prompt. The [decision report](reports/serving-pipeline.md) links the measurements.
 
+## Calibrate the capstone faithfulness judge
+
+Use the [public packet](datasets/capstone-judge/README.md) to inspect the masked
+inputs and owner labels offline or rerun the frozen judge. The
+[judge evidence](reports/capstone-judge-evidence.json) records the earlier
+verdicts. [Recall@5 index replay](reports/serving-pipeline.md#recall5-index-verification)
+
 ## Keyword and access baselines
 
 ```bash

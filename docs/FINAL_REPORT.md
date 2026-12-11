@@ -31,7 +31,7 @@ flowchart LR
 
 | Check | Observed result | Scope |
 | --- | --- | --- |
-| Dense retrieval | Recall@5 **94.44%**, MRR **0.7444** | 18 assistant-reviewed React questions |
+| Dense retrieval | Recall@5 **94.44%**, MRR **0.7444** | Reproduced on the submitted 1,137-passage index. The guest query could search 1,105 of the 1,132 embedded passages. |
 | Final answer replay | **9/10** supported answers, **5/5** correct declines | Frozen 15-case development suite after correcting the unsupported R2 pickup claim |
 | Additional code spot check | **3/3** supported answers, **1/1** correct decline | Four assistant-authored cases |
 | Access isolation | **0 leaks in 51 cases** | Synthetic guest, R1, and R2 audit |
@@ -44,7 +44,7 @@ flowchart LR
 | Routing release verification | **229 unit tests and the signed ticket integration test passed** | Isolated release checkout. The 60-run routing replay reproduced every topic and verdict. |
 | Monitoring smoke check | **50% pass rate**, **one citation failure** | Two synthetic judgments used to verify the Grafana panels |
 
-[Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Judge verdicts and rubric](../evals/reports/capstone-judge-evidence.json) · [Replay audit and pricing](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Ticket benchmark and browser evidence](../evals/reports/conversational-tickets-2026-12-11.md)
+[Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Runnable judge and owner labels](../evals/datasets/capstone-judge/README.md) · [Judge verdicts](../evals/reports/capstone-judge-evidence.json) · [Dense index verification](../evals/reports/serving-pipeline.md#recall5-index-verification) · [Ticket benchmark and browser evidence](../evals/reports/conversational-tickets-2026-12-11.md)
 
 The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-question development set at the same Recall@5. On the separate six-question pilot, its Recall@5 fell from **0.8333** for dense retrieval to **0.7500**. Its CPU reranking alone took **12.68 s p95** on that pilot, above the full-request target of six seconds. Nimbus therefore serves dense search and retains the reranker for offline comparison. The measured answer replay met the latency and model-cost targets in that run. [Comparisons and operating decision](../evals/reports/serving-pipeline.md)
 

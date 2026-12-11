@@ -6,7 +6,8 @@
 
 - **Sources and ingestion.** One command imports 51 pinned Learn React pages and 38 validated synthetic Nimbus pages, then indexes eligible passages. Both imports mask sensitive text before chunking. The importer rejects local edits in the pinned Learn tree, retires removed synthetic documents, refreshes access tags, and checks the text used for embedding for injection indicators.
 - **Repeat imports.** Previously, importing an unchanged document deleted all its chunks, invalidating citations and embeddings. The importer now upserts by document and ordinal, removes surplus ordinals, and clears the vector and its model metadata when the embedding input changes or a chunk becomes flagged. Each corpus refresh is transactional. A cold build in an isolated local database produced 1,252 chunks, five flagged and 1,247 embedded. A second full run embedded zero. A digest over every chunk ID and vector matched between the two runs. The submitted corpus inventory is 1,137 passages, with 1,132 eligible for embeddings. [Submitted data card](../../docs/data-card.md)
-- **Chunking and storage.** Kept the heading-aware 600-lexical-token chunker, code-fence repair, Ollama BGE-M3 and PostgreSQL/pgvector. Existing chunks already contained examples that the former passage selector discarded. Reusing those examples produced measurable gains without rebuilding the index with another chunker.- **Retrieval and context.** Exact cosine search scores only unflagged passages visible to the caller's audience and region. From 20 candidates, keep the best passage per page for up to five pages. Then inspect the original top five chunks and append up to two unused chunks, each from a different selected page. The model receives five to seven passages on these datasets. A smaller visible corpus can yield fewer. The 25-case run averaged 6.04. All 18 final answer traces matched the retrieval report's ordered chunk IDs.
+- **Chunking and storage.** Kept the heading-aware 600-lexical-token chunker, code-fence repair, Ollama BGE-M3 and PostgreSQL/pgvector. Existing chunks already contained examples that the former passage selector discarded. Reusing those examples produced measurable gains without rebuilding the index with another chunker.
+- **Retrieval and context.** Exact cosine search scores only unflagged passages visible to the caller's audience and region. From 20 candidates, keep the best passage per page for up to five pages. Then inspect the original top five chunks and append up to two unused chunks, each from a different selected page. The model receives five to seven passages on these datasets. A smaller visible corpus can yield fewer. The 25-case run averaged 6.04. All 18 final answer traces matched the retrieval report's ordered chunk IDs.
 - **Serving.** FastAPI now exposes dense search and a signed-persona answer endpoint. The eval runner and server share retrieval, passage selection, prompt construction and citation checking. The keyword endpoint retains its original default for existing callers. Incomplete completions and missing or invalid citation numbers are withheld. A valid number alone cannot establish that the claim is supported.
 - **Generator.** Kept the pinned GPT-4.1 snapshot for the measured hosted profile, with temperature zero and a 240-token output cap. Local Ollama remains available. The hosted model card lists this snapshot as deprecated, so a replacement needs its own benchmark. [OpenAI model card](https://developers.openai.com/api/docs/models/gpt-4.1)
 - **Prompt experiment.** Tested an alternative instruction to give the smallest usable fix, include essential syntax, and decline unsupported version-specific diagnoses. With the original five passages it still answered the out-of-scope ReactNode question and incorrectly suggested the shorthand Fragment could take a key. Kept v0.1. Private 25-case trace `5e4a47fba7ef43768ad301a1105ac8d9`.
@@ -17,6 +18,30 @@
 - **15 synthetic retrieval questions.** MRR@5 0.8556, nDCG@5 0.8929, recall@5 1.0000. Seven of nine labeled code examples were present in the model's context. [Synthetic retrieval](serving-context-synthetic.json)
 - **51 synthetic access cases.** Zero unauthorized passages in the actual answer contexts for guest, R1 and R2. Every expected visible policy appeared across the labeled access cases. [Access results](serving-context-access.json)
 - **Fresh reranker check.** On the six frozen answerable pilot questions, hybrid RRF + BGE improved MRR from 0.4222 to 0.6667 and nDCG@5 from 0.4871 to 0.6209, but recall@5 fell from 0.8333 to 0.7500. The JSX image page moved from third to first and the default-export page fell from second to ninth. CPU reranking alone took 12.68 s at p95. Kept dense for serving. Both configurations used the original labels, 20 candidates and five page slots. [Ranks, selected headings and model revision](serving-fresh-rankers.json)
+
+## Recall@5 index verification
+
+On December 11, the submitted React/Nimbus PostgreSQL index reproduced **94.44%
+Recall@5** on the same 18 assistant-reviewed questions: 17 had perfect page
+recall and one had zero. The index held **89 documents and 1,137 passages**.
+All **1,132 stored vectors** matched the recorded BGE-M3 model and digest.
+Under the guest permission filter, **1,105** of those vectors were searchable.
+The guest benchmark used exact cosine and ranked five distinct pages from
+20 candidates. The five flagged passages were excluded.
+
+The saved report and replay agree on all 18 ordered page lists, gold ranks,
+and per-question scores. All 96 distinct saved prompt chunks still exist
+in the submitted index. The full prompt chunk lists matched in 5 of 18 cases,
+so this verifies page retrieval and does not reproduce the old model prompts.
+The saved report did not record an index-wide count. The separate cold-build
+experiment had 1,247 embedded passages and is not the inventory for this
+verified replay. [Index inventory and per-question replay](capstone-retrieval-index-verification.json)
+
+```sh
+PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python evals/run_retrieval.py \
+  --dataset evals/datasets/retrieval_assistant.jsonl --assistant-reviewed \
+  --query-mode vector --candidates 20 --k 5 --output /tmp/nimbus-dense-replay.json
+```
 
 ## Answer review
 

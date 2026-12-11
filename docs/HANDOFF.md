@@ -4,6 +4,8 @@ Updated 2026-12-11. **The capstone submission includes a working chat and ticket
 
 ## Completed steps
 
+- [x] **Publish reproducible judge evidence and verify Recall@5.** Exported masked inputs and 90 owner labels for the runnable judge. Reproduced 94.44% Recall@5 on the submitted 1,137-passage index with identical page rankings on all 18 questions. [Judge packet](../evals/datasets/capstone-judge/README.md) · [Index verification](../evals/reports/serving-pipeline.md#recall5-index-verification)
+
 - [x] **39. Fix takeover and mixed billing/deploy routing.** Explicit takeover reports route to Security concern. Mixed issues go to manual selection unless the user states a priority. Manual and assisted both passed 30/30 fresh trials, with no premature or unexpected tickets. Passed 53 focused tests and the signed ticket integration. The remaining limit is coverage beyond the ten synthetic descriptions. [Results and commands](../evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 - [x] **1. Load the documentation.** Imported 51 guides from a pinned version of Learn React and split them by heading into 1,099 passages. The database also holds 38 fictional Nimbus Cloud pages for testing access permissions. [Data card](data-card.md) · [Pinned source](corpus-manifest.json)
