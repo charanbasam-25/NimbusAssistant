@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(/docs/PROJECT_LOG.md)",
+      "Read(/evals/reports/**/*.json)",
+      "Read(/evals/traces/**)",
+      "Read(/evals/datasets/capstone-judge*/inputs/**)",
+      "Read(uv.lock)",
+      "Read(.venv/**)",
+      "Read(node_modules/**)"
+    ]
+  }
+}
