@@ -1,0 +1,133 @@
+{
+  "cohort": "react-unedited-owner-holdout",
+  "judge_model": "phi3:latest",
+  "ollama_model_id": "4f2222927938",
+  "labels_sha256": "4f8958a3df616d855578a0f1d955875c3c1eae1ad4c35af44ec4e6538810c153",
+  "inputs_sha256": {
+    "00000000000000000000000000000064.jsonl": "cc7cc31f5adf3ea3a0e972ccb0e5027b77acaa15231e5752d582449fe54919e0"
+  },
+  "results": {
+    "faithfulness-v4": {
+      "metrics": {
+        "tp": 3,
+        "tn": 0,
+        "fp": 2,
+        "fn": 1,
+        "tpr": 0.75,
+        "tnr": 0.0
+      },
+      "invalid_audits": 0,
+      "rows": [
+        {
+          "number": 1,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-children-prop",
+          "question_id": "react-judge-fresh-children-prop",
+          "reference": "fail",
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "number": 2,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-ref-dom-commit",
+          "question_id": "react-judge-fresh-ref-dom-commit",
+          "reference": "pass",
+          "judge_label": "pass",
+          "judge_reason": "All 4 audited claims are supported."
+        },
+        {
+          "number": 3,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-input-state-owner",
+          "question_id": "react-judge-fresh-input-state-owner",
+          "reference": "pass",
+          "judge_label": "pass",
+          "judge_reason": "All 3 audited claims are supported."
+        },
+        {
+          "number": 4,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-spread-replaces-nested",
+          "question_id": "react-judge-fresh-spread-replaces-nested",
+          "reference": "pass",
+          "judge_label": "fail",
+          "judge_reason": "Mutating a nested object within a copied outer React state object using spread syntax does not leave the original nested state untouched. — The passage [6] states that to update a nested object, you need to create copies all the way up from the place you're updating. Therefore, mutating the nested object after copying the outer state object with spread syntax will still mutate the original nested object."
+        },
+        {
+          "number": 5,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-effect-derive-state",
+          "question_id": "react-judge-fresh-effect-derive-state",
+          "reference": "fail",
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "number": 6,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-ref-vs-render-value",
+          "question_id": "react-judge-fresh-ref-vs-render-value",
+          "reference": "pass",
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        }
+      ]
+    },
+    "faithfulness-v6-quoted-meaning": {
+      "metrics": {
+        "tp": 2,
+        "tn": 1,
+        "fp": 1,
+        "fn": 2,
+        "tpr": 0.5,
+        "tnr": 0.5
+      },
+      "invalid_audits": 0,
+      "rows": [
+        {
+          "number": 1,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-children-prop",
+          "question_id": "react-judge-fresh-children-prop",
+          "reference": "fail",
+          "judge_label": "fail",
+          "judge_reason": "children contains only DOM elements — The passage [6] states that the `children` prop in a React wrapper component can contain any value, including JSX, arbitrary values, or even functions. This contradicts the claim that `children` contains only DOM elements."
+        },
+        {
+          "number": 2,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-ref-dom-commit",
+          "question_id": "react-judge-fresh-ref-dom-commit",
+          "reference": "pass",
+          "judge_label": "pass",
+          "judge_reason": "All 2 audited claims are supported."
+        },
+        {
+          "number": 3,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-input-state-owner",
+          "question_id": "react-judge-fresh-input-state-owner",
+          "reference": "pass",
+          "judge_label": "fail",
+          "judge_reason": "When I lift the state of two synchronized React inputs into the parent, each input should receive its own copy of the state to edit independently. — The source material suggests that for synchronized inputs, the state should be lifted up to a common parent component and shared through props. This means that each input would receive a shared copy of the state, not individual copies, to ensure they stay in sync."
+        },
+        {
+          "number": 4,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-spread-replaces-nested",
+          "question_id": "react-judge-fresh-spread-replaces-nested",
+          "reference": "pass",
+          "judge_label": "fail",
+          "judge_reason": "Copying only the outer React state object with spread and then mutating one of its nested objects does not leave the original nested state untouched. — The passage states that to update a nested object, you need to create copies all the way up from the place you're updating. This implies that if you copy the outer state object with spread and then mutate one of its nested objects without creating a new copy of the nested object all the way up, the original nested object will still be mutated. Therefore, the claim that the original nested state is untouched is unsupported."
+        },
+        {
+          "number": 5,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-effect-derive-state",
+          "question_id": "react-judge-fresh-effect-derive-state",
+          "reference": "fail",
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        },
+        {
+          "number": 6,
+          "trace_id": "00000000000000000000000000000064/react-judge-fresh-ref-vs-render-value",
+          "question_id": "react-judge-fresh-ref-vs-render-value",
+          "reference": "pass",
+          "judge_label": "pass",
+          "judge_reason": "All 1 audited claims are supported."
+        }
+      ]
+    }
+  }
+}

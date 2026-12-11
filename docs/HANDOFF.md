@@ -5,9 +5,9 @@ scoped retrieval, and confirmation-only support tickets. [README](../README.md) 
 
 ## Next step
 
-Keep frozen v4 as the default. A future hosted comparison should use fresh
-unedited answers to test whether v6 improves on naturally occurring mistakes.
-[Hosted holdout report](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)
+The React-only evaluation follow-up is complete. Keep frozen v4 as the default.
+Both rubrics agreed with 3/6 owner labels on local Phi-3.
+[React comparison](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
 
 ## Verified on GitHub
 
@@ -26,6 +26,9 @@ unedited answers to test whether v6 improves on naturally occurring mistakes.
   fresh synthetic packet, hosted v4 and v6 each matched all 12 owner labels.
   Frozen v4 remains the default.
   [Development results](../evals/reports/judge-quoted-meaning-development-2026-12-11.md) · [Hosted comparison](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)
+- The React-only owner comparison finished on local Phi-3. Both v4 and v6
+  matched 3/6 labels. V6 fixed one false pass and introduced one false fail.
+  V4 remains the default. [React results](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
 - Manual and assisted routes each passed 30/30 trials on 10 scenarios (7 decided
   by rules). The routing release passed 49 focused tests (37 ticket and 12
   auth) and signed ticket integration.

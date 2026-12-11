@@ -1103,3 +1103,20 @@ review in the report. No labels were changed.
   Kept v4 as the default and preserved the earlier reports and labels.
 - Verified evidence digests, overlap checks, and per-case metrics. All 16
   focused judge tests passed. [Hosted comparison](../evals/reports/judge-quoted-meaning-holdout-2026-12-11.md)
+
+### 2026-12-11 — React-only unedited judge packet
+
+- Resumed the original React capstone run from six saved responses and
+  completed all 12 questions through the local answer API. Froze the six
+  substantive React-only answers with their eight cited passages. Five
+  responses abstained and one was withheld.
+- Verified trace provenance, evidence digests and question disjointness.
+  Neither judge was run. All 16 focused judge tests passed.
+  [React owner review packet](../evals/datasets/judge-quoted-meaning/react-unedited-holdout/OWNER_REVIEW.md)
+
+### 2026-12-11 — React-only unedited judge comparison
+
+- Both frozen v4 and opt-in v6 matched 3/6 owner labels on local Phi-3. V6
+  fixed one false pass but introduced one false fail. Kept v4 as the default.
+  All 16 focused judge tests passed.
+  [React comparison](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
