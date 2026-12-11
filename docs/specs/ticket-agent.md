@@ -55,9 +55,8 @@ do not establish whether an account was actually compromised.
   the conversation. If it was not stated, leave it empty. Do not turn guesses,
   implications, or general knowledge into field values.
 - App-name pre-fill needs an explicit app or service name in the opening text.
-  The app-name field rejects generic environment names and placeholders in
-  both flows. Older drafts with those pre-filled values stay editable and
-  require a valid app name before confirmation.
+  Model proposals also exclude generic labels and placeholders. Names entered
+  in the form or a follow-up use the regular catalog and sensitive-text checks.
 - Reject a card number or secret in any user-entered field with the exact
   message: **“Please don't include card numbers or keys.”** Do not persist the
   rejected value in the draft, logs, or metrics.

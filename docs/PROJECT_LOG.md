@@ -1120,3 +1120,14 @@ review in the report. No labels were changed.
   fixed one false pass but introduced one false fail. Kept v4 as the default.
   All 16 focused judge tests passed.
   [React comparison](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
+
+### 2026-12-12 — React capstone ticket refinements
+
+- Extended takeover routing to reports of account changes the requester did
+  not make. Applied the generic app-name blocklist to model pre-fill and
+  preserved names supplied by the requester.
+- Clarified rejected confirmation in the API benchmark and retained the
+  inline GIF as the capstone demo.
+- Verified the isolated snapshot with 53 focused tests, 249 unit tests, the
+  signed integration, and a local replay of all 60 routing outcomes with zero
+  unexpected writes. [Routing report and commands](../evals/reports/ticket-drafting-routing-2026-12-11.md)

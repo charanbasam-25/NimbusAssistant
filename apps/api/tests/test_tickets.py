@@ -87,6 +87,9 @@ def test_assistance_schema_uses_catalog_topics_without_locked_fields():
     [
         ("My profile details changed overnight and I suspect an intruder.", "security_concern"),
         ("Someone accessed my account. Please leave this as a draft.", "security_concern"),
+        ("Someone hijacked my account.", "security_concern"),
+        ("Account changes I did not make appeared overnight.", "security_concern"),
+        ("There are changes to my profile I didn't authorize.", "security_concern"),
         ("I was billed twice and a rollout is failing. Either issue could be first.", None),
         ("A release failed and I got an extra charge. Start with billing.", "billing_refund"),
         ("We were charged twice and the deployment crashes. Fix the deploy first.", "app_error"),
@@ -108,6 +111,7 @@ def test_clear_routing_exceptions_do_not_depend_on_model_output(issue, topic):
     ("issue", "topic"),
     [
         ("No unauthorized sign-ins. My password reset link expired.", "login_access"),
+        ("No account changes I did not make. My password reset link expired.", "login_access"),
         ("The app Invoice Viewer crashes after the deployment.", "app_error"),
         ("How can I prevent someone accessing my account?", "security_concern"),
     ],
@@ -144,6 +148,8 @@ def test_assistance_retries_topic_without_using_the_first_draft_fields(first_fin
         ("Our staging app won't start", "staging", None),
         ("My app crashed in staging", "crashed", None),
         ("The app had a deployment error", "deployment error", None),
+        ("App name: Test App. It fails.", "Test App", None),
+        ("App name: dev. It fails.", "dev", None),
         ("The app ClearLake crashes during startup", "ClearLake", "ClearLake"),
         ("Service name: orchard-api. Deploys fail.", "orchard-api", "orchard-api"),
         ('The app "River Charts" returns 503.', "River Charts", "River Charts"),
@@ -156,24 +162,19 @@ def test_assisted_app_name_requires_a_named_app(issue, proposal, expected):
     assert draft.fields.get("app_name") == expected
 
 
-@pytest.mark.parametrize("value", ["Staging", " production ", "My app", "I don’t know."])
-def test_app_name_field_rejects_placeholders(value):
-    with pytest.raises(main.HTTPException, match="Enter the affected app name"):
-        tickets.validated_fields(tickets.get_topic("app_error"), {"app_name": value})
-
-
-def test_older_draft_with_generic_app_name_is_still_editable():
+@pytest.mark.parametrize("name", ["Test App", "dev", "staging"])
+def test_user_entered_app_name_survives_draft_read(name):
     owner = tickets.TicketOwner(uuid4(), "R1", "test@example.com")
     old = {
         "topic_id": "app_error",
         "revision": str(uuid4()),
         "frozen": False,
         "follow_ups": 0,
-        "fields": {"app_name": "staging", "environment": "staging"},
+        "fields": {"app_name": name, "environment": "staging"},
     }
     draft = tickets.public_draft(uuid4(), old, owner)
-    assert draft["fields"] == {"environment": "staging"}
-    assert draft["next_question"]["field"] == "app_name"
+    assert draft["fields"] == old["fields"]
+    assert "app_name" not in draft["missing_fields"]
 
 
 @pytest.mark.parametrize(
@@ -360,12 +361,32 @@ def test_ticket_flow_uses_signed_owner_and_region_and_only_submits_on_confirmati
             cleanup.append(tickets.draft_key(peer, affected["id"]))
             assert affected["next_question"]["field"] == "app_name"
             follow_up = f"/tickets/drafts/{affected['id']}/follow-up"
-            bad_name = {"revision": affected["revision"], "value": "staging"}
-            assert client.post(follow_up, headers=auth(peer), json=bad_name).status_code == 422
-            unchanged = client.get(f"/tickets/drafts/{affected['id']}", headers=auth(peer)).json()
-            assert unchanged == affected
             assert confirm(affected, peer).status_code == 422
+            app_reply = {"revision": affected["revision"], "value": "Test App"}
+            named = client.post(follow_up, headers=auth(peer), json=app_reply)
+            assert named.status_code == 200, named.text
+            assert named.json()["fields"]["app_name"] == "Test App"
+            assert named.json()["revision"] != affected["revision"]
+            assert named.json()["next_question"]["field"] == "subject"
+
+            manual = client.post(
+                "/tickets/drafts",
+                headers=auth(peer),
+                json={
+                    "topic_id": "app_error",
+                    "fields": {"app_name": "dev", "subject": "Deploy", "description": "Fails."},
+                },
+            )
+            assert manual.status_code == 201, manual.text
+            manual_draft = manual.json()
+            cleanup.append(tickets.draft_key(peer, manual_draft["id"]))
+            assert manual_draft["fields"]["app_name"] == "dev"
+            assert manual_draft["missing_fields"] == []
+            assert confirm(manual_draft, peer, False).status_code == 422
             assert len(listed(peer)) == 1
+            submitted = confirm(manual_draft, peer)
+            assert submitted.status_code == 200, submitted.text
+            assert submitted.json()["fields"]["app_name"] == "dev"
         finally:
             ids = [user.user_id for user in owners]
             db.execute("DELETE FROM tickets WHERE owner_user_id = ANY(%s)", (ids,))

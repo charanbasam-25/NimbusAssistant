@@ -1,7 +1,7 @@
 # Conversational ticket benchmark · 2026-12-11
 
 The 30 synthetic tasks contain 15 expected submissions and 15 controls,
-including canceled drafts, missing facts, ambiguous requests, guests, and
+including rejected confirmations, missing facts, ambiguous requests, guests, and
 blocked sensitive text. Each task ran three times using fresh signed
 accounts, Redis drafts, and PostgreSQL. Cases alternated regions. The
 configured ticket model was local `llama3.2:latest`. The harness checked the
@@ -9,6 +9,12 @@ topic, explicitly supplied and held-back values, the field asked, and actual
 ticket rows. A passing submission must persist the correct reviewed fields
 and route only after confirmation. Repeating confirmation must return the
 same ticket. Trial account, ticket and draft records were removed after each run.
+
+The three repetitions measure repeatability on 30 distinct scenarios. The
+unconfirmed controls in the API benchmark send a false confirmation and
+check for no write. The separate Chrome walkthrough checks closing a draft.
+The write check verifies the server's confirmation enforcement, while topic
+and follow-up checks measure the assisted workflow.
 
 ## Chrome walkthrough
 

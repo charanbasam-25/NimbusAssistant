@@ -5,12 +5,16 @@ when it is published and link its evidence.
 
 ## Open
 
-- [ ] **Narrated demo.** Publish the narrated video and keep the existing GIF
-  inline in the README.
-- [ ] **Optional ticket follow-up.** Review takeover phrasing, explicitly entered
-  app names, and how the benchmarks describe rejected confirmation.
+The React capstone review has no open checklist items.
 
 ## Resolved
+
+- [x] **Demo.** The inline README GIF is the capstone demo.
+  [Watch the walkthrough](../README.md#demo)
+- [x] **Optional ticket follow-up.** Extended takeover wording, scoped the
+  app-name blocklist to model pre-fill, and documented rejected confirmation
+  separately from the browser draft-close check.
+  [Routing and confirmation evidence](../evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 - [x] **Supplemental judge evaluation.** Scored eight separately labeled
   unedited answers with frozen v4. Agreement was 5/8, with three false passes.

@@ -1,13 +1,13 @@
 # Nimbus handoff
 
-Updated 2026-12-11. The published capstone covers documentation answers,
+Updated 2026-12-12. The published capstone covers documentation answers,
 scoped retrieval, and confirmation-only support tickets. [README](../README.md) · [Final report](FINAL_REPORT.md)
 
 ## Next step
 
-The React-only evaluation follow-up is complete. Keep frozen v4 as the default.
-Both rubrics agreed with 3/6 owner labels on local Phi-3.
-[React comparison](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
+The React capstone review is complete. Keep frozen v4 as the default and use
+the [inline README GIF](../README.md#demo) for the demo.
+[React judge comparison](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
 
 ## Verified on GitHub
 
@@ -29,6 +29,10 @@ Both rubrics agreed with 3/6 owner labels on local Phi-3.
 - The React-only owner comparison finished on local Phi-3. Both v4 and v6
   matched 3/6 labels. V6 fixed one false pass and introduced one false fail.
   V4 remains the default. [React results](../evals/reports/judge-react-unedited-holdout-2026-12-11.md)
+- Ticket refinements cover additional takeover wording and preserve app names
+  entered by the user. The signed integration verified explicit confirmation.
+  The local routing replay reproduced all 60 verdicts with zero unexpected
+  writes. [Routing report](../evals/reports/ticket-drafting-routing-2026-12-11.md)
 - Manual and assisted routes each passed 30/30 trials on 10 scenarios (7 decided
   by rules). The routing release passed 49 focused tests (37 ticket and 12
   auth) and signed ticket integration.

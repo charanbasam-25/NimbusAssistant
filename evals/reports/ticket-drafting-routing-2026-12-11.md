@@ -32,6 +32,9 @@ benchmark measures the combined rules and model workflow.
   False and omitted confirmation flags were rejected. Repeating confirmation
   reused the submitted ticket.
 
+  The API fixture action `cancel` sends `confirm:false`. It measures rejected
+  confirmation and leaves the draft unsubmitted. The browser draft-close
+  check was recorded separately.
 - **Detail entry on successful submissions.** Manual required 54 values and
   assisted required 48, about **11% fewer**. Counts include the issue
   description. They measure values entered, not clicks or elapsed time.
@@ -44,6 +47,13 @@ The isolated `78d3a14` release passed 49 focused tests (37 ticket and 12 auth),
 all 229 API and evaluation unit tests, and the signed PostgreSQL/Redis ticket integration.
 The release replay matched all 60 recorded topics and verdicts and again
 observed zero premature or unexpected writes.
+
+The December 12 release snapshot extended takeover wording and allowed
+app names supplied by the requester. It passed 53 focused ticket and auth
+unit tests, 249 API and evaluation unit tests, and the signed PostgreSQL/Redis
+ticket integration. The local rerun matched all 60 saved topics and verdicts
+with zero unexpected writes. The integration covered user-entered app names
+and confirmed that submission still requires explicit confirmation.
 
 ## Verification commands
 

@@ -10,6 +10,34 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from nimbus_api import tickets
 from nimbus_api.pii import EMAIL, mask_pii
 
+GENERIC_APP_NAMES = frozenset(
+    {
+        "app",
+        "application",
+        "the app",
+        "my app",
+        "our app",
+        "service",
+        "the service",
+        "my service",
+        "staging",
+        "production",
+        "development",
+        "prod",
+        "dev",
+        "test",
+        "deployment",
+        "deploy",
+        "unknown",
+        "not sure",
+        "n/a",
+        "na",
+        "none",
+        "i don't know",
+        "i don’t know",
+    }
+)
+
 ROUTING_GUIDANCE = """Choose by the issue itself. Missing form details or a request to save only a
 draft do not make a clear issue ambiguous. Deployment or startup errors go to
 app_error. Ordinary sign-in and permission problems go to login_access; evidence
@@ -56,7 +84,10 @@ TAKEOVER = re.compile(
     r"(?:taken over|hijacked|compromised)\b"
     r"|\b(?:unrecogni[sz]ed|unauthori[sz]ed) (?:logins?|sign[- ]ins?|account changes?)\b"
     r"|\b(?:my|our) (?:profile|account)[^.!?;]{0,40}\bchang\w*\b[^.!?;]{0,55}"
-    r"\bsuspect (?:an intruder|someone else)\b",
+    r"\bsuspect (?:an intruder|someone else)\b"
+    r"|\b(?:(?:account|profile) changes?|changes? to (?:my|our) (?:account|profile))"
+    r"\s+(?:(?:that|which)\s+)?(?:i|we)\s+(?:did not|didn['’]t|never)\s+"
+    r"(?:make|authorize|approve|request)\b",
     re.IGNORECASE,
 )
 NON_INCIDENT = re.compile(
@@ -137,6 +168,18 @@ def route_override(issue):
         if not NON_INCIDENT.search(issue[: match.start()]):
             return RouteOverride.SECURITY
     return None
+
+
+def _generic_app_name(value):
+    name = " ".join(value.casefold().strip(" .!?'\"\t").split())
+    return (
+        name in GENERIC_APP_NAMES
+        or re.fullmatch(
+            r"(?:staging|production|development|prod|dev|test|unknown) (?:app|application|service|deployment|environment)",
+            name,
+        )
+        is not None
+    )
 
 
 def explicitly_named_app(issue, name):
@@ -230,7 +273,9 @@ def propose_draft(llm, issue):
         excerpt = (proposal.fields.get(name) or "").strip()
         if name == "description" or not excerpt or excerpt not in issue:
             continue
-        if name == "app_name" and not explicitly_named_app(issue, excerpt):
+        if name == "app_name" and (
+            _generic_app_name(excerpt) or not explicitly_named_app(issue, excerpt)
+        ):
             continue
         try:
             validated, _ = tickets.validated_fields(topic, {name: excerpt})
