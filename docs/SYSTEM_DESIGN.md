@@ -26,9 +26,19 @@ flowchart LR
 - **Retrieval.** PostgreSQL stores document provenance, passage text, vectors, and audience and region tags. Nimbus embeds the query with BGE-M3 and applies visibility and flagged-content filters before ranking by cosine similarity. It ranks up to 20 candidates, takes the top passage from up to five distinct pages, then adds up to two related passages from those pages. Guests can retrieve public global sources. Signed-in callers can also retrieve eligible regional and internal sources.
 - **Answer delivery.** Numbered passages go to the configured answer model. The server checks citations and completion status and may request one revision for a recognized missing code citation. The browser receives progress events while the answer is prepared, then validated text and sources. A response can also abstain or be withheld.
 - **Ticket workflow.** The six-topic catalog supplies the form, field rules, and routing configuration. Redis stores drafts with a 30-minute lifetime and a revision ID. The API validates the current account and region and provides locked account fields. On explicit confirmation, it checks the reviewed revision, derives the queue from the catalog and verified region, and writes a single ticket to PostgreSQL. A successful confirmation can be retried without creating a duplicate.
-- **Reliability and review.** JSON and streaming answers share Redis rate limits by guest IP or verified user. The readiness endpoint checks the database, Redis, the embedding model and index, and the answer provider's model inventory. PostgreSQL stores feedback and optional masked review traces in separate tables. Admins see guest traces and traces from their own region. A retention worker deletes expired review records after 14 days. Prometheus and Grafana show aggregate activity and human judgments.
+- **Reliability.** JSON and streaming answers share Redis rate limits by guest IP or verified user. The readiness endpoint checks the database, Redis, the embedding model and index, and the answer provider's model inventory.
 
 [API routes and local configuration](../apps/api/README.md) · [Ticket contract](specs/ticket-agent.md)
+
+## Observability
+
+- **Service metrics.** Self-hosted Prometheus scrapes FastAPI's `/metrics` endpoint every 15 seconds. It collects answer counts by delivery mode, caller type and outcome, plus answer duration and model token usage. The API also exposes `/health/live` and `/health/ready` for health checks. [Scrape configuration](../infra/prometheus/prometheus.yml) · [API operations](../apps/api/README.md#readiness-metrics-and-answer-limits)
+- **Grafana dashboard.** Compose provisions the **Nimbus review quality** dashboard with Prometheus as its data source. Its two panels show the pass rate among human-judged answers and failures by category for the rolling seven-day review sample. The pass-rate panel is empty until a judgment exists. [Dashboard definition](../infra/grafana/dashboards/review-quality.json) · [Local setup](../apps/api/README.md#trace-review-and-grafana)
+- **Trace privacy.** Review capture is disabled by default. With capture enabled, the user opts in per streaming answer. PostgreSQL stores masked excerpts for authorized admin review. Admins can see guest traces and traces from their own region. Records expire after 14 days. Prometheus receives aggregate counts without trace IDs or question or answer text. [Trace review controls](../apps/api/README.md#trace-review-and-grafana)
+
+### Enterprise extension
+
+The 15,000-document EnterpriseRAG-Bench pilot records ingestion capacity, storage, and retrieval latency in offline benchmark reports. The current Grafana dashboard covers the React/Nimbus review workflow. Enterprise-specific dashboards and OpenTelemetry request tracing are planned.
 
 ## Design decisions and trade-offs
 
