@@ -16,7 +16,7 @@ flowchart LR
     F --> G["Generate and check citations"]
     G --> H["Cited answer, abstention or withheld reply"]
     H --> I["Optional support ticket"]
-    I --> M["Model suggests topic and extracts issue details"]
+    I --> M["Server checks routing rules, then uses model when needed"]
     M --> N["Server asks for missing fields"]
     N --> J
     I --> J["Private Redis draft"]
@@ -25,7 +25,7 @@ flowchart LR
 
 - **Ingestion and retrieval.** Keep headings and code fences in React passages. Keep short policy rules with the conditions that govern them. Embed eligible passages with Ollama BGE-M3 and rank by exact cosine similarity after applying audience and region filters. Reimporting identical content reuses embeddings. [Pipeline decisions](../evals/reports/serving-pipeline.md)
 - **Answers and permissions.** FastAPI checks Redis budgets and derives access from signed tokens. Guests can read public global documentation. Signed-in users can also read eligible policies for their region. The chat streams progress and releases answer text after citation checks. The API can abstain when evidence is missing and withhold a response when checks fail. [API and local setup](../apps/api/README.md)
-- **Tickets and monitoring.** Signed-in users can choose a topic manually or describe the issue. The configured model proposes one of six catalog topics and extracts details. The server validates the draft and asks up to two required-field questions. It writes a ticket only when the user confirms the reviewed revision. Helpfulness votes, readiness, and Prometheus metrics are implemented. Opt-in trace review masks detectable sensitive text, limits reviewers to their authorized scope, and expires records after 14 days. Grafana displays aggregate human judgments. [Ticket contract](specs/ticket-agent.md) · [Monitoring setup](../apps/api/README.md#trace-review-and-grafana)
+- **Tickets and monitoring.** The server routes explicit takeover reports to Security concern and leaves mixed billing/deploy issues for manual selection unless the user gives a priority. Other descriptions use the configured model to propose a catalog topic and extract details. The server validates the draft, asks up to two required-field questions, and writes a ticket only when the user confirms the reviewed revision. Opt-in trace review masks sensitive text and expires review records after 14 days. Grafana displays aggregate human judgments. [Ticket contract](specs/ticket-agent.md) · [Monitoring setup](../apps/api/README.md#trace-review-and-grafana)
 
 ## Results
 
@@ -38,8 +38,10 @@ flowchart LR
 | Answer latency and estimated model cost | **1.96 s p95**, **$0.00585 per request** at uncached rates | Same 15-case replay, three workers, pinned GPT-4.1 snapshot |
 | Combined replay and spot-check cost | **$0.00608 per request** at uncached rates | All 19 cases, excluding local compute |
 | LLM judge calibration | **27/28** matched human grades, **93.75%** sensitivity and **100%** specificity | Fresh owner-reviewed packet with 16 saved answers and 12 edited controls |
-| Assisted tickets | **66/90** passed with reference replies, **21/90** with a local user model, **0 premature or unexpected control writes** | Two runs of the same 30 synthetic tasks, three trials per task. User-model reply failures affected 48 trials. Chrome separately verified follow-up, cancellation and explicit confirmation. |
-| Submission verification | **197 unit tests and 7 integration tests passed** | Local checkout, PostgreSQL and Redis |
+| Original assisted ticket benchmark | **66/90** passed with reference replies, **21/90** with a local user model, **0 premature or unexpected control writes** | Two runs of the same 30 synthetic tasks, three trials per task. User-model reply failures affected 48 trials. Chrome separately verified follow-up, cancellation and explicit confirmation. |
+| Fresh routing comparison | **30/30 manual and 30/30 assisted**, **0 premature or unexpected writes** | Ten new synthetic scenarios, three trials per flow. Assisted drafting used 48 detail entries versus 54 manually on matched successful submissions. |
+| Original submission verification | **197 unit tests and 7 integration tests passed** | Original December 10 snapshot |
+| Routing release verification | **229 unit tests and the signed ticket integration test passed** | Isolated release checkout. The 60-run routing replay reproduced every topic and verdict. |
 | Monitoring smoke check | **50% pass rate**, **one citation failure** | Two synthetic judgments used to verify the Grafana panels |
 
 [Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Judge verdicts and rubric](../evals/reports/capstone-judge-evidence.json) · [Replay audit and pricing](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Ticket benchmark and browser evidence](../evals/reports/conversational-tickets-2026-12-11.md)
@@ -50,7 +52,7 @@ The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-q
 
 The final replay is small and reuses questions that guided the fixes. The labels and answer reviews are assistant-reviewed. The access audit tests known synthetic scenarios, and the latency and cost figures describe controlled local measurements. Citation checks cover definite structural failures and some missing code citations. Assessing whether each claim follows from its cited text still requires review.
 
-Assisted routing matched the expected topic in 51 of 69 trials that named a target topic. In two deploy scenarios it copied generic wording into the app-name field and skipped the question. Manual topic selection and form editing remain available. The GIF shows the original manual flow with a controlled answer fixture. The live Chrome check covers assisted drafting. The published calibration scores describe judge agreement on a separate, owner-reviewed packet. [Ticket failures](../evals/reports/conversational-tickets-2026-12-11.md#reference-reply-replay) · [Framework decision](adr/004-orchestration-framework.md)
+The original assisted benchmark found routing errors and generic app names suppressing questions. App-name pre-fill now requires an explicitly named app. The fresh routing comparison covers ten synthetic descriptions. It measures the new rules on those scenarios, with the manual reference user supplying the intended topic. The GIF still shows the original manual flow with a controlled answer fixture. The live Chrome check covers assisted drafting. [Original ticket failures](../evals/reports/conversational-tickets-2026-12-11.md#reference-reply-replay) · [Fresh paired routing results](../evals/reports/ticket-drafting-routing-2026-12-11.md) · [Framework decision](adr/004-orchestration-framework.md)
 
 ## Reproduce
 

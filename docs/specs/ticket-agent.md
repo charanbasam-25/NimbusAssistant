@@ -24,15 +24,27 @@ server governs follow-ups, editing and confirmation. The catalog source of truth
 
 ## A2. Agent tools and boundaries
 
-`POST /tickets/assist` makes one call to the configured answer model with the
-masked issue and editable catalog fields. The model proposes a topic and
-field excerpts. The server validates them, creates an owner-scoped Redis
+`POST /tickets/assist` uses the configured answer model with the masked issue
+and editable catalog fields. A catalog-derived JSON schema limits
+the response to known topics and fields. Missing details leave a clear topic
+eligible for routing. If a proposal gives no topic or reaches its token limit,
+the server tries one shorter topic-only call and pre-fills only the issue
+description on recovery. Ambiguous issues fall back to topic selection. The
+model proposes field excerpts, and the server creates an owner-scoped Redis
 draft and selects a follow-up field, prioritizing missing topic-specific
 details. `POST /tickets/drafts/{id}/follow-up` checks the revision and applies
 the reply to that field. The model receives no locked account fields and has
 no tools. Submission occurs only through
 `POST /tickets/{id}/confirm` after explicit user confirmation and fresh server
 validation.
+
+Before calling the model, the server checks for explicit account takeover
+signals and requests that combine billing and failed deployment issues.
+An explicit takeover signal routes to **Security concern**. A mixed issue
+prompts manual topic selection unless the description prioritizes one of
+the two topics. A rule-selected draft starts with the description and asks
+for required details as needed. The rules cover recognizable phrasing and
+do not establish whether an account was actually compromised.
 
 ## A3. Rules and validation
 
@@ -42,11 +54,16 @@ validation.
 - Pre-fill is extractive, not inferential: every value must have been stated in
   the conversation. If it was not stated, leave it empty. Do not turn guesses,
   implications, or general knowledge into field values.
+- App-name pre-fill needs an explicit app or service name in the opening text.
+  The app-name field rejects generic environment names and placeholders in
+  both flows. Older drafts with those pre-filled values stay editable and
+  require a valid app name before confirmation.
 - Reject a card number or secret in any user-entered field with the exact
   message: **“Please don't include card numbers or keys.”** Do not persist the
   rejected value in the draft, logs, or metrics.
-- Assisted drafting uses one model call and up to two follow-up questions
-  per draft. Follow-up replies use catalog validation without a model call.
+- Assisted drafting uses one model proposal and at most one topic-only retry.
+  Each draft has up to two follow-ups. Replies use catalog validation without
+  a model call.
   Users can switch to the manual form throughout.
 - Supported field types are only `text`, `textarea`, and `select`. Enforce each
   catalog `required`, `max_length`, and `options` constraint on the server.

@@ -474,6 +474,7 @@ def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicke
     llm = ChatLLM.from_env()
     llm.timeout = 15
     llm.max_tokens = 300
+    llm.response_format = ticket_assist.draft_response_format()
     proposal = ticket_assist.propose_draft(llm, issue)
     return {
         "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None

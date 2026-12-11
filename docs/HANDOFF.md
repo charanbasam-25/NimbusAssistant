@@ -1,8 +1,10 @@
 # Nimbus progress checklist
 
-Updated 2026-12-10. **The capstone submission includes a working chat and ticket demo, a final report, and the verified evaluation results.** Automated judge calibration and model-assisted ticket features remain on the follow-up plan. [Final report](FINAL_REPORT.md) · [Recorded demo](DEMO.md)
+Updated 2026-12-11. **The capstone submission includes a working chat and ticket demo, a final report, and the verified evaluation results.** Judge calibration is documented, and the published assisted ticket flow has a fresh routing benchmark. [Final report](FINAL_REPORT.md) · [Recorded demo](DEMO.md)
 
 ## Completed steps
+
+- [x] **39. Fix takeover and mixed billing/deploy routing.** Explicit takeover reports route to Security concern. Mixed issues go to manual selection unless the user states a priority. Manual and assisted both passed 30/30 fresh trials, with no premature or unexpected tickets. Passed 53 focused tests and the signed ticket integration. The remaining limit is coverage beyond the ten synthetic descriptions. [Results and commands](../evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 - [x] **1. Load the documentation.** Imported 51 guides from a pinned version of Learn React and split them by heading into 1,099 passages. The database also holds 38 fictional Nimbus Cloud pages for testing access permissions. [Data card](data-card.md) · [Pinned source](corpus-manifest.json)
 - [x] **2. Prepare questions for evaluation.** Paraphrased Stack Overflow questions and checked them against the pinned guides. The set contains 18 answerable questions and seven outside the scope of the docs. All 25 labels are assistant-reviewed. [Questions 1–5](../evals/labeling/react-pilot.md) · [Questions 6–25](../evals/labeling/react-batch-02.md)

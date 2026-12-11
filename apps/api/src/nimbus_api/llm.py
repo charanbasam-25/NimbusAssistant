@@ -14,6 +14,7 @@ class ChatLLM:
     api_key: str = field(repr=False)
     timeout: float = 120
     max_tokens: int = 240
+    response_format: dict | None = None
     finish_reason: str | None = field(default=None, init=False)
     usage: dict[str, int] = field(default_factory=dict, init=False)
 
@@ -29,13 +30,20 @@ class ChatLLM:
             key,
         )
 
-    def chat(self, messages: list[dict[str, str]]) -> str:
+    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
         self.usage = {}
         self.finish_reason = None
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens}
+        payload = {
+            "model": self.model,
+            "messages": messages,
+            "temperature": 0,
+            "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
+        }
+        if self.response_format is not None:
+            payload["response_format"] = self.response_format
         request = Request(
             self.base_url.rstrip("/") + "/chat/completions",
             data=json.dumps(payload).encode(),

@@ -1,3 +1,4 @@
+import json
 from uuid import uuid4
 
 import psycopg
@@ -65,12 +66,114 @@ def test_assistance_prefills_only_valid_explicit_values():
     llm = FakeLLM(
         '{"topic_id":"billing_refund","fields":{"subject":"Duplicate charge",'
         '"invoice_number":"INV-999","reason":"duplicate","region":"R2",'
-        '"email":"me@example.com","description":"Made-up issue"}}'
+        '"email":"me@example.com","description":"Made-up issue","auth_method":null}}'
     )
     draft = ticket_assist.propose_draft(llm, issue)
     assert draft.topic_id == "billing_refund"
     assert draft.fields == {"subject": "Duplicate charge", "description": issue}
     assert "me@example.com" not in issue
+
+
+def test_assistance_schema_uses_catalog_topics_without_locked_fields():
+    schema = ticket_assist.draft_response_format()["json_schema"]["schema"]
+    assert set(schema["properties"]["topic_id"]["enum"]) == {*tickets.catalog()[1], None}
+    fields = schema["properties"]["fields"]
+    assert set(fields["required"]) == set(fields["properties"])
+    assert not {"email", "region", "description"} & fields["properties"].keys()
+
+
+@pytest.mark.parametrize(
+    ("issue", "topic"),
+    [
+        ("My profile details changed overnight and I suspect an intruder.", "security_concern"),
+        ("Someone accessed my account. Please leave this as a draft.", "security_concern"),
+        ("I was billed twice and a rollout is failing. Either issue could be first.", None),
+        ("A release failed and I got an extra charge. Start with billing.", "billing_refund"),
+        ("We were charged twice and the deployment crashes. Fix the deploy first.", "app_error"),
+        ("Billed twice and the deployment failed. Don't prioritize billing.", None),
+    ],
+)
+def test_clear_routing_exceptions_do_not_depend_on_model_output(issue, topic):
+    class NoModel:
+        def chat(self, messages):
+            pytest.fail("Routing override reached the model")
+
+    draft = ticket_assist.propose_draft(NoModel(), issue)
+    assert (draft.topic_id if draft else None) == topic
+    if draft:
+        assert draft.fields == {"description": issue}
+
+
+@pytest.mark.parametrize(
+    ("issue", "topic"),
+    [
+        ("No unauthorized sign-ins. My password reset link expired.", "login_access"),
+        ("The app Invoice Viewer crashes after the deployment.", "app_error"),
+        ("How can I prevent someone accessing my account?", "security_concern"),
+    ],
+)
+def test_negated_and_incidental_terms_leave_routing_to_model(issue, topic):
+    assert ticket_assist.route_override(issue) is None
+    draft = ticket_assist.propose_draft(
+        FakeLLM(json.dumps({"topic_id": topic, "fields": {}})), issue
+    )
+    assert draft.topic_id == topic
+
+
+@pytest.mark.parametrize("first_finish", ["length", "stop"])
+def test_assistance_retries_topic_without_using_the_first_draft_fields(first_finish):
+    class RetryModel:
+        finish_reason = None
+
+        def chat(self, messages, *, max_tokens=None):
+            if max_tokens is None:
+                self.finish_reason = first_finish
+                return '{"topic_id":null,"fields":{"subject":"A charge"}}'
+            assert set(self.response_format["json_schema"]["schema"]["properties"]) == {"topic_id"}
+            self.finish_reason = "stop"
+            return '{"topic_id":"billing_refund"}'
+
+    draft = ticket_assist.propose_draft(RetryModel(), "A charge appeared twice.")
+    assert draft.topic_id == "billing_refund"
+    assert draft.fields == {"description": "A charge appeared twice."}
+
+
+@pytest.mark.parametrize(
+    ("issue", "proposal", "expected"),
+    [
+        ("Our staging app won't start", "staging", None),
+        ("My app crashed in staging", "crashed", None),
+        ("The app had a deployment error", "deployment error", None),
+        ("The app ClearLake crashes during startup", "ClearLake", "ClearLake"),
+        ("Service name: orchard-api. Deploys fail.", "orchard-api", "orchard-api"),
+        ('The app "River Charts" returns 503.', "River Charts", "River Charts"),
+        ('The app "River Charts" returns 503.', "River", None),
+    ],
+)
+def test_assisted_app_name_requires_a_named_app(issue, proposal, expected):
+    llm = FakeLLM(json.dumps({"topic_id": "app_error", "fields": {"app_name": proposal}}))
+    draft = ticket_assist.propose_draft(llm, issue)
+    assert draft.fields.get("app_name") == expected
+
+
+@pytest.mark.parametrize("value", ["Staging", " production ", "My app", "I don’t know."])
+def test_app_name_field_rejects_placeholders(value):
+    with pytest.raises(main.HTTPException, match="Enter the affected app name"):
+        tickets.validated_fields(tickets.get_topic("app_error"), {"app_name": value})
+
+
+def test_older_draft_with_generic_app_name_is_still_editable():
+    owner = tickets.TicketOwner(uuid4(), "R1", "test@example.com")
+    old = {
+        "topic_id": "app_error",
+        "revision": str(uuid4()),
+        "frozen": False,
+        "follow_ups": 0,
+        "fields": {"app_name": "staging", "environment": "staging"},
+    }
+    draft = tickets.public_draft(uuid4(), old, owner)
+    assert draft["fields"] == {"environment": "staging"}
+    assert draft["next_question"]["field"] == "app_name"
 
 
 @pytest.mark.parametrize(
@@ -249,6 +352,20 @@ def test_ticket_flow_uses_signed_owner_and_region_and_only_submits_on_confirmati
             submitted = confirm(finished, peer)
             assert submitted.status_code == 200
             assert submitted.json()["fields"] == {"invoice_number": "INV-57"}
+
+            llm.reply = '{"topic_id":"app_error","fields":{"app_name":"staging"}}'
+            affected = client.post(
+                "/tickets/assist", headers=auth(peer), json={"message": "The staging deploy fails."}
+            ).json()["draft"]
+            cleanup.append(tickets.draft_key(peer, affected["id"]))
+            assert affected["next_question"]["field"] == "app_name"
+            follow_up = f"/tickets/drafts/{affected['id']}/follow-up"
+            bad_name = {"revision": affected["revision"], "value": "staging"}
+            assert client.post(follow_up, headers=auth(peer), json=bad_name).status_code == 422
+            unchanged = client.get(f"/tickets/drafts/{affected['id']}", headers=auth(peer)).json()
+            assert unchanged == affected
+            assert confirm(affected, peer).status_code == 422
+            assert len(listed(peer)) == 1
         finally:
             ids = [user.user_id for user in owners]
             db.execute("DELETE FROM tickets WHERE owner_user_id = ANY(%s)", (ids,))

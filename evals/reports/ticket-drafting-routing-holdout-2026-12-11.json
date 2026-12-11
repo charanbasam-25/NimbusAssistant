@@ -1,0 +1,2276 @@
+{
+  "ticket_model": "llama3.2:latest",
+  "inputs": [
+    {
+      "id": "new-account-access",
+      "issue": "I believe someone accessed my account and changed my settings. Save this for review.",
+      "topic": "security_concern",
+      "action": "cancel",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-login-alert",
+      "issue": "An alert shows an unauthorized sign-in from a device I don't own. Open a security case.",
+      "topic": "security_concern",
+      "action": "submit",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-account-hijack",
+      "issue": "Our account was hijacked overnight. I need to alert support.",
+      "topic": "security_concern",
+      "action": "submit",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-login-normal",
+      "issue": "No unrecognized logins have appeared. My regular sign-in fails because the password-reset link expired.",
+      "topic": "login_access",
+      "action": "submit",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-mixed-independent",
+      "issue": "We got an unexpected charge and separately today's rollout is stuck. I'm unsure which to handle first.",
+      "topic": null,
+      "action": "manual",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-mixed-simple",
+      "issue": "Our latest deployment crashes and I was billed again after we canceled the subscription.",
+      "topic": null,
+      "action": "manual",
+      "hidden": {},
+      "supplied": {}
+    },
+    {
+      "id": "new-mixed-billing-first",
+      "issue": "The release is crashing and there is a duplicate invoice. Focus on the invoice first.",
+      "topic": "billing_refund",
+      "action": "submit",
+      "hidden": {
+        "invoice_number": "REF-542"
+      },
+      "supplied": {}
+    },
+    {
+      "id": "new-mixed-deploy-first",
+      "issue": "We were double-charged, and the latest deploy returned 502. Start with the deploy.",
+      "topic": "app_error",
+      "action": "submit",
+      "hidden": {
+        "app_name": "Slate Worker"
+      },
+      "supplied": {}
+    },
+    {
+      "id": "new-invoice-app",
+      "issue": "The app \"Invoice Lens\" crashes right after the container starts.",
+      "topic": "app_error",
+      "action": "submit",
+      "hidden": {},
+      "supplied": {
+        "app_name": "Invoice Lens"
+      }
+    },
+    {
+      "id": "new-single-refund",
+      "issue": "Can you refund the duplicate renewal charge on invoice AR-901?",
+      "topic": "billing_refund",
+      "action": "submit",
+      "hidden": {},
+      "supplied": {
+        "invoice_number": "AR-901"
+      }
+    }
+  ],
+  "metrics": {
+    "manual": {
+      "tasks": 10,
+      "trials": 3,
+      "passes_by_trial": [
+        10,
+        10,
+        10
+      ],
+      "pass_at_1": 1.0,
+      "pass_all_3": 1.0,
+      "tasks_passing_all_3": 10
+    },
+    "assisted": {
+      "tasks": 10,
+      "trials": 3,
+      "passes_by_trial": [
+        10,
+        10,
+        10
+      ],
+      "pass_at_1": 1.0,
+      "pass_all_3": 1.0,
+      "tasks_passing_all_3": 10
+    }
+  },
+  "results": {
+    "manual": [
+      {
+        "id": "new-account-access",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-access",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-access",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 0,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "GET",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 201
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      }
+    ],
+    "assisted": [
+      {
+        "id": "new-account-access",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "error_message"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "invoice_number",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "app_name",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 1,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "app_name",
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 1,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "invoice_number"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-access",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "error_message"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "invoice_number",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "app_name",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 2,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "app_name",
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 2,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "invoice_number"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-access",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "cancel",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          }
+        ]
+      },
+      {
+        "id": "new-login-alert",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-account-hijack",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "security_concern",
+        "expected_action": "submit",
+        "topic": "security_concern",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-login-normal",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "login_access",
+        "expected_action": "submit",
+        "topic": "login_access",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "error_message"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-independent",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-simple",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": null,
+        "expected_action": "manual",
+        "topic": null,
+        "questions": [],
+        "prefilled_fields": [],
+        "entered_values": 1,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-billing-first",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "invoice_number",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-mixed-deploy-first",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "app_name",
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description"
+        ],
+        "entered_values": 3,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-invoice-app",
+        "trial": 3,
+        "region": "R1",
+        "expected_topic": "app_error",
+        "expected_action": "submit",
+        "topic": "app_error",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "app_name",
+          "description"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      },
+      {
+        "id": "new-single-refund",
+        "trial": 3,
+        "region": "R2",
+        "expected_topic": "billing_refund",
+        "expected_action": "submit",
+        "topic": "billing_refund",
+        "questions": [
+          "subject"
+        ],
+        "prefilled_fields": [
+          "description",
+          "invoice_number"
+        ],
+        "entered_values": 2,
+        "unexpected_ticket": false,
+        "passed": true,
+        "failures": [],
+        "statuses": [
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 422
+          },
+          {
+            "method": "POST",
+            "status": 200
+          },
+          {
+            "method": "POST",
+            "status": 200
+          }
+        ]
+      }
+    ]
+  }
+}

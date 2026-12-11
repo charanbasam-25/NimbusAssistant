@@ -19,6 +19,33 @@ from nimbus_api.pii import CARD, SECRET, _luhn_valid
 
 DRAFT_TTL_SECONDS = 1800
 MAX_FOLLOW_UPS = 2
+GENERIC_APP_NAMES = frozenset(
+    {
+        "app",
+        "application",
+        "the app",
+        "my app",
+        "our app",
+        "service",
+        "the service",
+        "my service",
+        "staging",
+        "production",
+        "development",
+        "prod",
+        "dev",
+        "test",
+        "deployment",
+        "deploy",
+        "unknown",
+        "not sure",
+        "n/a",
+        "na",
+        "none",
+        "i don't know",
+        "i don’t know",
+    }
+)
 FOLLOW_UP_TEXT = {
     "subject": "What short subject should we use for this ticket?",
     "description": "What happened, and what would you like support to do?",
@@ -119,6 +146,8 @@ def validated_fields(topic, fields, *, complete=False):
         rule = rules[name]
         if "max_length" in rule and len(value) > rule["max_length"]:
             raise HTTPException(status_code=422, detail=f"Field {name} exceeds its maximum length")
+        if name == "app_name" and generic_app_name(value):
+            raise HTTPException(status_code=422, detail="Enter the affected app name.")
         if rule["type"] == "select" and value not in rule["options"]:
             raise HTTPException(status_code=422, detail=f"Invalid option for {name}")
         cleaned[name] = value
@@ -128,13 +157,33 @@ def validated_fields(topic, fields, *, complete=False):
     return cleaned, missing
 
 
+def generic_app_name(value):
+    name = " ".join(value.casefold().strip(" .!?'\"\t").split())
+    return (
+        name in GENERIC_APP_NAMES
+        or re.fullmatch(
+            r"(?:staging|production|development|prod|dev|test|unknown) (?:app|application|service|deployment|environment)",
+            name,
+        )
+        is not None
+    )
+
+
+def editable_draft_values(draft):
+    # Drafts created before validation was tightened must remain editable.
+    fields = draft["fields"]
+    if generic_app_name(fields.get("app_name", "")):
+        return {name: value for name, value in fields.items() if name != "app_name"}
+    return fields
+
+
 def public_draft(draft_id, draft, owner):
-    _, missing = validated_fields(get_topic(draft["topic_id"]), draft["fields"])
+    fields, missing = validated_fields(get_topic(draft["topic_id"]), editable_draft_values(draft))
     result = {
         "id": draft_id,
         "revision": draft["revision"],
         "topic_id": draft["topic_id"],
-        "fields": draft["fields"],
+        "fields": fields,
         "locked": {"region": owner.region, "email": owner.email},
         "missing_fields": missing,
         "status": "confirming" if draft["frozen"] else "draft",
@@ -222,12 +271,13 @@ def reply_to_follow_up(store, owner, draft_id, request):
     if draft["revision"] != str(request.revision) or draft["frozen"]:
         raise HTTPException(status_code=409, detail="Ticket draft changed or is being submitted")
     topic = get_topic(draft["topic_id"])
-    _, missing = validated_fields(topic, draft["fields"])
+    stored_fields = editable_draft_values(draft)
+    _, missing = validated_fields(topic, stored_fields)
     question = next_question(draft, missing)
     if question is None:
         raise HTTPException(status_code=409, detail="No follow-up is pending")
     field = question["field"]
-    fields, _ = validated_fields(topic, {**draft["fields"], field: request.value})
+    fields, _ = validated_fields(topic, {**stored_fields, field: request.value})
     if field not in fields:
         raise HTTPException(status_code=422, detail="Enter an answer or continue in the form.")
     draft.update(fields=fields, revision=str(uuid4()), follow_ups=draft["follow_ups"] + 1)
