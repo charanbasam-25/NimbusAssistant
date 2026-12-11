@@ -4,6 +4,10 @@
 
 A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. The evaluation goal is cited answers with 0 access leaks and p95 answer latency under 6 s. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
 
+It supports three workflows: guests ask about public docs, signed-in users also ask about
+policies for their region, and signed-in users can submit a ticket only after confirming it.
+Nimbus declines when the authorized evidence cannot support an answer.
+
 ## Data sources and processing
 
 - **Evaluation corpus.** The capstone index uses 51 English Learn React guides from a pinned revision to test public documentation search and 38 fictional Nimbus Cloud policy pages to test access and policy answers. Learn React content is attributed under CC BY 4.0. Synthetic policies provide public, internal, regional, and flagged-content fixtures without using actual customer policies or records. [Data card and attribution](data-card.md) · [Pinned revision](corpus-manifest.json)
