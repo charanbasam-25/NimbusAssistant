@@ -1,25 +1,41 @@
 # Nimbus Support Assistant
 
-**Capstone submission** · [Final report](docs/FINAL_REPORT.md) · [Recorded demo and walkthrough](docs/DEMO.md) · [System design](docs/SYSTEM_DESIGN.md) · [Problem, data and evaluation](docs/PROBLEM_DATA_EVALUATION.md)
+When product guides, policies, and troubleshooting instructions are spread across many pages, users spend time searching and may still need to contact support. Nimbus is a documentation-grounded support assistant for customers and workspace users. It answers from sources the caller can access, shows numbered citations, and helps signed-in users prepare a ticket when they need more help. It declines when the available evidence cannot support an answer.
 
-Start the API and open [Nimbus chat](http://127.0.0.1:8000/chat) to ask questions, read numbered sources, and sign in for regional access. [Local setup](apps/api/README.md)
+## Demo
 
-**Start here to check progress.** The [project checklist](docs/HANDOFF.md) lists completed steps, evidence for each result and the next experiment. The [project log](docs/PROJECT_LOG.md) keeps the dated history.
+![Nimbus walkthrough showing a cited documentation answer, a guest abstention, a signed-in regional answer, and a ticket submitted after confirmation](docs/demo/nimbus-walkthrough.gif)
 
-Nimbus searches the official Learn React documentation and returns source passages. Its FastAPI backend verifies signed tokens and applies audience and region filters in PostgreSQL. Guests can search public global docs. Authenticated users can also search the fictional Nimbus Cloud policies allowed in their region.
+The GIF shows the original manual ticket flow in Chrome with a repeatable answer fixture. The current assisted flow also lets signed-in users describe the issue, accept or change the suggested topic, and answer up to two questions before reviewing the draft. A separate Chrome check verified that canceling a draft created no ticket and that **Confirm submission** created exactly one. [Browser and benchmark evidence](evals/reports/conversational-tickets-2026-12-11.md#chrome-walkthrough)
 
-The [manifest](docs/corpus-manifest.json) pins the English Learn React guides from [reactjs/react.dev](https://github.com/reactjs/react.dev). The current index contains 51 React pages and 38 synthetic Nimbus Cloud pages. The live API supports keyword and BGE-M3 dense search. Its answer endpoint retrieves authorized passages and returns a cited answer or an explicit abstention. The [pipeline report](evals/reports/serving-pipeline.md) records the latest comparisons, quality, latency, access checks and remaining errors.
+## How it works
 
-See the [API setup](apps/api/README.md), [ingestion and evaluation commands](evals/README.md), [data card](docs/data-card.md), and [implementation plan](docs/IMPLEMENTATION_PLAN.md).
+1. **Prepare the knowledge base.** The importer cleans Markdown, masks recognized sensitive text, preserves headings and code fences when chunking, and attaches source revision, audience, and region metadata. Unchanged content reuses its embeddings. [Data card](docs/data-card.md)
+2. **Retrieve evidence within scope.** FastAPI derives permissions from the signed session. Guests get public global sources. Signed-in callers can also get sources allowed in their region. BGE-M3 embeds the question locally, and PostgreSQL with pgvector searches authorized passages by exact cosine similarity. Nimbus ranks five distinct source pages from 20 candidates and can include related passages from the same pages. [Retrieval design](evals/reports/serving-pipeline.md#retrieval-and-access)
+3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](docs/SYSTEM_DESIGN.md)
+4. **Draft and confirm tickets.** Server rules handle explicit takeover reports and unprioritized billing/deploy conflicts. The model can propose a catalog topic and pre-fill supported fields for other issues. Redis stores an editable draft. PostgreSQL receives a ticket only after the verified owner confirms the reviewed revision. [Ticket specification](docs/specs/ticket-agent.md)
 
-The capstone targets p95 query latency under 6 seconds, average cost below $0.006 per query, and a measured improvement over keyword search with hybrid retrieval.
+FastAPI and plain Python keep the retrieval, permission, and confirmation steps explicit and testable. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](docs/adr/004-orchestration-framework.md) · [Observability](docs/SYSTEM_DESIGN.md#observability)
+
+## Evaluation results
+
+The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud policy pages to test public documentation search and restricted policy access. This evaluation index contains **1,137 passages and 1,132 embeddings**. [Data card](docs/data-card.md)
+
+- **Retrieval:** **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. The submitted index reproduced all 18 ranked page lists. The separate access audit found **0 leaks in 51 synthetic cases**. [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification)
+- **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case replay. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates. Across the replay and four spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
+- **LLM judge:** GPT-4o matched **27/28** owner judgments on a separate calibration set. Sensitivity was **93.75%** and specificity was **100%**. This small packet includes 12 edited negative controls. [Runnable judge, inputs, and labels](evals/datasets/capstone-judge/README.md)
+- **Tickets:** The fresh routing comparison passed **30/30 trials per flow**, using ten distinct scenarios repeated three times. Neither flow wrote a ticket before confirmation or in a control case. Successful assisted drafts needed **48 detail entries versus 54** manually. These results use scripted user replies. [Paired routing benchmark](evals/reports/ticket-drafting-routing-2026-12-11.md)
 
 ## Failure Analysis
 
-- **Reranking missed the serving budget.** Hybrid search with BGE reranking improved MRR on development questions. On six fresh cases, Recall@5 fell from 83.33% to 75.00%, and CPU reranking alone reached 12.68 s p95. Dense retrieval remains the serving choice. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
-- **Correct code cited the wrong passage.** The scroll listener answer originally cited generic Effect cleanup. A broad prompt rewrite introduced new failures. The narrower change asks the model for one revision when an operation is supported only by an uncited passage. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
-- **A cited policy answer made an unsupported promise.** The replay said an R2 case would be picked up when staffing began. The policy establishes queueing for that period. The audit records the correction alongside the original grade, leaving 9 of 10 supported answers and all five correct declines. [Masked outputs and grades](evals/reports/capstone-replay-evidence.json)
-- **The judge rejected a supported answer.** The frozen judge matched 27 of 28 fresh owner judgments and missed a supported default-import answer. The held-out set includes controlled edits, so the score describes calibration on that set. [Judge decisions and rubric](evals/reports/capstone-judge-evidence.json)
-- **Assisted tickets missed some routes and app names.** Earlier trials copied wording such as “staging” into the app-name field or picked a topic for two unprioritized issues. The server now validates explicit app names, handles takeover reports, and defers unprioritized mixed billing/deploy requests. Both flows passed 30/30 trials on the fresh routing cohort with no premature writes. [Routing comparison](evals/reports/ticket-drafting-routing-2026-12-11.md)
+- **Reranking missed the serving budget.** Hybrid reranking improved development MRR. On six fresh cases, Recall@5 fell from 83.33% to 75%, and CPU reranking alone reached 12.68 s p95 against a six-second request target. Dense retrieval remains the default. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
+- **Correct code cited the wrong passage.** The listener answer cited general Effect cleanup. A broad rewrite introduced new failures, so the API now requests one targeted revision when it detects a missing code citation. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+- **A cited policy answer made an unsupported promise.** The R2 answer promised pickup when staffing began. The source only supports queueing for that period. The publication audit corrected the grade from 10/10 to 9/10 and preserved the original grade in the evidence. [Replay audit](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+- **The judge missed a supported answer.** It rejected a default-import explanation that the owner accepted. The small calibration sample leaves uncertainty about its accuracy on new questions. [Judge verdicts](evals/reports/capstone-judge-evidence.json)
+- **Ticket pre-fill skipped a required question.** Earlier trials used “staging” as an app name. The server now requires an explicitly named app for pre-fill and treats a generic value as a missing detail. [Routing and validation results](evals/reports/ticket-drafting-routing-2026-12-11.md)
 
-[Runnable judge and owner labels](evals/datasets/capstone-judge/README.md) · [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification) · [Framework decision](docs/adr/004-orchestration-framework.md) · [Replay cost and latency calculations](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+## Run locally
+
+Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
+
+[Final report](docs/FINAL_REPORT.md) · [Implementation status](docs/HANDOFF.md)

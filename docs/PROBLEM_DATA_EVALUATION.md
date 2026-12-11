@@ -2,14 +2,14 @@
 
 ## Problem definition
 
-Support users need a way to locate a relevant answer in documentation and verify it without manually searching several pages. A useful assistant must also respect the user's access scope, decline questions the available evidence cannot answer, and provide an escalation path.
+Customers and workspace users often have to search several product guides, policy pages, and troubleshooting articles to resolve one issue. They need an answer they can verify against a source. When available documentation cannot resolve the issue, they need a way to reach support and provide the information needed for follow-up.
 
-Nimbus addresses three jobs. A guest can ask for public React help. A signed-in user can ask about policies available in their region. A signed-in user who needs more help can review and explicitly submit a support ticket. Success means the answer is supported by the displayed sources, restricted material stays within its allowed scope, and ticket creation requires confirmation. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
+Nimbus supports three workflows. Guests ask questions about public documentation. Signed-in users can also ask about documentation and policies permitted for their region. Signed-in users who need more help can draft, review, and explicitly submit a support ticket. Success means answers follow from the displayed sources, the assistant declines when authorized evidence is insufficient, and ticket creation requires confirmation. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
 
 ## Data sources and processing
 
-- **Source corpus.** The index contains 51 English Learn React guides from a pinned source revision and 38 fictional Nimbus Cloud policy pages. Learn React content is attributed under CC BY 4.0. Synthetic policies provide public, internal, regional, and flagged-content fixtures without using actual customer policies or records. [Data card and attribution](data-card.md) · [Pinned revision](corpus-manifest.json)
-- **Normalize and partition.** Import Markdown content, clean presentation markup, mask recognized sensitive patterns, and preserve headings and code blocks when building React passages. Keep each short synthetic policy together so its conditions stay alongside the rule.
+- **Evaluation corpus.** The capstone index uses 51 English Learn React guides from a pinned revision to test public documentation search and 38 fictional Nimbus Cloud policy pages to test access and policy answers. Learn React content is attributed under CC BY 4.0. Synthetic policies provide public, internal, regional, and flagged-content fixtures without using actual customer policies or records. [Data card and attribution](data-card.md) · [Pinned revision](corpus-manifest.json)
+- **Normalize and partition.** Import Markdown content, clean presentation markup, mask recognized sensitive patterns, and preserve headings and code blocks in technical documentation. Keep short policies together so their conditions stay alongside the rule.
 - **Store and index.** Retain source URL, revision, and content hash for provenance. Attach audience and region labels and flag suspect passages. Ollama BGE-M3 embeds the eligible passages, and PostgreSQL with pgvector stores the vectors. The submitted snapshot contains 1,137 passages, of which 1,132 are eligible for embeddings.
 - **Keep evaluation inputs separate.** Paraphrased Stack Overflow questions and synthetic controls are evaluation inputs. The index contains the documentation and policy corpus, while the evaluation files retain expected sources, answers, and review provenance. [Serving evaluation sets and results](../evals/reports/serving-holdout.md)
 

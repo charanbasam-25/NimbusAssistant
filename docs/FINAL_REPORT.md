@@ -2,13 +2,13 @@
 
 **Submission snapshot · 10 December 2026** · Evidence audit, judge results and assisted ticket verification added 11 December 2026.
 
-Nimbus is a browser-based support assistant that answers questions from documentation, shows the sources behind its answers, and lets signed-in users submit a support ticket when they need more help. Its corpus combines 51 pinned Learn React guides and 38 fictional Nimbus Cloud policies, totaling 1,137 passages. The GIF covers public React help, an abstention for a guest asking about a regional policy, an authorized regional answer, and a ticket submitted only after confirmation. [GIF and walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)
+Nimbus is a browser-based support assistant for users who need to find and verify answers across product guides and policies. It searches documentation the caller is permitted to see, cites the sources behind its answers, and lets signed-in users review and confirm a support ticket when they need more help. The capstone tested those workflows on 51 pinned Learn React guides and 38 fictional Nimbus Cloud policies, totaling 1,137 passages. The GIF shows a public documentation answer, a guest abstention, a signed-in regional answer, and a ticket submitted after confirmation. [GIF and walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    A["Pinned Learn React and fictional policies"] --> B["Mask, split and embed"]
+    A["Documentation and policy knowledge base"] --> B["Mask, split and embed"]
     B --> C["PostgreSQL and pgvector"]
     D["Chat or API request"] --> E["Verify session and check access"]
     E --> F["Retrieve authorized evidence"]
@@ -23,7 +23,7 @@ flowchart LR
     J --> K["Explicit confirmation and PostgreSQL submission"]
 ```
 
-- **Ingestion and retrieval.** Keep headings and code fences in React passages. Keep short policy rules with the conditions that govern them. Embed eligible passages with Ollama BGE-M3 and rank by exact cosine similarity after applying audience and region filters. Reimporting identical content reuses embeddings. [Pipeline decisions](../evals/reports/serving-pipeline.md)
+- **Ingestion and retrieval.** Preserve headings and code fences in technical documentation. Keep short policy rules with the conditions that govern them. Embed eligible passages with Ollama BGE-M3 and rank by exact cosine similarity after applying audience and region filters. Reimporting identical content reuses embeddings. [Pipeline decisions](../evals/reports/serving-pipeline.md)
 - **Answers and permissions.** FastAPI checks Redis budgets and derives access from signed tokens. Guests can read public global documentation. Signed-in users can also read eligible policies for their region. The chat streams progress and releases answer text after citation checks. The API can abstain when evidence is missing and withhold a response when checks fail. [API and local setup](../apps/api/README.md)
 - **Tickets and monitoring.** The server routes explicit takeover reports to Security concern and leaves mixed billing/deploy issues for manual selection unless the user gives a priority. Other descriptions use the configured model to propose a catalog topic and extract details. The server validates the draft, asks up to two required-field questions, and writes a ticket only when the user confirms the reviewed revision. Opt-in trace review masks sensitive text and expires review records after 14 days. Grafana displays aggregate human judgments. [Ticket contract](specs/ticket-agent.md) · [Monitoring setup](../apps/api/README.md#trace-review-and-grafana)
 

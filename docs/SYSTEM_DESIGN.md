@@ -1,12 +1,12 @@
 # Nimbus Support Assistant · System design
 
-Nimbus answers questions from Learn React and fictional Nimbus Cloud documentation. It shows numbered sources, limits regional answers to the caller's authorized scope, and gives signed-in users a path to file a ticket when they still need help. This document describes the submitted implementation. [Capstone report](FINAL_REPORT.md) · [Browser demo](DEMO.md)
+Nimbus answers support questions from an indexed documentation and policy knowledge base. It shows numbered sources, limits answers to the caller's authorized scope, and gives signed-in users a path to file a ticket when they need more help. The submitted implementation was evaluated on public technical guides and fictional cloud policies. [Capstone report](FINAL_REPORT.md) · [Browser demo](DEMO.md)
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    corpus["Pinned Learn React + fictional policies"] --> ingest["Ingest, mask and chunk"]
+    corpus["Documentation and policies"] --> ingest["Ingest, mask and chunk"]
     ingest --> ollama["Ollama · BGE-M3"]
     ingest --> postgres["PostgreSQL + pgvector"]
     ollama --> postgres
@@ -38,7 +38,7 @@ flowchart LR
 
 ### Enterprise extension
 
-The 15,000-document EnterpriseRAG-Bench pilot records ingestion capacity, storage, and retrieval latency in offline benchmark reports. The current Grafana dashboard covers the React/Nimbus review workflow. Enterprise-specific dashboards and OpenTelemetry request tracing are planned.
+The 15,000-document EnterpriseRAG-Bench pilot records ingestion capacity, storage, and retrieval latency in offline benchmark reports. The current Grafana dashboard covers the capstone support workflow. Enterprise-specific dashboards and OpenTelemetry request tracing are planned.
 
 ## Design decisions and trade-offs
 

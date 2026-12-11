@@ -1,8 +1,6 @@
 # Nimbus demo
 
-[Open the recorded browser walkthrough](demo/nimbus-walkthrough.gif)
-
-![Six-step walkthrough showing guest React search, regional access, and explicit ticket confirmation](demo/nimbus-walkthrough.gif)
+[Watch the recorded browser walkthrough in the README](../README.md#demo)
 
 The walkthrough was captured in Chrome with PostgreSQL, Redis, Ollama embeddings, signed-in regional accounts, and the actual ticket endpoints. The demonstration uses a deterministic answer fixture. The [capstone report](FINAL_REPORT.md) separately reports the hosted-model results.
 
