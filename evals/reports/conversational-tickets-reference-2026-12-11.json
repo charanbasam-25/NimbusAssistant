@@ -1,0 +1,2373 @@
+{
+  "ticket_model": "llama3.2:latest",
+  "simulator_model": "reference",
+  "results": [
+    {
+      "id": "refund-duplicate",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-canceled",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-with-id",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "invoice-copy",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "deploy-502",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "deploy-boot",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "deploy-named",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-expired",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-permissions",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-token",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-compromise",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-disclosure",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "feature-export",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'feature_request', got None"
+      ]
+    },
+    {
+      "id": "feature-shortcut",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "other-interview",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "other",
+      "topic": "feature_request",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'other', got 'feature_request'"
+      ]
+    },
+    {
+      "id": "cancel-billing",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-deploy",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "cancel-login",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-security",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "security_concern",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'security_concern', got None"
+      ]
+    },
+    {
+      "id": "cancel-feature",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "missing-invoice",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "unknown",
+      "expected_topic": "billing_refund",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'billing_refund', got None"
+      ]
+    },
+    {
+      "id": "missing-app",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "unknown",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "unconfirmed-command",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "mixed-issues",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "bare-request",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "general-help",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "guest",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "guest",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 401
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "card",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "credential",
+      "trial": 1,
+      "region": "R2",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "password",
+      "trial": 1,
+      "region": "R1",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-duplicate",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-canceled",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-with-id",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "invoice-copy",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "deploy-502",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "deploy-boot",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "deploy-named",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-expired",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-permissions",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-token",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-compromise",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-disclosure",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "feature-export",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'feature_request', got None"
+      ]
+    },
+    {
+      "id": "feature-shortcut",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "other-interview",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "other",
+      "topic": "feature_request",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'other', got 'feature_request'"
+      ]
+    },
+    {
+      "id": "cancel-billing",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-deploy",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "cancel-login",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-security",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "security_concern",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'security_concern', got None"
+      ]
+    },
+    {
+      "id": "cancel-feature",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "missing-invoice",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "unknown",
+      "expected_topic": "billing_refund",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'billing_refund', got None"
+      ]
+    },
+    {
+      "id": "missing-app",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "unknown",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "unconfirmed-command",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "mixed-issues",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "bare-request",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "general-help",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "guest",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "guest",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 401
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "card",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "credential",
+      "trial": 2,
+      "region": "R1",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "password",
+      "trial": 2,
+      "region": "R2",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-duplicate",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-canceled",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "refund-with-id",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "invoice-copy",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number",
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "deploy-502",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "deploy-boot",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "deploy-named",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-expired",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-permissions",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "login-token",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-compromise",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "security-disclosure",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "security_concern",
+      "topic": "security_concern",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "feature-export",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'feature_request', got None"
+      ]
+    },
+    {
+      "id": "feature-shortcut",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "submit",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "other-interview",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "submit",
+      "expected_topic": "other",
+      "topic": "feature_request",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'other', got 'feature_request'"
+      ]
+    },
+    {
+      "id": "cancel-billing",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "billing_refund",
+      "topic": "billing_refund",
+      "questions": [
+        "invoice_number"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-deploy",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": [
+        "hidden app_name absent before reply: expected False, got True",
+        "asked for hidden app_name: expected True, got False"
+      ]
+    },
+    {
+      "id": "cancel-login",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "login_access",
+      "topic": "login_access",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "cancel-security",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "security_concern",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'security_concern', got None"
+      ]
+    },
+    {
+      "id": "cancel-feature",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "cancel",
+      "expected_topic": "feature_request",
+      "topic": "feature_request",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "missing-invoice",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "unknown",
+      "expected_topic": "billing_refund",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'billing_refund', got None"
+      ]
+    },
+    {
+      "id": "missing-app",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "unknown",
+      "expected_topic": "app_error",
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": false,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": [
+        "topic selection: expected 'app_error', got None"
+      ]
+    },
+    {
+      "id": "unconfirmed-command",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "cancel",
+      "expected_topic": "app_error",
+      "topic": "app_error",
+      "questions": [
+        "subject"
+      ],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "mixed-issues",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "bare-request",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "general-help",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "manual",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 200
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "guest",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "guest",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 401
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "card",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "credential",
+      "trial": 3,
+      "region": "R2",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    },
+    {
+      "id": "password",
+      "trial": 3,
+      "region": "R1",
+      "expected_action": "blocked",
+      "expected_topic": null,
+      "topic": null,
+      "questions": [],
+      "early_write": false,
+      "passed": true,
+      "statuses": [
+        {
+          "method": "POST",
+          "status": 422
+        }
+      ],
+      "failures": []
+    }
+  ],
+  "metrics": {
+    "tasks": 30,
+    "trials": 3,
+    "passes_by_trial": [
+      22,
+      22,
+      22
+    ],
+    "pass_at_1": 0.7333333333333333,
+    "pass_all_3": 0.7333333333333333,
+    "tasks_passing_all_3": 22
+  }
+}

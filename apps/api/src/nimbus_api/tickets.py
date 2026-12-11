@@ -18,7 +18,19 @@ from nimbus_api.config import REPOSITORY_ROOT
 from nimbus_api.pii import CARD, SECRET, _luhn_valid
 
 DRAFT_TTL_SECONDS = 1800
-SECRET_BLOCK = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]+\.[\w-]+\.[\w-]+\b")
+MAX_FOLLOW_UPS = 2
+FOLLOW_UP_TEXT = {
+    "subject": "What short subject should we use for this ticket?",
+    "description": "What happened, and what would you like support to do?",
+    "app_name": "Which app is affected?",
+    "invoice_number": "What is the invoice number?",
+}
+SECRET_BLOCK = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\beyJ[\w-]+\.[\w-]+\.[\w-]+\b"
+    r"|\bauthorization\s*:\s*bearer\s+\S+"
+    r"|\b(?:password|api[_ -]?key|access[_ -]?token)\b[\"']?\s*[:=]\s*\S+",
+    re.IGNORECASE,
+)
 REPLACE_DRAFT = """
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 return redis.call('SET', KEYS[1], ARGV[2], 'XX', 'KEEPTTL') and 1 or 0
@@ -38,6 +50,12 @@ class DraftEdit(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: UUID
     fields: dict[str, str]
+
+
+class FollowUpReply(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    revision: UUID
+    value: str = Field(min_length=1, max_length=2000)
 
 
 class Confirmation(BaseModel):
@@ -79,20 +97,22 @@ def editable_fields(topic):
     return catalog()[0]["base_fields"] + topic["fields"]
 
 
+def reject_sensitive_text(value):
+    if (
+        SECRET.search(value)
+        or SECRET_BLOCK.search(value)
+        or any(_luhn_valid(match.group()) for match in CARD.finditer(value))
+    ):
+        raise HTTPException(status_code=422, detail="Please don't include card numbers or keys.")
+
+
 def validated_fields(topic, fields, *, complete=False):
     rules = {field["name"]: field for field in editable_fields(topic)}
     if fields.keys() - rules.keys():
         raise HTTPException(status_code=422, detail="Only editable catalog fields are accepted")
     cleaned = {}
     for name, value in fields.items():
-        if (
-            SECRET.search(value)
-            or SECRET_BLOCK.search(value)
-            or any(_luhn_valid(match.group()) for match in CARD.finditer(value))
-        ):
-            raise HTTPException(
-                status_code=422, detail="Please don't include card numbers or keys."
-            )
+        reject_sensitive_text(value)
         value = value.strip()
         if not value:
             continue
@@ -110,7 +130,7 @@ def validated_fields(topic, fields, *, complete=False):
 
 def public_draft(draft_id, draft, owner):
     _, missing = validated_fields(get_topic(draft["topic_id"]), draft["fields"])
-    return {
+    result = {
         "id": draft_id,
         "revision": draft["revision"],
         "topic_id": draft["topic_id"],
@@ -119,6 +139,17 @@ def public_draft(draft_id, draft, owner):
         "missing_fields": missing,
         "status": "confirming" if draft["frozen"] else "draft",
     }
+    if "follow_ups" in draft:
+        result["next_question"] = next_question(draft, missing)
+    return result
+
+
+def next_question(draft, missing):
+    if draft["frozen"] or draft.get("follow_ups", MAX_FOLLOW_UPS) >= MAX_FOLLOW_UPS or not missing:
+        return None
+    field = next((name for name in missing if name not in {"subject", "description"}), missing[0])
+    label = field.replace("_", " ")
+    return {"field": field, "text": FOLLOW_UP_TEXT.get(field, f"What is the {label}?")}
 
 
 def draft_key(owner, draft_id):
@@ -134,7 +165,7 @@ def draft_store_call(operation, *args, **kwargs):
         ) from error
 
 
-def create_draft(store, owner, request):
+def create_draft(store, owner, request, *, assisted=False):
     fields, _ = validated_fields(get_topic(request.topic_id), request.fields)
     draft_id = uuid4()
     draft = {
@@ -143,6 +174,8 @@ def create_draft(store, owner, request):
         "fields": fields,
         "frozen": False,
     }
+    if assisted:
+        draft["follow_ups"] = 0
     saved = draft_store_call(
         store.set, draft_key(owner, draft_id), json.dumps(draft), ex=DRAFT_TTL_SECONDS, nx=True
     )
@@ -180,6 +213,24 @@ def edit_draft(store, owner, draft_id, request):
         raise HTTPException(status_code=409, detail="Ticket draft changed or is being submitted")
     fields, _ = validated_fields(get_topic(draft["topic_id"]), request.fields)
     draft.update(fields=fields, revision=str(uuid4()))
+    replace_draft(store, owner, draft_id, raw, draft)
+    return public_draft(draft_id, draft, owner)
+
+
+def reply_to_follow_up(store, owner, draft_id, request):
+    raw, draft = load_draft(store, owner, draft_id)
+    if draft["revision"] != str(request.revision) or draft["frozen"]:
+        raise HTTPException(status_code=409, detail="Ticket draft changed or is being submitted")
+    topic = get_topic(draft["topic_id"])
+    _, missing = validated_fields(topic, draft["fields"])
+    question = next_question(draft, missing)
+    if question is None:
+        raise HTTPException(status_code=409, detail="No follow-up is pending")
+    field = question["field"]
+    fields, _ = validated_fields(topic, {**draft["fields"], field: request.value})
+    if field not in fields:
+        raise HTTPException(status_code=422, detail="Enter an answer or continue in the form.")
+    draft.update(fields=fields, revision=str(uuid4()), follow_ups=draft["follow_ups"] + 1)
     replace_draft(store, owner, draft_id, raw, draft)
     return public_draft(draft_id, draft, owner)
 

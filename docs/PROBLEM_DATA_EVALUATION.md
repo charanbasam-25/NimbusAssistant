@@ -22,6 +22,7 @@ Nimbus addresses three jobs. A guest can ask for public React help. A signed-in 
 | Abstention | The assistant declines when the available authorized evidence cannot answer the question. | **5/5** correct declines in the final replay and **1/1** in the code spot check. |
 | Access isolation | The returned passages contain no documents forbidden to the caller. | **0 unauthorized results in 51** synthetic guest, R1, and R2 cases. |
 | Ticket behavior | Only the owner can act within the verified region. Only confirmation creates a submitted ticket. Retrying it cannot create a duplicate. | API integration tests and a browser walkthrough verified the confirmed path and regional billing routing. |
+| Assisted ticket drafting | Select the expected catalog topic, ask for missing values, and preserve the confirmation boundary. | **66/90** passed with reference replies. Correct topic on **51/69** labeled-topic trials. No premature or unexpected control writes across 180 trials. [Conversational benchmark](../evals/reports/conversational-tickets-2026-12-11.md) |
 | Latency and model cost | Target p95 under six seconds and average model cost below $0.006 per request. | **1.96 s p95** and **$0.00585 estimated uncached cost per request** in the 15-case replay. |
 | LLM judge calibration | Sensitivity and specificity each reach 85% on fresh owner-reviewed answers. | Frozen GPT-4o judge matched **27/28**, with **93.75%** sensitivity and **100%** specificity. |
 

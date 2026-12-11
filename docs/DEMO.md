@@ -17,3 +17,12 @@ Start the local services and API from the [setup guide](../apps/api/README.md). 
 5. **Close with verification.** Mention the 51-case access audit and show the results in the [report](FINAL_REPORT.md). If the monitoring service is running, show the [Grafana review dashboard](http://localhost:3000/d/nimbus-review-quality). Its pass rate remains empty when no human judgments exist.
 
 The animated walkthrough is the fallback if the local answer provider is unavailable during the presentation.
+
+## Assisted ticket walkthrough
+
+Sign in, open a ticket, and choose **Describe my issue**. Enter “I was charged
+twice for my subscription and want a refund.” Click **Find a topic**. In the
+verified Chrome run, Nimbus selected **Billing and refund** and asked for an
+invoice number. Enter a fictional invoice such as `DEMO-420`, fill any
+remaining fields, and choose **Review ticket**. Only **Confirm submission**
+creates the ticket. [Browser verification and known failures](../evals/reports/conversational-tickets-2026-12-11.md#chrome-walkthrough)

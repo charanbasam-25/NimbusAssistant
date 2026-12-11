@@ -13,6 +13,7 @@ class ChatLLM:
     base_url: str
     api_key: str = field(repr=False)
     timeout: float = 120
+    max_tokens: int = 240
     finish_reason: str | None = field(default=None, init=False)
     usage: dict[str, int] = field(default_factory=dict, init=False)
 
@@ -34,7 +35,7 @@ class ChatLLM:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": 240}
+        payload = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": self.max_tokens}
         request = Request(
             self.base_url.rstrip("/") + "/chat/completions",
             data=json.dumps(payload).encode(),

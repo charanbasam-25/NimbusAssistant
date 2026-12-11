@@ -1,6 +1,6 @@
 # Nimbus Support Assistant — Capstone report
 
-**Submission snapshot · 10 December 2026** · Evidence audit and judge results added 11 December 2026.
+**Submission snapshot · 10 December 2026** · Evidence audit, judge results and assisted ticket verification added 11 December 2026.
 
 Nimbus is a browser-based support assistant that answers questions from documentation, shows the sources behind its answers, and lets signed-in users submit a support ticket when they need more help. Its corpus combines 51 pinned Learn React guides and 38 fictional Nimbus Cloud policies, totaling 1,137 passages. The GIF covers public React help, an abstention for a guest asking about a regional policy, an authorized regional answer, and a ticket submitted only after confirmation. [GIF and walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)
 
@@ -16,13 +16,16 @@ flowchart LR
     F --> G["Generate and check citations"]
     G --> H["Cited answer, abstention or withheld reply"]
     H --> I["Optional support ticket"]
+    I --> M["Model suggests topic and extracts issue details"]
+    M --> N["Server asks for missing fields"]
+    N --> J
     I --> J["Private Redis draft"]
     J --> K["Explicit confirmation and PostgreSQL submission"]
 ```
 
 - **Ingestion and retrieval.** Keep headings and code fences in React passages. Keep short policy rules with the conditions that govern them. Embed eligible passages with Ollama BGE-M3 and rank by exact cosine similarity after applying audience and region filters. Reimporting identical content reuses embeddings. [Pipeline decisions](../evals/reports/serving-pipeline.md)
 - **Answers and permissions.** FastAPI checks Redis budgets and derives access from signed tokens. Guests can read public global documentation. Signed-in users can also read eligible policies for their region. The chat streams progress and releases answer text after citation checks. The API can abstain when evidence is missing and withhold a response when checks fail. [API and local setup](../apps/api/README.md)
-- **Tickets and monitoring.** The catalog defines six ticket topics. The server checks draft ownership and region, then writes one ticket for an explicitly confirmed revision. Helpfulness votes, readiness, and Prometheus metrics are implemented. Opt-in trace review masks detectable sensitive text, limits reviewers to their authorized scope, and expires records after 14 days. Grafana displays aggregate human judgments. [Ticket contract](specs/ticket-agent.md) · [Monitoring setup](../apps/api/README.md#trace-review-and-grafana)
+- **Tickets and monitoring.** Signed-in users can choose a topic manually or describe the issue. The configured model proposes one of six catalog topics and extracts details. The server validates the draft and asks up to two required-field questions. It writes a ticket only when the user confirms the reviewed revision. Helpfulness votes, readiness, and Prometheus metrics are implemented. Opt-in trace review masks detectable sensitive text, limits reviewers to their authorized scope, and expires records after 14 days. Grafana displays aggregate human judgments. [Ticket contract](specs/ticket-agent.md) · [Monitoring setup](../apps/api/README.md#trace-review-and-grafana)
 
 ## Results
 
@@ -35,10 +38,11 @@ flowchart LR
 | Answer latency and estimated model cost | **1.96 s p95**, **$0.00585 per request** at uncached rates | Same 15-case replay, three workers, pinned GPT-4.1 snapshot |
 | Combined replay and spot-check cost | **$0.00608 per request** at uncached rates | All 19 cases, excluding local compute |
 | LLM judge calibration | **27/28** matched human grades, **93.75%** sensitivity and **100%** specificity | Fresh owner-reviewed packet with 16 saved answers and 12 edited controls |
+| Assisted tickets | **66/90** passed with reference replies, **21/90** with a local user model, **0 premature or unexpected control writes** | Two runs of the same 30 synthetic tasks, three trials per task. User-model reply failures affected 48 trials. Chrome separately verified follow-up, cancellation and explicit confirmation. |
 | Submission verification | **197 unit tests and 7 integration tests passed** | Local checkout, PostgreSQL and Redis |
 | Monitoring smoke check | **50% pass rate**, **one citation failure** | Two synthetic judgments used to verify the Grafana panels |
 
-[Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Judge verdicts and rubric](../evals/reports/capstone-judge-evidence.json) · [Replay audit and pricing](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
+[Masked replay evidence](../evals/reports/capstone-replay-evidence.json) · [Judge verdicts and rubric](../evals/reports/capstone-judge-evidence.json) · [Replay audit and pricing](../evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10) · [Ticket benchmark and browser evidence](../evals/reports/conversational-tickets-2026-12-11.md)
 
 The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-question development set at the same Recall@5. On the separate six-question pilot, its Recall@5 fell from **0.8333** for dense retrieval to **0.7500**. Its CPU reranking alone took **12.68 s p95** on that pilot, above the full-request target of six seconds. Nimbus therefore serves dense search and retains the reranker for offline comparison. The measured answer replay met the latency and model-cost targets in that run. [Comparisons and operating decision](../evals/reports/serving-pipeline.md)
 
@@ -46,7 +50,7 @@ The hybrid RRF and BGE reranker combination raised MRR to **0.7778** on the 18-q
 
 The final replay is small and reuses questions that guided the fixes. The labels and answer reviews are assistant-reviewed. The access audit tests known synthetic scenarios, and the latency and cost figures describe controlled local measurements. Citation checks cover definite structural failures and some missing code citations. Assessing whether each claim follows from its cited text still requires review.
 
-The published application snapshot includes the manual catalog-guided ticket workflow and human trace review. The monitoring probe used fictional judgments, and the GIF uses a controlled answer fixture to keep the sequence repeatable. The published calibration scores describe judge agreement on a separate, owner-reviewed packet, including one disagreement about a supported default import. They do not estimate production answer quality. [Framework decision](adr/004-orchestration-framework.md) · [Evaluation plan](EVAL_PROCESS.md)
+Assisted routing matched the expected topic in 51 of 69 trials that named a target topic. In two deploy scenarios it copied generic wording into the app-name field and skipped the question. Manual topic selection and form editing remain available. The GIF shows the original manual flow with a controlled answer fixture. The live Chrome check covers assisted drafting. The published calibration scores describe judge agreement on a separate, owner-reviewed packet. [Ticket failures](../evals/reports/conversational-tickets-2026-12-11.md#reference-reply-replay) · [Framework decision](adr/004-orchestration-framework.md)
 
 ## Reproduce
 

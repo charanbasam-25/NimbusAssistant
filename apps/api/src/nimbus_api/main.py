@@ -23,7 +23,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
 
-from nimbus_api import readiness, tickets, trace_review
+from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
@@ -459,6 +459,30 @@ def ticket_form(topic_id: str, owner: VerifiedTicketOwner):
 @ticket_router.post("/drafts", status_code=201)
 def create_ticket_draft(request: tickets.DraftInput, owner: VerifiedTicketOwner):
     return tickets.create_draft(get_rate_store(), owner, request)
+
+
+@ticket_router.post("/assist")
+def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicketOwner):
+    issue = ticket_assist.masked_issue(request.message)
+    store = get_rate_store()
+    try:
+        retry = answer_retry_after(store, "signed_in", str(owner.user_id))
+    except (RedisError, ValueError):
+        return {"draft": None}
+    if retry:
+        return {"draft": None}
+    llm = ChatLLM.from_env()
+    llm.timeout = 15
+    llm.max_tokens = 300
+    proposal = ticket_assist.propose_draft(llm, issue)
+    return {
+        "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None
+    }
+
+
+@ticket_router.post("/drafts/{draft_id}/follow-up")
+def ticket_follow_up(draft_id: UUID, request: tickets.FollowUpReply, owner: VerifiedTicketOwner):
+    return tickets.reply_to_follow_up(get_rate_store(), owner, draft_id, request)
 
 
 @ticket_router.get("/drafts/{draft_id}")

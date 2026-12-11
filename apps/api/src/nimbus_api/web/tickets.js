@@ -111,7 +111,82 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
     }
     const other = flow.topics.find((topic) => topic.id === "other");
     if (other) topics.append(topicButton(other));
-    show("What do you need help with?", topics);
+    show("What do you need help with?", button("Describe my issue", () => showAssist(flow), true), topics);
+  }
+
+  function showAssist(flow, issue = "") {
+    const form = document.createElement("form");
+    const label = document.createElement("label");
+    label.textContent = "Describe what you need help with. Don’t include passwords, keys or card numbers.";
+    const input = document.createElement("textarea");
+    input.required = true;
+    input.minLength = 3;
+    input.maxLength = 2000;
+    input.rows = 4;
+    input.value = issue;
+    label.append(input);
+    const actions = document.createElement("div");
+    actions.className = "ticket-actions";
+    const suggest = button("Find a topic", null, true);
+    suggest.type = "submit";
+    actions.append(button("Choose a topic myself", () => showTopics(flow, true)), suggest);
+    form.append(label, actions);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(async (api) => {
+        const { draft } = await api("/tickets/assist", { body: { message: input.value } });
+        if (!draft) {
+          showTopics(flow, true);
+          status.textContent = "Nimbus couldn’t pick a topic. Choose one to continue.";
+          return;
+        }
+        flow.schema = await api(`/tickets/topics/${encodeURIComponent(draft.topic_id)}`);
+        flow.draft = draft;
+        showFollowUp(flow);
+      });
+    });
+    show("Describe your issue", form);
+  }
+
+  function showFollowUp(flow) {
+    const question = flow.draft.next_question;
+    if (!question) {
+      showForm(flow);
+      return;
+    }
+    const field = flow.schema.fields.find((item) => item.name === question.field);
+    const form = document.createElement("form");
+    const label = document.createElement("label");
+    label.textContent = question.text;
+    const input = document.createElement(field.type === "text" ? "input" : field.type);
+    input.required = true;
+    if (field.max_length) input.maxLength = field.max_length;
+    if (field.type === "select") {
+      input.append(new Option("Choose an option", ""));
+      for (const option of field.options) input.append(new Option(option, option));
+    }
+    label.append(input);
+    const actions = document.createElement("div");
+    actions.className = "ticket-actions";
+    const next = button("Continue", null, true);
+    next.type = "submit";
+    actions.append(
+      button("Change topic", () => showTopics(flow, true)),
+      button("Use the form", () => showForm(flow)),
+      next,
+    );
+    form.append(label, actions);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      run(async (api) => {
+        const { id, revision } = flow.draft;
+        flow.draft = await api(`/tickets/drafts/${id}/follow-up`, {
+          body: { revision, value: input.value },
+        });
+        showFollowUp(flow);
+      });
+    });
+    show(flow.schema.label, form);
   }
 
   function topicButton(topic) {
@@ -194,7 +269,7 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
     }), actions);
   }
 
-  function open() {
+  function open(issue = "") {
     if (dialog.open) return;
     content.inert = false;
     dialog.showModal();
@@ -210,16 +285,17 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
     }
     active = { credential, controller: new AbortController(), busy: false };
     show("Open a ticket");
-    loadTopics();
+    loadTopics(issue);
   }
 
-  function loadTopics() {
+  function loadTopics(issue) {
     run(async (api, flow) => {
       const result = await api("/tickets/topics");
       flow.topics = result.topics;
-      showTopics(flow);
+      if (issue) showAssist(flow, issue);
+      else showTopics(flow);
     });
-    if (!content.children.length) content.append(button("Retry loading topics", loadTopics));
+    if (!content.children.length) content.append(button("Retry loading topics", () => loadTopics(issue)));
   }
 
   return { open, reset };

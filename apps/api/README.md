@@ -51,13 +51,15 @@ curl -sS http://127.0.0.1:8000/v1/retrieval/search -H 'Content-Type: application
 
 ## Ticket drafts and confirmation
 
-In chat, choose **Open a ticket**, or choose **Still need help?** after an abstention or a negative vote. Sign in, select a topic, and complete the form. **Review ticket** saves a draft. **Confirm submission** submits the reviewed revision.
+In chat, choose **Open a ticket**, or choose **Still need help?** after an abstention or a negative vote. Sign in and pick a topic manually or select **Describe my issue**. **Find a topic** sends the masked issue to the configured answer model. The assistant proposes a catalog topic and asks up to two questions for required fields. You can edit the form at any point. **Review ticket** shows the saved draft. **Confirm submission** submits the reviewed revision.
 
 Apply the ticket catalog migration with `(cd apps/api && uv run alembic upgrade head)`. All ticket requests require a signed-in bearer token. The API verifies the account region and fills the locked email and region from account data.
 
 - `GET /tickets/topics` lists the six catalog topics. `GET /tickets/topics/{topic_id}` returns a topic's form rules and locked fields.
 - `POST /tickets/drafts` accepts `{"topic_id":"billing_refund","fields":{"subject":"Refund request"}}`. The draft expires 30 minutes after creation. It returns a revision and any missing required fields.
 - `GET /tickets/drafts/{id}` retrieves the owner's draft. `PATCH /tickets/drafts/{id}` takes the current `revision` and the full set of editable `fields`. A successful edit returns a new revision to review.
+- `POST /tickets/assist` accepts `{"message":"I was charged twice and want a refund."}`. It uses the signed-in answer budget and validates a single model proposal. It returns an owner-scoped draft and its next question, or `{"draft":null}` for manual topic selection.
+- `POST /tickets/drafts/{id}/follow-up` accepts `{"revision":"<draft revision UUID>","value":"INV-73"}`. The server chooses the field, validates the reply and returns a new revision without calling the model.
 - `POST /tickets/{id}/confirm` accepts `{"confirm":true,"revision":"<reviewed revision UUID>"}`. It checks the complete form, server-resolves the queue, and submits the ticket. A stale revision returns 409. Retrying a successful confirmation returns the existing ticket.
 - `GET /tickets` returns the most recent 50 tickets owned by the signed-in user in their verified region.
 

@@ -108,7 +108,7 @@ function openLogin(forTicket = false) {
 }
 
 const ticketFlow = setupTickets(request, () => token, () => openLogin(true), expireSession);
-document.querySelector("#open-ticket").addEventListener("click", ticketFlow.open);
+document.querySelector("#open-ticket").addEventListener("click", () => ticketFlow.open());
 request("/v1/trace-review/settings").then(({ capture_enabled }) => {
   document.querySelector("#trace-consent").hidden = !capture_enabled;
 }).catch(() => {});
@@ -206,7 +206,7 @@ function addTicketOffer(entry) {
   button.type = "button";
   button.className = "ticket-offer";
   button.textContent = "Still need help?";
-  button.addEventListener("click", ticketFlow.open);
+  button.addEventListener("click", () => ticketFlow.open());
   entry.append(button);
 }
 
@@ -311,7 +311,7 @@ chatForm.addEventListener("submit", async (event) => {
   const ticketRequest = /^(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*(?:ticket|support case)\b/i;
   if (ticketRequest.test(query)) {
     question.value = "";
-    ticketFlow.open();
+    ticketFlow.open(query);
     return;
   }
   const controller = new AbortController();

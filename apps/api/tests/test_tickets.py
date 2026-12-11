@@ -3,9 +3,11 @@ from uuid import uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from nimbus_api import main, tickets
+
+from nimbus_api import main, ticket_assist, tickets
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 from nimbus_api.config import database_url
+from nimbus_api.llm import FakeLLM
 from nimbus_api.rate_limit import get_rate_store
 
 
@@ -42,14 +44,52 @@ def test_rejects_sensitive_fields_before_draft_write(fields):
     assert raised.value.detail == "Please don't include card numbers or keys."
 
 
-def test_guest_cannot_reach_ticket_storage(monkeypatch):
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [("/tickets/drafts", {"topic_id": "other"}), ("/tickets/assist", {"message": "Request help"})],
+)
+def test_guest_cannot_reach_ticket_storage(monkeypatch, path, payload):
     def no_db():
         pytest.fail("Guest request reached the database")
 
     monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection, no_db)
-    response = TestClient(main.app).post("/tickets/drafts", json={"topic_id": "other"})
+    response = TestClient(main.app).post(path, json=payload)
     assert response.status_code == 401
     assert response.json()["detail"] == "Please log in to open a ticket"
+
+
+def test_assistance_prefills_only_valid_explicit_values():
+    issue = ticket_assist.masked_issue(
+        "Duplicate charge on my invoice. Email me at me@example.com."
+    )
+    llm = FakeLLM(
+        '{"topic_id":"billing_refund","fields":{"subject":"Duplicate charge",'
+        '"invoice_number":"INV-999","reason":"duplicate","region":"R2",'
+        '"email":"me@example.com","description":"Made-up issue"}}'
+    )
+    draft = ticket_assist.propose_draft(llm, issue)
+    assert draft.topic_id == "billing_refund"
+    assert draft.fields == {"subject": "Duplicate charge", "description": issue}
+    assert "me@example.com" not in issue
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "invalid json",
+        '{"topic_id":null,"fields":{}}',
+        '{"topic_id":"invented","fields":{}}',
+        '{"topic_id":"other","fields":{},"submit":true}',
+    ],
+)
+def test_assistance_falls_back_on_unknown_or_invalid_proposal(reply):
+    assert ticket_assist.propose_draft(FakeLLM(reply), "Something went wrong.") is None
+
+
+@pytest.mark.parametrize("message", ["Authorization: Bearer test-token", "password: test-value"])
+def test_assistance_blocks_credentials_before_generation(message):
+    with pytest.raises(main.HTTPException, match="Please don't include card numbers or keys"):
+        ticket_assist.masked_issue(message)
 
 
 @pytest.mark.integration
@@ -173,6 +213,42 @@ def test_ticket_flow_uses_signed_owner_and_region_and_only_submits_on_confirmati
             assert listed(peer) == []
             r2_draft = create(regional_peer, fields)
             assert confirm(r2_draft, regional_peer).json()["queue"] == "billing-R2"
+
+            llm = FakeLLM('{"topic_id":"billing_refund","fields":{}}')
+            monkeypatch.setattr(main.ChatLLM, "from_env", lambda: llm)
+            monkeypatch.setattr(main, "answer_retry_after", lambda *args: 0)
+            assisted = client.post(
+                "/tickets/assist", headers=auth(peer), json={"message": "I need a refund."}
+            )
+            assert assisted.status_code == 200
+            draft = assisted.json()["draft"]
+            cleanup.append(tickets.draft_key(peer, draft["id"]))
+            assert draft["next_question"]["field"] == "invoice_number"
+            follow_up = f"/tickets/drafts/{draft['id']}/follow-up"
+            reply = {"revision": draft["revision"], "value": "INV-57"}
+            assert client.post(follow_up, headers=auth(owner), json=reply).status_code == 404
+            assert client.post(follow_up, headers=auth(peer, "R2"), json=reply).status_code == 401
+            assert confirm(draft, peer).status_code == 422
+            updated = client.post(follow_up, headers=auth(peer), json=reply).json()
+            assert updated["next_question"]["field"] == "subject"
+            assert client.post(follow_up, headers=auth(peer), json=reply).status_code == 409
+            finished = client.post(
+                follow_up,
+                headers=auth(peer),
+                json={"revision": updated["revision"], "value": "Billing refund"},
+            ).json()
+            assert finished["missing_fields"] == [] and finished["next_question"] is None
+            assert (
+                client.post(
+                    follow_up, headers=auth(peer), json={**reply, "revision": finished["revision"]}
+                ).status_code
+                == 409
+            )
+            assert listed(peer) == []
+            assert confirm(finished, peer, False).status_code == 422
+            submitted = confirm(finished, peer)
+            assert submitted.status_code == 200
+            assert submitted.json()["fields"] == {"invoice_number": "INV-57"}
         finally:
             ids = [user.user_id for user in owners]
             db.execute("DELETE FROM tickets WHERE owner_user_id = ANY(%s)", (ids,))
