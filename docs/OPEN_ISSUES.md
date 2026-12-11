@@ -5,14 +5,16 @@ when it is published and link its evidence.
 
 ## Open
 
-- [ ] **Supplemental judge evaluation.** Collect owner grades on the separate
-  unedited-answer packet before scoring it with frozen v4.
 - [ ] **Narrated demo.** Publish the narrated video and keep the existing GIF
   inline in the README.
 - [ ] **Optional ticket follow-up.** Review takeover phrasing, explicitly entered
   app names, and how the benchmarks describe rejected confirmation.
 
 ## Resolved
+
+- [x] **Supplemental judge evaluation.** Scored eight separately labeled
+  unedited answers with frozen v4. Agreement was 5/8, with three false passes.
+  [Supplemental report](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
 
 - [x] **1. Judge confidence intervals.** Added 95% Wilson intervals to JSON,
   console output, and the v4 result summaries. The 0.85 gate is met on point

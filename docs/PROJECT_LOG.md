@@ -1076,3 +1076,11 @@ review in the report. No labels were changed.
 - Consolidated the architecture, measured results, and unfinished evaluation work into the [final report](FINAL_REPORT.md).
 - Captured a six-step Chrome demo with real retrieval, signed regional access, Redis drafts, and PostgreSQL ticket submission. Used a deterministic answer fixture. Verified that review left the ticket list empty and confirmation inserted one R2 billing ticket. [Demo](DEMO.md)
 - Re-ran 197 unit tests, seven database and Redis integration tests, Ruff lint and format checks, and the repository diff check.
+
+### 2026-12-11 — Frozen v4 supplemental judge check
+
+- Scored eight owner-reviewed unedited answers separately with hosted
+  `gpt-4o-2024-11-20` and frozen v4. Agreement was 5/8, with three false
+  passes where a cited phrase did not serve the role claimed by the answer.
+  Original held-out scores were preserved. All 13 focused judge tests passed.
+  [Supplemental report](../evals/reports/capstone-judge-unedited-v4-2026-12-11.md)

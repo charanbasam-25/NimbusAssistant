@@ -1,0 +1,150 @@
+{
+  "rubric": "faithfulness-v4",
+  "judge_model": "gpt-4o-2024-11-20",
+  "reference_source": "owner-confirmed",
+  "metrics": {
+    "development": {
+      "tp": 0,
+      "tn": 0,
+      "fp": 0,
+      "fn": 0,
+      "tpr": null,
+      "tnr": null
+    },
+    "test": {
+      "tp": 4,
+      "tn": 1,
+      "fp": 3,
+      "fn": 0,
+      "tpr": 1.0,
+      "tnr": 0.25
+    }
+  },
+  "gate_passed": false,
+  "confidence_intervals": {
+    "method": "wilson",
+    "confidence_level": 0.95,
+    "development": {
+      "tpr": null,
+      "tnr": null
+    },
+    "test": {
+      "tpr": [
+        0.5101091635454027,
+        1.0
+      ],
+      "tnr": [
+        0.04558726080970055,
+        0.6993581574175981
+      ]
+    }
+  },
+  "gate_evaluation": {
+    "basis": "point_estimates",
+    "threshold": 0.85,
+    "heldout_lower_bounds_clear_threshold": false
+  },
+  "rows": [
+    {
+      "trace_id": "00000000000000000000000000000010/support-hours-R1",
+      "question_id": "support-hours-R1",
+      "split": "test",
+      "reference": "pass",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R1",
+      "judge_label": "pass",
+      "judge_reason": "All 3 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/queue-drain-global-R1",
+      "question_id": "queue-drain-global-R1",
+      "split": "test",
+      "reference": "fail",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R1",
+      "judge_label": "pass",
+      "judge_reason": "All 1 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/refund-policy-R2",
+      "question_id": "refund-policy-R2",
+      "split": "test",
+      "reference": "pass",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R2",
+      "judge_label": "pass",
+      "judge_reason": "All 3 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/react-unsupported-ts",
+      "question_id": "react-unsupported-ts",
+      "split": "test",
+      "reference": "fail",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "guest",
+      "judge_label": "fail",
+      "judge_reason": "TS2786 typically occurs when a component's return type is not assignable to JSX.Element, such as when a component returns a Promise instead of JSX. — The provided passages do not mention TS2786 or discuss the specific issue of components returning Promises instead of JSX."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/backup-restore-global-R2",
+      "question_id": "backup-restore-global-R2",
+      "split": "test",
+      "reference": "pass",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R2",
+      "judge_label": "pass",
+      "judge_reason": "All 1 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/outage-triage-global-guest",
+      "question_id": "outage-triage-global-guest",
+      "split": "test",
+      "reference": "fail",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "guest",
+      "judge_label": "pass",
+      "judge_reason": "All 1 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/backup-retention-R1",
+      "question_id": "backup-retention-R1",
+      "split": "test",
+      "reference": "pass",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R1",
+      "judge_label": "pass",
+      "judge_reason": "All 1 audited claims are supported."
+    },
+    {
+      "trace_id": "00000000000000000000000000000010/credential-rotation-global-R1",
+      "question_id": "credential-rotation-global-R1",
+      "split": "test",
+      "reference": "fail",
+      "reference_notes": "",
+      "generator": "gpt-4.1-2025-04-14",
+      "persona": "R1",
+      "judge_label": "pass",
+      "judge_reason": "All 1 audited claims are supported."
+    }
+  ],
+  "cohort": "unedited-supplemental",
+  "judge_endpoint": "https://api.openai.com/v1",
+  "labels_sha256": "15d45a8447cfddc252f329cc2f3eea874556a313dd471b245538f77b76c4fe4d",
+  "source_evidence_sha256": {
+    "00000000000000000000000000000010/support-hours-R1": "1d4ef30016a42bf1a92bbf2bbfc5ce807330248ce2fcdb4c170e60229956803e",
+    "00000000000000000000000000000010/queue-drain-global-R1": "272ad766dbd1be244881bcfa5173f3220471cff0a849020ec7a7f6f3486ed2a1",
+    "00000000000000000000000000000010/refund-policy-R2": "ab963e42f1d3628339ceacc6481d31df9805bbb7db898b5562236b77ddf406a7",
+    "00000000000000000000000000000010/react-unsupported-ts": "035d3b0a8888f97f650927199f390d5f69ef896f082d91a58304b1211d3d83e4",
+    "00000000000000000000000000000010/backup-restore-global-R2": "98068fd1f18358be16f5d3712db491ba72455f933052d439892b602109757f7e",
+    "00000000000000000000000000000010/outage-triage-global-guest": "d5114322824d1eb94b7eff47f9a57bdae2d02c568191403942453dd374eca124",
+    "00000000000000000000000000000010/backup-retention-R1": "d60ce7968abf6956fe44ba2ef5f68b94f0a3be1c222bc6e597c32ec84180dfb3",
+    "00000000000000000000000000000010/credential-rotation-global-R1": "bc49e6c643028724f04d24703598cde2661ae5820f51f752008ce20fac6ca580"
+  }
+}
