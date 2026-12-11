@@ -23,7 +23,15 @@ FastAPI and plain Python keep the retrieval, permission, and confirmation steps 
 
 ## Evaluation results
 
-The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud policy pages to test public documentation search and restricted policy access. This evaluation index contains **1,137 passages and 1,132 embeddings**. [Data card](docs/data-card.md)
+### Final import and index
+
+The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud policy pages to test public documentation search and restricted policy access.
+
+- **Learn React import:** 1,099 passages and 0 flagged. The importer masked 60 email matches and 3 secret-pattern matches. [Data card](docs/data-card.md)
+- **Nimbus Cloud import:** 38 passages, including 5 flagged safety fixtures. The importer masked one fixture each for email, phone, card, IBAN, and secret. [Data card](docs/data-card.md)
+- **Submitted index:** 89 documents, 1,137 passages, and 1,132 stored BGE-M3 embeddings. Guests could search 1,105 of those embeddings. [Index verification](evals/reports/capstone-retrieval-index-verification.json)
+
+### Benchmark results
 
 - **Retrieval:** **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. The submitted index reproduced all 18 ranked page lists. The separate access audit found **0 leaks in 51 synthetic cases**. [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification)
 - **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case replay. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates. Across the replay and four spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
