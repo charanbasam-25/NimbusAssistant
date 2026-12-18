@@ -126,11 +126,12 @@ measured against the v1 pipeline on real support questions.
 | Set | Role | What it gives |
 | --- | --- | --- |
 | `Wix/WixQA` (MIT; cite "Wix.com AI Research") | Tenant 1, main | 6,221 Help Center articles. `article_type` is article, feature_request or known_issue. **200 expert-written questions from real tickets** (1–3 gold `article_ids`) form the headline set. 200 simulated questions are secondary. 6,221 synthetic questions are for development and tuning only. |
-| `nvidia/TechQA-RAG-Eval` (Apache-2.0) | Held-out | About 908 real forum questions. `is_impossible` marks unanswerable ones, which tests declines. |
+| `nvidia/TechQA-RAG-Eval` (Apache-2.0) | Held-out | 910 records in the pinned snapshot. `is_impossible` marks unanswerable ones, which tests declines. |
 | Nimbus Cloud (fictional, project-owned) | Tenant 2 | Restricted region and audience content for the leak audit and cross-tenant isolation. |
 
-- **Label provenance.** Every eval row is tagged expert, reviewed-synthetic or
-  LLM-labelled. Metrics are reported separately for each.
+- **Label provenance.** Record expert, reviewed-synthetic, or LLM-labelled.
+  Use upstream-unreviewed when the publisher does not document review status.
+  Report metrics separately by tier. [Data card](data-card-v2.md)
 - **Wix ticket catalog `topics-wix-v1`.**
   - Uses the same schema as `data/tickets/topics.yaml`.
   - Topics come from KB sections, weighted by the gold articles of the expert

@@ -1164,3 +1164,13 @@ review in the report. No labels were changed.
   (2 passed) and `apps/api/.venv/bin/python scripts/fetch_hf.py`.
   Verified 6,221 WixQA articles and 200 expert questions, plus both other WixQA
   splits and the TechQA archive CRCs. The pinned TechQA file has 910 records.
+
+### 2026-12-18 — Nimbus v2 M1.3 data card and provenance
+
+- Recorded pinned source attribution, evaluation roles, and label tiers in the
+  [data card](data-card-v2.md). Added an upstream-unreviewed tier for references
+  whose publisher does not document expert or model review.
+- Added a v2-only JSON Schema and locked the validator in the development group.
+  Three fabricated fixtures per set and negative controls checked the contract.
+  Ran `PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python -m pytest -q -m 'not integration' evals/test_v2_eval_schema.py evals/test_fetch_hf.py`
+  (24 passed).

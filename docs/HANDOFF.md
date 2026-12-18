@@ -9,11 +9,14 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.3 · Write the v2 data card and eval provenance schema from the pinned
-snapshots. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.4 · Add tenant IDs and indexes, derive tenant scope from signed tokens,
+and verify cross-tenant isolation. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.3 complete. The [data card](data-card-v2.md) records attribution, licenses,
+  evaluation roles, and label tiers. The v2 provenance schema passed validation
+  on three fixtures per set, and the focused run passed all 24 tests.
 - M1.2 complete. Verified all four WixQA files: 6,221 articles, 200 expert
   questions, 200 simulated questions, and 6,221 synthetic questions (Wix.com
   AI Research, MIT). Verified 910 TechQA-RAG-Eval records (Apache-2.0) and its

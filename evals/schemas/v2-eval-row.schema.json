@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nimbus.local/schemas/v2-eval-row.schema.json",
+  "title": "Nimbus v2 evaluation row",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "tenant_id", "question", "answerable", "reference_answer", "evidence_ids", "provenance"],
+  "properties": {
+    "id": {"$ref": "#/$defs/text"},
+    "tenant_id": {"$ref": "#/$defs/text"},
+    "question": {"$ref": "#/$defs/text"},
+    "answerable": {"type": "boolean"},
+    "reference_answer": {"anyOf": [{"$ref": "#/$defs/text"}, {"type": "null"}]},
+    "evidence_ids": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dataset", "revision", "cohort", "source_row_id", "label_tier"],
+      "properties": {
+        "dataset": {"$ref": "#/$defs/text"},
+        "revision": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+        "cohort": {"$ref": "#/$defs/text"},
+        "source_row_id": {"$ref": "#/$defs/text"},
+        "label_tier": {"enum": ["expert", "reviewed-synthetic", "LLM-labelled", "upstream-unreviewed"]},
+        "reviewer": {"$ref": "#/$defs/text"},
+        "label_model": {"$ref": "#/$defs/text"}
+      },
+      "if": {"properties": {"label_tier": {"const": "reviewed-synthetic"}}},
+      "then": {"required": ["reviewer"]}
+    }
+  },
+  "if": {"properties": {"answerable": {"const": true}}},
+  "then": {
+    "properties": {"reference_answer": {"$ref": "#/$defs/text"}, "evidence_ids": {"minItems": 1}}
+  },
+  "else": {
+    "properties": {"reference_answer": {"type": "null"}, "evidence_ids": {"maxItems": 0}}
+  },
+  "$defs": {"text": {"type": "string", "pattern": "\\S"}}
+}

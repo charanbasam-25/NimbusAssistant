@@ -35,7 +35,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Record the dataset revision SHA, license, row counts and fetch date in `docs/corpus-manifest-v2.json`.
   - **Files:** `scripts/fetch_hf.py`, `.gitignore`, [manifest](corpus-manifest-v2.json).
   - **Done:** A unit test with a fake loader writes a correct manifest. A real run reports 6,221 KB rows and 200 expert rows.
-- [ ] **M1.3 Data card and provenance**
+- [x] **M1.3 Data card and provenance**
   - **Goal:**
     - Write `docs/data-card-v2.md`, covering sources, licenses, attribution and the label-quality tiers.
     - Add an eval-row JSON schema with `provenance`.
