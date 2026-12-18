@@ -5,12 +5,13 @@
 - Search `docs/PROJECT_LOG.md` by topic when a past decision matters. Open individual reports or trace rows only when they answer a question about the current task.
 - Use focused tests and saved traces while iterating. For retrieval-only changes, run retrieval and access checks locally. Use hosted generation when the result depends on what the model answers.
 - Keep evaluation questions, labels and review provenance intact. Record suspected label errors for review.
-- At a milestone, update the handoff with the outcome and next step. Add brief bullets to the project log explaining what changed, why, and how it was verified. Link the detailed evidence once.
 
 ## V2 workflow
 
 - Keep v2 work in the v2 checkout on `codex/nimbus-v2`. Treat `main` and the capstone checkout as read-only.
-- Update `docs/HANDOFF.md` before finishing implementation work. Record verified results, blockers, and the next step.
+- Carry the active milestone through implementation, verification, handoff, and publication. Handle routine decisions and recoverable failures during the work. Ask only about a blocker that needs the user's input or a material scope change.
+- Keep the handoff to the current outcome, next step, and any blocker. Link the detailed evidence once.
+- Add one dated project-log entry per milestone. Use at most three short bullets for what changed, any material mistake and fix, and the verification result. If nothing went wrong, skip that bullet. Keep raw output and routine attempts out of the log.
 - Commit and push verified v2 work as it completes, or group related changes into one batch. Stage only files that belong to the task. Follow any explicit request to hold a commit or push.
 - Keep routine summaries focused on results and blockers. Include model suggestions or capstone reference checks only when requested or directly relevant.
 

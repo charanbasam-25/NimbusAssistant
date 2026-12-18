@@ -1177,14 +1177,6 @@ review in the report. No labels were changed.
 
 ### 2026-12-19 — Nimbus v2 M1.4 tenant hooks
 
-- Applied `0010_tenant_hooks` with `make migrate` on the v2 database. Existing
-  rows use `nimbus-cloud`; tenant indexes and parent constraints preserve
-  ownership. The migration uses the existing `events` table for event records.
-- Scoped serving access to the signed account tenant, with public Nimbus Cloud
-  guest access. Updated legacy imports and eval queries to keep the Nimbus
-  Cloud boundary. [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)
-- `make test` passed 276 unit tests and `make test-int` passed 9 integration
-  tests. Fixtures tested both search modes, ticket and draft boundaries,
-  feedback, trace reads and judgments, and cross-tenant parent rejection.
-- Switched Make test targets to `python -m pytest` so the dataset fetch tests
-  can import the repository's scripts package.
+- Applied migration `0010` and enforced the signed tenant across search, tickets, feedback, and trace review. [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)
+- Make's pytest entry point could not import the fetch script. Switched the targets to `python -m pytest`.
+- `make test` passed 276 unit tests and `make test-int` passed 9 integration tests, including same-region tenant isolation.
