@@ -9,6 +9,33 @@ contain the application source code. The repository files listed below must
 also be available in the workspace. In the current workspace, they are already
 present.
 
+Nimbus v2 checkout
+------------------
+Use a checkout on codex/nimbus-v2. Create its own .env from .env.example
+with local passwords and set COMPOSE_PROJECT_NAME=nimbus-v2,
+POSTGRES_PORT=15432, and REDIS_PORT=16379. Set LLM_MODEL=qwen2.5:7b for
+development. Use llama3.2:latest for a local smoke check.
+
+With Python 3.12, uv, Docker Desktop, and Ollama available, run:
+
+    ollama pull bge-m3:567m
+    ollama pull qwen2.5:7b
+    ollama pull llama3.2:latest
+    make setup
+    make up
+    make keys
+    make migrate
+    make test
+    make test-int
+    make api
+
+Run make keys once per checkout. The v2 API defaults to port 8001, so the
+chat is at http://127.0.0.1:8001/chat. On an empty database, liveness and
+the chat page return HTTP 200. Readiness reports a missing embedding index
+until documents are ingested.
+
+The commands below describe the original v1 setup.
+
 Project contents
 ----------------
 - FastAPI service: apps/api/src/nimbus_api/

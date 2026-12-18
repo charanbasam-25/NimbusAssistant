@@ -9,6 +9,9 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.1.** Verified the isolated [Mac setup](../NIMBUS_BUILD_HANDOFF.txt),
+  migrations, tests, local models, and the published capstone tag.
+
 - [x] **V2 M1.0.** Recorded orchestration, corpus and tenancy, and the Mac
   model budget in [ADRs 005–007](v2-plan.md#decision-records).
 

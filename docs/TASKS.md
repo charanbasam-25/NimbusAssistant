@@ -20,7 +20,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Use `docs/v2-plan.md` §2, §5 and §6 as the source.
   - **Files:** `docs/adr/`.
   - **Done:** Three ADRs exist, each 60 lines or fewer, linked from `docs/v2-plan.md`.
-- [ ] **M1.1 Mac dev environment**
+- [x] **M1.1 Mac dev environment**
   - **Goal:** Get v1 running on the Mac.
     - `make up`, `migrate` and `test` work.
     - Tag `v1-capstone` (= `fa6d896`) and push the tag.

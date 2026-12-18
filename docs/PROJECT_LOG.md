@@ -1138,3 +1138,19 @@ review in the report. No labels were changed.
   and the local model budget in [ADRs 005–007](v2-plan.md#decision-records).
 - Verified the ADR lengths and plan links with
   `wc -l docs/adr/00{5,6,7}-*.md` and `rg -n 'adr/00[567]-' docs/v2-plan.md`.
+
+### 2026-12-18 — Nimbus v2 M1.1 Mac development setup
+
+- Adapted the kit's Makefile for locked dependencies, an isolated v2 Compose
+  project, and the API on port 8001. Verified the sequence with `make setup`,
+  `make up`, `make keys`, `make migrate`, `make test`, and `make test-int`.
+  The unit and integration suites passed with 249 and 7 tests respectively.
+- The chat route returned HTTP 200 and readiness reported the empty embedding
+  index. BGE-M3 generated a 1,024-dimensional vector and both local chat models
+  returned completions. Set Qwen2.5 7B as the local v2 development model.
+- Published the `v1-capstone` tag at `fa6d896` and verified the GitHub main
+  reference still points there. [V2 setup](../NIMBUS_BUILD_HANDOFF.txt)
+  Local model digests for this setup:
+  - `qwen2.5:7b` · `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`
+  - `bge-m3:567m` · `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`
+  - `llama3.2:latest` · `a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72`
