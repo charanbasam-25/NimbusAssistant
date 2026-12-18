@@ -10,6 +10,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, model_validator
 
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import database_url
 from nimbus_api.pii import CARD, EMAIL, _luhn_valid, mask_pii
 
@@ -34,7 +35,8 @@ SAMPLE = """
 WITH sample AS (
     SELECT t.answer_id
     FROM trace_review t JOIN answer_feedback f USING (answer_id)
-    WHERE t.expires_at > now() AND t.created_at >= now() - interval '168 hours'
+    WHERE t.tenant_id = f.tenant_id {scope}
+      AND t.expires_at > now() AND t.created_at >= now() - interval '168 hours'
     ORDER BY CASE WHEN f.vote = 'unhelpful' THEN 0 WHEN f.outcome = 'abstained' THEN 1
                   WHEN t.low_score THEN 2 ELSE 3 END, md5(t.answer_id::text)
     LIMIT 20
@@ -77,49 +79,52 @@ def capture(connection, answer_id, question, result) -> None:
     with connection.transaction():
         connection.execute(
             """
-            INSERT INTO trace_review (answer_id, question, answer, evidence, low_score)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO trace_review (answer_id, question, answer, evidence, low_score, tenant_id)
+            SELECT answer_id, %s, %s, %s, %s, tenant_id
+            FROM answer_feedback WHERE answer_id = %s
             """,
             (
-                answer_id,
                 review_text(question, 1000),
                 review_text(result["answer"], 4000),
                 Jsonb(evidence),
                 not sources or max(source["score"] for source in sources) < LOW_SCORE,
+                answer_id,
             ),
         )
 
 
-def list_sample(connection, region):
+REVIEW_SCOPE = "AND t.tenant_id = %s AND f.persona IN ('guest', %s)"
+
+
+def list_sample(connection, region, tenant_id=DEFAULT_TENANT):
     with connection.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
-            SAMPLE
+            SAMPLE.format(scope=REVIEW_SCOPE)
             + """
             SELECT t.answer_id, f.persona, f.outcome, f.vote, t.low_score, t.question,
                    t.answer, t.evidence, t.created_at, t.expires_at, t.judgment, t.failure_category
             FROM sample s JOIN trace_review t USING (answer_id)
                           JOIN answer_feedback f USING (answer_id)
-            WHERE f.persona IN ('guest', %s) AND t.expires_at > now()
             ORDER BY CASE WHEN f.vote = 'unhelpful' THEN 0 WHEN f.outcome = 'abstained' THEN 1
                           WHEN t.low_score THEN 2 ELSE 3 END, md5(t.answer_id::text)
             """,
-            (region,),
+            (tenant_id, region),
         ).fetchall()
 
 
-def set_judgment(connection, region, answer_id, judgment):
+def set_judgment(connection, region, answer_id, judgment, tenant_id=DEFAULT_TENANT):
     with connection.transaction():
         return connection.execute(
-            SAMPLE
+            SAMPLE.format(scope=REVIEW_SCOPE)
             + """
             UPDATE trace_review t
             SET judgment = %s, failure_category = %s, judged_at = now()
-            FROM sample s JOIN answer_feedback f USING (answer_id)
+            FROM sample s
             WHERE t.answer_id = s.answer_id AND t.answer_id = %s
-              AND f.persona IN ('guest', %s) AND t.expires_at > now()
+              AND t.expires_at > now()
             RETURNING t.answer_id
             """,
-            (judgment.outcome, judgment.failure_category, answer_id, region),
+            (tenant_id, region, judgment.outcome, judgment.failure_category, answer_id),
         ).fetchone()
 
 
@@ -134,7 +139,7 @@ def judgment_metrics() -> bytes:
             database_url(), connect_timeout=2, options="-c statement_timeout=2000"
         ) as connection:
             rows = connection.execute(
-                SAMPLE
+                SAMPLE.format(scope="")
                 + """
                 SELECT judgment, failure_category, count(*)
                 FROM sample JOIN trace_review USING (answer_id)

@@ -4,7 +4,7 @@ import math
 import re
 from collections import Counter
 
-from nimbus_api.access import PERSONA_ACCESS
+from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS
 from nimbus_api.dense import embed
 
 
@@ -56,10 +56,10 @@ def add_second_passages(connection, query, first_hits):
         SELECT c.document_id, c.id, c.heading, c.content
         FROM chunks c JOIN documents d ON d.id = c.document_id
         WHERE c.document_id = ANY(%s::uuid[]) AND NOT c.flagged
-          AND d.audience = ANY(%s) AND d.region = ANY(%s)
+          AND d.audience = ANY(%s) AND d.region = ANY(%s) AND d.tenant_id = %s
         ORDER BY c.ordinal
         """,
-        ([h["document_id"] for h in first_hits], audiences, regions),
+        ([h["document_id"] for h in first_hits], audiences, regions, DEFAULT_TENANT),
     ).fetchall()
     query_terms = terms(query) - COMMON_WORDS
     passages = []

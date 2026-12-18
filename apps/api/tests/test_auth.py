@@ -4,6 +4,7 @@ import time
 
 import jwt
 import pytest
+
 from nimbus_api.auth import (
     TokenSettings,
     authenticate,
@@ -123,6 +124,7 @@ def test_valid_signature_with_unsupported_region_is_rejected(token_settings) -> 
             "sub": "user-123",
             "role": "user",
             "region": "R3",
+            "tenant_id": "nimbus-cloud",
             "iss": "nimbus-api",
             "aud": "nimbus-web",
             "iat": int(time.time()),
@@ -167,12 +169,13 @@ class FakeUserConnection:
 
 def test_authenticate_normalizes_email_and_handles_wrong_or_unknown_password() -> None:
     password_hash = hash_password("correct-horse-battery")
-    connection = FakeUserConnection(("user-id", "user", "R1", password_hash))
+    connection = FakeUserConnection(("user-id", "user", "R1", password_hash, "wix"))
 
     assert authenticate(connection, "  R1-USER@NIMBUS.TEST ", "correct-horse-battery") == (
         "user-id",
         "user",
         "R1",
+        "wix",
     )
     assert connection.parameters == ("r1-user@nimbus.test",)
     assert authenticate(connection, "r1-user@nimbus.test", "wrong-password") is None

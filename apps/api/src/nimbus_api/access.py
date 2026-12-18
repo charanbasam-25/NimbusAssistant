@@ -1,6 +1,10 @@
 """Single source of truth for Nimbus persona-to-document access rules."""
 
+import re
 from typing import Any, Literal
+
+DEFAULT_TENANT = "nimbus-cloud"
+TENANT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 
 Persona = Literal["guest", "R1", "R2"]
 
@@ -9,6 +13,16 @@ PERSONA_ACCESS: dict[Persona, tuple[list[str], list[str]]] = {
     "R1": (["public", "internal"], ["global", "R1"]),
     "R2": (["public", "internal"], ["global", "R2"]),
 }
+
+
+def tenant_from_claims(claims: dict[str, Any] | None) -> str:
+    """Read tenant scope from verified claims, with a fixed public guest tenant."""
+    if claims is None:
+        return DEFAULT_TENANT
+    tenant = claims.get("tenant_id")
+    if not isinstance(tenant, str) or not TENANT_ID.fullmatch(tenant):
+        raise ValueError("token claims do not establish a supported tenant")
+    return tenant
 
 
 def persona_from_claims(claims: dict[str, Any] | None) -> Persona:

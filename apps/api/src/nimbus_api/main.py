@@ -24,7 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
-from nimbus_api.access import Persona, persona_from_claims
+from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
@@ -231,7 +231,7 @@ def login(
         raise HTTPException(status_code=401, detail="Invalid email or password")
     try:
         settings = get_token_settings()
-        token = issue_token(settings, user[0], user[1], user[2])
+        token = issue_token(settings, user[0], user[1], user[2], tenant_id=user[3])
     except (OSError, RuntimeError, ValueError) as error:
         raise HTTPException(status_code=503, detail="Authentication is unavailable") from error
     return {
@@ -270,9 +270,13 @@ def retrieve(
         query = request.query
         if request.mode == "dense":
             query = mask_pii(query).text
-            results = search_dense_pages(connection, query, persona, request.limit)
+            results = search_dense_pages(
+                connection, query, persona, request.limit, tenant_id=tenant_from_claims(claims)
+            )
         else:
-            results = search_chunks(connection, query, persona, request.limit)
+            results = search_chunks(
+                connection, query, persona, request.limit, tenant_id=tenant_from_claims(claims)
+            )
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
@@ -294,16 +298,16 @@ def answer(
     started = perf_counter()
     result = None
     try:
-        passages = answer_passages(connection, query, persona)
+        passages = answer_passages(connection, query, persona, tenant_from_claims(claims))
         result = checked_answer(llm, query, passages, persona)
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
 
 
-def answer_passages(connection, query, persona):
+def answer_passages(connection, query, persona, tenant_id):
     try:
-        return search_answer_evidence(connection, query, persona)
+        return search_answer_evidence(connection, query, persona, tenant_id=tenant_id)
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
@@ -335,7 +339,7 @@ async def stream_answer(
 
     def retrieve_passages():
         with connection.transaction():
-            return answer_passages(connection, query, persona)
+            return answer_passages(connection, query, persona, tenant_from_claims(claims))
 
     async def events() -> AsyncIterator[str]:
         started = perf_counter()
@@ -347,7 +351,12 @@ async def stream_answer(
             yield stream_event("progress", stage="checking")
             result = await run_in_threadpool(checked_answer, llm, query, passages, persona)
             answer_id = await run_in_threadpool(
-                register_answer, connection, user_id, persona, result["status"]
+                register_answer,
+                connection,
+                user_id,
+                persona,
+                result["status"],
+                tenant_from_claims(claims),
             )
             if request.review_opt_in and trace_review.capture_enabled():
                 try:
@@ -386,7 +395,14 @@ def feedback(
     connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
 ) -> dict[str, str]:
     user_id = claims["sub"] if claims else None
-    row = record_vote(connection, answer_id, user_id, persona_from_claims(claims), request.vote)
+    row = record_vote(
+        connection,
+        answer_id,
+        user_id,
+        persona_from_claims(claims),
+        request.vote,
+        tenant_from_claims(claims),
+    )
     if row is None:
         raise HTTPException(status_code=404, detail="Answer not found")
     return {"vote": row[0]}
@@ -414,12 +430,12 @@ def ticket_owner(
         raise _unauthorized() from error
     with connection.transaction():
         row = connection.execute(
-            "SELECT email FROM users WHERE id = %s AND home_region = %s",
-            (user_id, claims["region"]),
+            "SELECT email FROM users WHERE id = %s AND home_region = %s AND tenant_id = %s",
+            (user_id, claims["region"], tenant_from_claims(claims)),
         ).fetchone()
     if row is None:
         raise _unauthorized()
-    return tickets.TicketOwner(user_id, claims["region"], row[0])
+    return tickets.TicketOwner(user_id, claims["region"], row[0], tenant_from_claims(claims))
 
 
 def ticket_no_cache(response: Response) -> None:
@@ -529,29 +545,29 @@ def require_admin_claims(
     return claims
 
 
-def reviewer_region(
+def reviewer_scope(
     claims: Annotated[dict[str, Any], Depends(require_admin_claims)],
     connection: TicketConnection,
-) -> str:
+) -> tuple[str, str]:
     try:
         user_id = UUID(claims["sub"])
     except ValueError as error:
         raise _unauthorized() from error
     row = connection.execute(
-        "SELECT home_region FROM users WHERE id = %s AND role = 'admin' AND home_region = %s",
-        (user_id, claims["region"]),
+        "SELECT home_region FROM users WHERE id = %s AND role = 'admin' AND home_region = %s AND tenant_id = %s",
+        (user_id, claims["region"], tenant_from_claims(claims)),
     ).fetchone()
     if row is None:
         raise HTTPException(status_code=403, detail="Administrator access required")
-    return row[0]
+    return row[0], tenant_from_claims(claims)
 
 
 @app.get("/admin/trace-review", tags=["review"])
 def trace_sample(
-    region: Annotated[str, Depends(reviewer_region)], connection: TicketConnection
+    scope: Annotated[tuple[str, str], Depends(reviewer_scope)], connection: TicketConnection
 ) -> JSONResponse:
     return JSONResponse(
-        jsonable_encoder({"traces": trace_review.list_sample(connection, region)}),
+        jsonable_encoder({"traces": trace_review.list_sample(connection, scope[0], scope[1])}),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -560,10 +576,10 @@ def trace_sample(
 def judge_trace(
     answer_id: UUID,
     judgment: trace_review.Judgment,
-    region: Annotated[str, Depends(reviewer_region)],
+    scope: Annotated[tuple[str, str], Depends(reviewer_scope)],
     connection: TicketConnection,
 ) -> Response:
-    if not trace_review.set_judgment(connection, region, answer_id, judgment):
+    if not trace_review.set_judgment(connection, scope[0], answer_id, judgment, scope[1]):
         raise HTTPException(status_code=404, detail="Review trace not found")
     # The authorization query opened the outer transaction.
     connection.commit()

@@ -105,7 +105,8 @@ def run(
     source_paths = sorted({document["source_path"] for document in documents})
     with psycopg.connect(database_url()) as connection:
         rows = connection.execute(
-            "SELECT source_path FROM documents WHERE source_commit = %s AND source_path = ANY(%s)",
+            "SELECT source_path FROM documents WHERE tenant_id = 'nimbus-cloud' "
+            "AND source_commit = %s AND source_path = ANY(%s)",
             ("nimbus-cloud-v1", source_paths),
         ).fetchall()
         present = {row[0] for row in rows}

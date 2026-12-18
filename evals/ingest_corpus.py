@@ -217,7 +217,8 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
     with psycopg.connect(database_url()) as connection, connection.transaction():
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (SYNTHETIC_COMMIT,))
         connection.execute(
-            "DELETE FROM documents WHERE source_commit = %s AND NOT (source_path = ANY(%s))",
+            "DELETE FROM documents WHERE tenant_id = 'nimbus-cloud' "
+            "AND source_commit = %s AND NOT (source_path = ANY(%s))",
             (SYNTHETIC_COMMIT, [doc.entry["source_path"] for doc in documents]),
         )
         for document in documents:
@@ -232,7 +233,8 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
             connection.execute(
                 """
                 DELETE FROM documents
-                WHERE source_commit = %s AND source_path = %s AND content_hash <> %s
+                WHERE tenant_id = 'nimbus-cloud' AND source_commit = %s
+                  AND source_path = %s AND content_hash <> %s
                 """,
                 (SYNTHETIC_COMMIT, entry["source_path"], document.content_hash),
             )
@@ -243,7 +245,7 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                     content_hash, metadata
                 )
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (source_commit, source_path, content_hash)
+                ON CONFLICT (tenant_id, source_commit, source_path, content_hash)
                 DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
                               audience = EXCLUDED.audience, region = EXCLUDED.region
                 RETURNING id
@@ -636,15 +638,17 @@ def ingest(source_root: Path, manifest: dict) -> dict:
         connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("learn-react",))
         # Retire the previous docs and stale React revisions atomically with the import.
         connection.execute(
-            "DELETE FROM documents WHERE source_url LIKE 'https://fastapi.tiangolo.com/%%' "
+            "DELETE FROM documents WHERE tenant_id = 'nimbus-cloud' AND ("
+            "source_url LIKE 'https://fastapi.tiangolo.com/%%' "
             "OR ((source_url = 'https://react.dev/learn' OR source_url LIKE 'https://react.dev/learn/%%') "
-            "AND source_commit <> %s)",
+            "AND source_commit <> %s))",
             (commit,),
         )
         # Remove only explicitly excluded pages from this exact pinned snapshot.
         for excluded_path in excluded_paths:
             connection.execute(
-                "DELETE FROM documents WHERE source_commit = %s AND source_path = %s",
+                "DELETE FROM documents WHERE tenant_id = 'nimbus-cloud' "
+                "AND source_commit = %s AND source_path = %s",
                 (commit, excluded_path),
             )
 
@@ -667,7 +671,8 @@ def ingest(source_root: Path, manifest: dict) -> dict:
             chunks = make_chunks(markdown)
             if not chunks:
                 connection.execute(
-                    "DELETE FROM documents WHERE source_commit = %s AND source_path = %s",
+                    "DELETE FROM documents WHERE tenant_id = 'nimbus-cloud' "
+                    "AND source_commit = %s AND source_path = %s",
                     (commit, source_path),
                 )
                 continue
@@ -676,7 +681,8 @@ def ingest(source_root: Path, manifest: dict) -> dict:
             connection.execute(
                 """
                     DELETE FROM documents
-                    WHERE source_commit = %s AND source_path = %s AND content_hash <> %s
+                    WHERE tenant_id = 'nimbus-cloud' AND source_commit = %s
+                      AND source_path = %s AND content_hash <> %s
                     """,
                 (commit, source_path, content_hash),
             )
@@ -686,7 +692,7 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                         source_url, source_commit, source_path, title, audience, region,
                         content_hash, metadata
                     ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (source_commit, source_path, content_hash)
+                    ON CONFLICT (tenant_id, source_commit, source_path, content_hash)
                     DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
                               audience = EXCLUDED.audience, region = EXCLUDED.region
                     RETURNING id

@@ -7,6 +7,7 @@ from uuid import uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+
 from nimbus_api import main, trace_review
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 from nimbus_api.config import database_url
@@ -43,7 +44,7 @@ def test_stream_capture_requires_server_enablement_and_per_request_consent(
     monkeypatch.setattr(
         main,
         "search_answer_evidence",
-        lambda *args: [
+        lambda *args, **kwargs: [
             {
                 "number": 1,
                 "source_path": "test.md",

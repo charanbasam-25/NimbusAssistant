@@ -17,6 +17,7 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from nimbus_api.access import DEFAULT_TENANT, tenant_from_claims
 from nimbus_api.config import REPOSITORY_ROOT
 
 _PASSWORD_HASHER = PasswordHasher()
@@ -82,11 +83,11 @@ def verify_password(password: str, encoded_hash: str) -> bool:
         return False
 
 
-def authenticate(connection: Any, email: str, password: str) -> tuple[Any, str, str] | None:
+def authenticate(connection: Any, email: str, password: str) -> tuple[Any, str, str, str] | None:
     """Look up a normalized address and verify its hash without an account oracle."""
     normalized_email = email.strip().lower()
     row = connection.execute(
-        "SELECT id, role, home_region, password_hash FROM users WHERE lower(email) = %s",
+        "SELECT id, role, home_region, password_hash, tenant_id FROM users WHERE lower(email) = %s",
         (normalized_email,),
     ).fetchone()
     if row is None:
@@ -94,7 +95,7 @@ def authenticate(connection: Any, email: str, password: str) -> tuple[Any, str, 
         return None
     if not verify_password(password, row[3]):
         return None
-    return row[0], row[1], row[2]
+    return row[0], row[1], row[2], row[4]
 
 
 def _timestamp(value: datetime | float | None) -> int:
@@ -111,6 +112,8 @@ def issue_token(
     role: str,
     region: str | None,
     now: datetime | float | None = None,
+    *,
+    tenant_id: str = DEFAULT_TENANT,
 ) -> str:
     if not settings.private_key_pem:
         raise RuntimeError("JWT private key is not configured")
@@ -121,6 +124,7 @@ def issue_token(
         "sub": str(user_id),
         "role": role,
         "region": region,
+        "tenant_id": tenant_from_claims({"tenant_id": tenant_id}),
         "iss": settings.issuer,
         "aud": settings.audience,
         "iat": issued_at,
@@ -133,7 +137,7 @@ def issue_token(
 def verify_token(settings: TokenSettings, token: str) -> dict[str, Any]:
     """Verify signature and registered claims, then validate Nimbus role/region."""
     options: dict[str, Any] = {
-        "require": ["sub", "role", "region", "iss", "aud", "iat", "exp"],
+        "require": ["sub", "role", "region", "tenant_id", "iss", "aud", "iat", "exp"],
     }
     decode_options: dict[str, Any] = {
         "algorithms": ["EdDSA"],
@@ -145,4 +149,8 @@ def verify_token(settings: TokenSettings, token: str) -> dict[str, Any]:
     claims = jwt.decode(token, settings.public_key_pem, **decode_options)
     if claims.get("role") not in {"user", "admin"} or claims.get("region") not in {"R1", "R2"}:
         raise jwt.InvalidTokenError("unsupported Nimbus role or region")
+    try:
+        tenant_from_claims(claims)
+    except ValueError as error:
+        raise jwt.InvalidTokenError("unsupported Nimbus tenant") from error
     return claims

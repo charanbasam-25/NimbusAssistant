@@ -86,7 +86,7 @@ def test_second_passage_prefers_distinctive_terms_on_the_same_page():
 
     class Connection:
         def execute(self, sql, params):
-            assert params == (["doc1", "doc2"], ["public"], ["global"])
+            assert params == (["doc1", "doc2"], ["public"], ["global"], "nimbus-cloud")
             assert "NOT c.flagged" in sql
             return self
 

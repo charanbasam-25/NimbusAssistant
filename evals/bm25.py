@@ -1,6 +1,6 @@
 """Experimental BM25 passage ranking on the caller's visible corpus."""
 
-from nimbus_api.access import PERSONA_ACCESS
+from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS
 from psycopg.rows import dict_row
 
 
@@ -15,7 +15,7 @@ def search_bm25(connection, query, persona, limit=20):
                        setweight(to_tsvector('english', coalesce(c.heading, '')), 'A')
                        || c.search_text AS vec
                 FROM chunks c JOIN documents d ON d.id = c.document_id
-                WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s)
+                WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s) AND d.tenant_id = %s
             ), corpus AS (
                 SELECT count(*) AS n, avg(token_count) AS avg_len FROM eligible
             ), matches AS (
@@ -35,6 +35,6 @@ def search_bm25(connection, query, persona, limit=20):
             FROM scores JOIN chunks c ON c.id = scores.id JOIN documents d ON d.id = c.document_id
             ORDER BY scores.rank DESC, d.source_path, c.ordinal LIMIT %s
             """,
-            (audiences, regions, query, limit),
+            (audiences, regions, DEFAULT_TENANT, query, limit),
         )
         return cursor.fetchall()

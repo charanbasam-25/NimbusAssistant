@@ -37,3 +37,13 @@ read, or mutate tenant B's data.
 [Corpus and tenancy plan](../v2-plan.md#5-corpus-and-tenants-open-hugging-face-data)
 · [WixQA dataset card](https://huggingface.co/datasets/Wix/WixQA)
 · [TechQA-RAG-Eval dataset card](https://huggingface.co/datasets/nvidia/TechQA-RAG-Eval)
+
+## Tenant enforcement
+
+Login signs the account's database tenant into the token. Guests use the
+`nimbus-cloud` tenant with public, global access. Pre-migration v2 tokens
+require a fresh login. Lexical and dense search combine tenant, audience,
+and region before ranking. Ticket drafts, submitted tickets, feedback, and
+trace review use the signed tenant. Metrics remain system-wide aggregates.
+Migration `0010` indexes tenant columns and prevents mismatched tenants on
+document/chunk, account/ticket, account/feedback, and feedback/trace links.

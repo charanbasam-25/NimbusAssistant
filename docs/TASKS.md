@@ -41,7 +41,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Add an eval-row JSON schema with `provenance`.
   - **Files:** `docs/`, `evals/schemas/`.
   - **Done:** A schema validation test passes on 3 fixture rows per set.
-- [ ] **M1.4 Tenant hooks (migration)**
+- [x] **M1.4 Tenant hooks (migration)**
   - **Goal:**
     - Write Alembic migration `0010`, adding a non-null `tenant_id` to documents, chunks, tickets, ticket events, feedback and trace tables. Existing rows become `nimbus-cloud`.
     - Add indexes.

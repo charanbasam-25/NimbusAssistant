@@ -4,6 +4,7 @@ from uuid import uuid4
 import jwt
 import pytest
 from fastapi.testclient import TestClient
+
 from nimbus_api import main
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 
@@ -69,7 +70,7 @@ def test_guest_search_uses_global_public_scope(client) -> None:
 
     assert response.status_code == 200
     assert response.json()["persona"] == "guest"
-    assert connection.calls[0][1] == ("refund window", ["public"], ["global"], 5)
+    assert connection.calls[0][1] == ("refund window", ["public"], ["global"], "nimbus-cloud", 5)
 
 
 def test_r1_token_scopes_search_even_if_query_mentions_r2(client) -> None:
@@ -89,6 +90,7 @@ def test_r1_token_scopes_search_even_if_query_mentions_r2(client) -> None:
         query,
         ["public", "internal"],
         ["global", "R1"],
+        "nimbus-cloud",
         5,
     )
 
@@ -186,7 +188,7 @@ def test_login_returns_bearer_token_and_rejects_unknown_user_consistently(
     client, monkeypatch
 ) -> None:
     test_client, _, settings = client
-    user = ("r1-user-id", "user", "R1")
+    user = ("r1-user-id", "user", "R1", "wix")
 
     monkeypatch.setattr(main, "authenticate", lambda connection, email, password: user)
     success = test_client.post(
@@ -196,7 +198,8 @@ def test_login_returns_bearer_token_and_rejects_unknown_user_consistently(
     assert success.status_code == 200
     assert success.json()["token_type"] == "bearer"
     assert success.json()["expires_in"] == 1800
-    assert main.verify_token(settings, success.json()["access_token"])["region"] == "R1"
+    claims = main.verify_token(settings, success.json()["access_token"])
+    assert (claims["region"], claims["tenant_id"]) == ("R1", "wix")
 
     monkeypatch.setattr(main, "authenticate", lambda connection, email, password: None)
     wrong_password = test_client.post(
@@ -291,8 +294,8 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     test_client, _, settings = client
     calls = []
 
-    def dense_search(db, query, persona, limit=5):
-        calls.append((query, persona, limit))
+    def dense_search(db, query, persona, limit=5, *, tenant_id):
+        calls.append((query, persona, limit, tenant_id))
         return [
             {
                 "source_path": "public/example.md",
@@ -307,7 +310,7 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     monkeypatch.setattr(main, "search_dense_pages", dense_search)
     monkeypatch.setattr(main, "search_answer_evidence", dense_search)
     main.app.dependency_overrides[ChatLLM.from_env] = lambda: FakeLLM("Regional guidance [1].")
-    token = issue_token(settings, "region-user", "user", "R2")
+    token = issue_token(settings, "region-user", "user", "R2", tenant_id="wix")
     headers = {"Authorization": f"Bearer {token}"}
     query = "Find guidance for demo@private.test"
     search = test_client.post(
@@ -315,7 +318,7 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     )
     reply = test_client.post("/v1/answers", json={"query": query}, headers=headers)
     assert search.status_code == reply.status_code == 200
-    assert calls == [("Find guidance for [EMAIL]", "R2", 5)] * 2
+    assert calls == [("Find guidance for [EMAIL]", "R2", 5, "wix")] * 2
     assert reply.json()["sources"][0]["chunk_id"] == search.json()["results"][0]["chunk_id"]
     assert reply.json()["status"] == "answered"
     assert reply.json()["persona"] == "R2"
@@ -350,17 +353,17 @@ def test_api_withholds_invalid_citations_and_reports_unavailable_index(client, m
         "score": 1.0,
         "chunk_id": "c",
     }
-    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [hit])
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [hit])
     main.app.dependency_overrides[ChatLLM.from_env] = lambda: FakeLLM("Ungrounded statement [9].")
     reply = test_client.post("/v1/answers", json={"query": "guest question"}).json()
     assert reply["status"] == "withheld"
     assert "Ungrounded" not in reply["answer"]
-    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [])
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     reply = test_client.post("/v1/answers", json={"query": "guest question"}).json()
     assert reply["status"] == "abstained"
     assert reply["sources"] == []
 
-    def unavailable(*args):
+    def unavailable(*args, **kwargs):
         raise DenseUnavailable("Index is incomplete")
 
     monkeypatch.setattr(main, "search_answer_evidence", unavailable)
@@ -396,11 +399,13 @@ def test_stream_uses_verified_scope_and_only_releases_checked_text(
         "score": 1.0,
     }
 
-    def retrieve(db, query, scope):
+    def retrieve(db, query, scope, *, tenant_id):
+        assert tenant_id == "nimbus-cloud"
         assert (db, query, scope) == (connection, "Question for [EMAIL]", persona)
         return [passage]
 
-    def register(db, user_id, scope, outcome):
+    def register(db, user_id, scope, outcome, tenant_id):
+        assert tenant_id == "nimbus-cloud"
         assert (db, user_id, scope, outcome) == (connection, subject, persona, status)
         return answer_id
 
@@ -458,7 +463,7 @@ def test_stream_reports_failure_without_answer_or_feedback_id(client, monkeypatc
     test_client, connection, _ = client
     monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
 
-    def unavailable(*args):
+    def unavailable(*args, **kwargs):
         raise main.DenseUnavailable("Provider details")
 
     monkeypatch.setattr(main, "search_answer_evidence", unavailable)
@@ -474,7 +479,8 @@ def test_feedback_checks_signed_identity_and_refuses_scope_from_body(client, mon
     answer_id = uuid4()
     calls = []
 
-    def vote(db, answer, user, persona, value):
+    def vote(db, answer, user, persona, value, tenant_id):
+        assert tenant_id == "nimbus-cloud"
         calls.append((answer, user, persona, value))
         return (value,) if user == "owner" else None
 
@@ -501,7 +507,7 @@ def test_answer_budget_is_shared_by_json_and_stream_and_scoped_by_caller(client,
 
     test_client, connection, settings = client
     monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
-    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [])
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
     monkeypatch.setenv("ANSWER_GUEST_LIMIT", "1")
     monkeypatch.setenv("ANSWER_USER_LIMIT", "2")
@@ -557,7 +563,9 @@ def test_rate_store_failure_rejects_before_retrieval(client, monkeypatch):
             raise RedisConnectionError("private connection details")
 
     monkeypatch.setattr(main, "get_rate_store", OfflineStore)
-    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: pytest.fail("retrieval ran"))
+    monkeypatch.setattr(
+        main, "search_answer_evidence", lambda *args, **kwargs: pytest.fail("retrieval ran")
+    )
     for path in ["/v1/answers", "/v1/answers/stream"]:
         response = client[0].post(path, json={"query": "Test question"})
         assert response.status_code == 503
@@ -569,7 +577,7 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
 
     test_client, connection, _ = client
     monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
-    monkeypatch.setattr(main, "search_answer_evidence", lambda *args: [])
+    monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
 
     def result(llm, query, passages, persona):

@@ -1,6 +1,7 @@
 from uuid import uuid4
 
 import pytest
+
 from nimbus_api.retrieval import search_chunks
 
 
@@ -74,7 +75,7 @@ def test_search_chunks_returns_passage_and_source_metadata() -> None:
             "score": 0.75,
         }
     ]
-    assert connection.parameters == ("request body", ["public"], ["global"], 5)
+    assert connection.parameters == ("request body", ["public"], ["global"], "nimbus-cloud", 5)
     assert "AND NOT c.flagged" in connection.query
 
 
@@ -101,7 +102,7 @@ def test_or_query_mode_builds_any_term_query() -> None:
 
     assert "string_agg" in connection.query
     assert " | " in connection.query
-    assert connection.parameters == ("Pydantic body", ["public"], ["global"], 5)
+    assert connection.parameters == ("Pydantic body", ["public"], ["global"], "nimbus-cloud", 5)
 
 
 def test_search_chunks_rejects_unknown_query_mode() -> None:

@@ -14,6 +14,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import REPOSITORY_ROOT
 from nimbus_api.pii import CARD, SECRET, _luhn_valid
 
@@ -76,6 +77,7 @@ class TicketOwner:
     user_id: UUID
     region: str
     email: str
+    tenant_id: str = DEFAULT_TENANT
 
 
 @lru_cache(maxsize=1)
@@ -153,6 +155,8 @@ def next_question(draft, missing):
 
 
 def draft_key(owner, draft_id):
+    if owner.tenant_id != DEFAULT_TENANT:
+        return f"nimbus:ticket-draft:v2:{owner.tenant_id}:{owner.region}:{owner.user_id}:{draft_id}"
     return f"nimbus:ticket-draft:v1:{owner.region}:{owner.user_id}:{draft_id}"
 
 
@@ -240,8 +244,8 @@ def my_tickets(connection, owner):
     with connection.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             f"SELECT {TICKET_COLUMNS} FROM tickets WHERE owner_user_id = %s AND region = %s "
-            "ORDER BY created_at DESC, id DESC LIMIT 50",
-            (owner.user_id, owner.region),
+            "AND tenant_id = %s ORDER BY created_at DESC, id DESC LIMIT 50",
+            (owner.user_id, owner.region, owner.tenant_id),
         ).fetchall()
 
 
@@ -249,8 +253,8 @@ def submitted_ticket(connection, owner, draft_id):
     with connection.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             f"SELECT {TICKET_COLUMNS} FROM tickets WHERE id = %s AND owner_user_id = %s "
-            "AND region = %s AND submitted_at IS NOT NULL",
-            (draft_id, owner.user_id, owner.region),
+            "AND region = %s AND tenant_id = %s AND submitted_at IS NOT NULL",
+            (draft_id, owner.user_id, owner.region, owner.tenant_id),
         ).fetchone()
 
 
@@ -280,9 +284,9 @@ def confirm_draft(connection, store, owner, draft_id, revision):
     connection.execute(
         """
         INSERT INTO tickets (id, owner_user_id, region, subject, category, body,
-                             status, submitted_at, topic_id, queue, fields)
-        SELECT %s, id, home_region, %s, %s, %s, 'submitted', now(), %s, %s, %s
-        FROM users WHERE id = %s AND home_region = %s FOR SHARE
+                             status, submitted_at, topic_id, queue, fields, tenant_id)
+        SELECT %s, id, home_region, %s, %s, %s, 'submitted', now(), %s, %s, %s, tenant_id
+        FROM users WHERE id = %s AND home_region = %s AND tenant_id = %s FOR SHARE
         ON CONFLICT (id) DO NOTHING
         """,
         (
@@ -295,6 +299,7 @@ def confirm_draft(connection, store, owner, draft_id, revision):
             Jsonb(fields),
             owner.user_id,
             owner.region,
+            owner.tenant_id,
         ),
     )
     ticket = submitted_ticket(connection, owner, draft_id)

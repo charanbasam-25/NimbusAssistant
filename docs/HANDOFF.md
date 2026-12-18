@@ -9,11 +9,17 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.4 · Add tenant IDs and indexes, derive tenant scope from signed tokens,
-and verify cross-tenant isolation. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.5 · Add validated tenant configuration for retrieval, prompts, ticket
+catalogs, and enabled tools. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.4 complete. Migration `0010_tenant_hooks` backfills existing rows to
+  `nimbus-cloud`. Login signs the account tenant, and searches, tickets,
+  feedback and trace review use that scope. Guest search uses the public
+  Nimbus Cloud scope. Existing v2 sessions without a tenant claim must sign in
+  again. The v2 suite passed 276 unit tests and 9 integration tests.
+  [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)
 - M1.3 complete and published in `b30a942`. The [data card](data-card-v2.md) records attribution, licenses,
   evaluation roles, and label tiers. The v2 provenance schema passed validation
   on three fixtures per set, and the focused run passed all 24 tests.

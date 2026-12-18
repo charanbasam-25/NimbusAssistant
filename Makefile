@@ -30,10 +30,10 @@ api:
 	$(API) uvicorn nimbus_api.main:app --host 127.0.0.1 --port $(API_PORT)
 
 test:
-	PYTHONPATH=apps/api/src:evals $(API) pytest apps/api/tests evals -q -m 'not integration'
+	PYTHONPATH=apps/api/src:evals $(API) python -m pytest apps/api/tests evals -q -m 'not integration'
 
 test-int:
-	PYTHONPATH=apps/api/src:evals $(API) pytest apps/api/tests evals -q -m integration
+	PYTHONPATH=apps/api/src:evals $(API) python -m pytest apps/api/tests evals -q -m integration
 
 lint:
 	$(API) ruff format . && $(API) ruff check .

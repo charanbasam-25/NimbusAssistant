@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 import psycopg
 
-from nimbus_api.access import PERSONA_ACCESS, Persona
+from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS, Persona
 
 QueryMode = Literal["and", "or"]
 
@@ -15,6 +15,8 @@ def search_chunks(
     persona: Persona,
     limit: int = 5,
     query_mode: QueryMode = "and",
+    *,
+    tenant_id: str = DEFAULT_TENANT,
 ) -> list[dict[str, Any]]:
     """Find matching passages and return them with their source details.
 
@@ -54,7 +56,7 @@ def search_chunks(
                -- PostgreSQL gives each match a ranking score; higher ranks come first.
                ts_rank_cd(c.search_text, q.query) AS score
         FROM chunks AS c
-        JOIN documents AS d ON d.id = c.document_id
+        JOIN documents AS d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
         -- Turn plain user text into terms PostgreSQL's English full-text search understands.
         CROSS JOIN ({query_builder}) AS q
         WHERE c.search_text @@ q.query
@@ -62,11 +64,12 @@ def search_chunks(
           -- Apply the audience and region restrictions inside the search itself.
           AND d.audience = ANY(%s::text[])
           AND d.region = ANY(%s::text[])
+          AND d.tenant_id = %s
         -- Stable tie-breakers make equally ranked results easier to reproduce.
         ORDER BY score DESC, d.source_path ASC, c.ordinal ASC
         LIMIT %s
         """,
-        (normalized_query, audiences, regions, limit),
+        (normalized_query, audiences, regions, tenant_id, limit),
     ).fetchall()
 
     # Convert database rows into named fields, which are easier for FastAPI/UI clients to use.

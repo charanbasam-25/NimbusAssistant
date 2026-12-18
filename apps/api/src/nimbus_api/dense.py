@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from nimbus_api.access import PERSONA_ACCESS
+from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS
 from nimbus_api.retrieval import top_k_documents
 
 MODEL = "bge-m3:567m"
@@ -69,8 +69,9 @@ def search_vector(connection, question, limit, spec):
                    SELECT d.source_path, d.source_url, d.audience, d.region,
                           c.id::text AS chunk_id, d.id::text AS document_id, c.heading,
                           c.ordinal, c.content, c.embedding, c.embedding_spec
-                   FROM chunks c JOIN documents d ON d.id = c.document_id
+                   FROM chunks c JOIN documents d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
                    WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s)
+                     AND d.tenant_id = %s
                ) SELECT source_path, source_url, document_id, chunk_id, heading, content,
                     embedding <=> %s::vector AS distance,
                     json_build_object('audience', audience, 'region', region) AS classification,
@@ -80,6 +81,7 @@ def search_vector(connection, question, limit, spec):
             (
                 audiences,
                 regions,
+                question.get("tenant_id", DEFAULT_TENANT),
                 str(embed([question["query"]])[0]),
                 Jsonb(spec),
                 limit,
@@ -98,15 +100,18 @@ ANSWER_PAGES = 5
 ANSWER_SIBLING_CANDIDATES = 8
 
 
-def dense_candidates(connection, query, persona):
+def dense_candidates(connection, query, persona, tenant_id=DEFAULT_TENANT):
     return search_vector(
-        connection, {"query": query, "persona": persona}, CANDIDATE_LIMIT, model_spec()
+        connection,
+        {"query": query, "persona": persona, "tenant_id": tenant_id},
+        CANDIDATE_LIMIT,
+        model_spec(),
     )
 
 
-def search_dense_pages(connection, query, persona, limit=ANSWER_PAGES):
+def search_dense_pages(connection, query, persona, limit=ANSWER_PAGES, *, tenant_id=DEFAULT_TENANT):
     """Return the highest-ranked passage from each selected page for search clients."""
-    return top_k_documents(dense_candidates(connection, query, persona), limit)
+    return top_k_documents(dense_candidates(connection, query, persona, tenant_id), limit)
 
 
 def select_answer_evidence(hits):
@@ -140,5 +145,5 @@ def select_answer_evidence(hits):
     return primary + siblings
 
 
-def search_answer_evidence(connection, query, persona):
-    return select_answer_evidence(dense_candidates(connection, query, persona))
+def search_answer_evidence(connection, query, persona, *, tenant_id=DEFAULT_TENANT):
+    return select_answer_evidence(dense_candidates(connection, query, persona, tenant_id))
