@@ -9,6 +9,8 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.6.** Imported and embedded the pinned Wix corpus. [Counts and repeat run](../evals/reports/wixqa-m16-import-2026-12-19.json)
+
 - [x] **V2 M1.5.** Validated [tenant configuration](adr/006-corpus-and-tenancy.md#tenant-configuration) and verified Nimbus Cloud compatibility.
 
 - [x] **V2 M1.4.** Verified signed tenant scope and real database isolation. [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)

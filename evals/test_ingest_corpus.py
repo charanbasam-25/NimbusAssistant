@@ -138,7 +138,7 @@ def test_reimport_preserves_vectors_and_invalidates_only_changed_or_flagged_chun
 
         def put(ordinal, text, flagged=False):
             db.execute(
-                UPSERT_CHUNK, (doc, ordinal, None, "body", 1, text, "hash", Jsonb({}), flagged)
+                UPSERT_CHUNK, (doc, ordinal, None, "body", 1, text, "hash", Jsonb({}), flagged, "nimbus-cloud")
             )
 
         def row(ordinal):

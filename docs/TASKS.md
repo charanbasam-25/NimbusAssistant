@@ -61,7 +61,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
   - **Done:**
     - Load and validation tests pass.
     - Behaviour for `nimbus-cloud` is unchanged.
-- [ ] **M1.6 WixQA importer**
+- [x] **M1.6 WixQA importer**
   - **Goal:**
     - Map `wix_kb_corpus` to the importer format: `id`, `url`, `contents`, `article_type`, audience public, tenant `wix`.
     - Reuse the chunker.

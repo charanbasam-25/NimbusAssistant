@@ -1186,3 +1186,9 @@ review in the report. No labels were changed.
 - Wired validated [tenant configs](adr/006-corpus-and-tenancy.md#tenant-configuration) into retrieval, answer prompts, and ticket tools.
 - Preserved search request validation by applying tenant defaults only to omitted fields.
 - `make test` passed 292 unit tests and `make test-int` passed 9 integration tests.
+
+### 2026-12-19 — Nimbus v2 M1.6 Wix import
+
+- Imported 6,221 articles and embedded all 9,434 eligible passages. Four passages, including one entire article, remain flagged. [Run evidence](../evals/reports/wixqa-m16-import-2026-12-19.json)
+- Fixed a legacy re-import test fixture that omitted the tenant parameter required by the shared chunk upsert.
+- Ran `PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python evals/ingest_wixqa.py` twice. The repeat made zero model calls. `make test` passed 297 and `make test-int` passed 11.

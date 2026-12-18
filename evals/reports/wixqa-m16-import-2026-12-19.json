@@ -1,0 +1,54 @@
+{
+  "dataset": "Wix/WixQA",
+  "tenant": "wix",
+  "first_run": {
+    "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+    "model": {
+      "model": "bge-m3:567m",
+      "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+      "dimensions": 1024
+    },
+    "article_types": {
+      "article": 4109,
+      "feature_request": 2049,
+      "known_issue": 63
+    },
+    "articles": 6221,
+    "passages": 9438,
+    "flagged": 4,
+    "embedded": 9434,
+    "missing_embeddings": 0,
+    "indexed_this_run": 9434,
+    "model_inputs": 9433,
+    "cache_reuses": 1
+  },
+  "repeat_run": {
+    "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+    "model": {
+      "model": "bge-m3:567m",
+      "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+      "dimensions": 1024
+    },
+    "article_types": {
+      "article": 4109,
+      "feature_request": 2049,
+      "known_issue": 63
+    },
+    "articles": 6221,
+    "passages": 9438,
+    "flagged": 4,
+    "embedded": 9434,
+    "missing_embeddings": 0,
+    "indexed_this_run": 0,
+    "model_inputs": 0,
+    "cache_reuses": 0
+  },
+  "articles_with_embeddings": 6220,
+  "articles_fully_excluded_by_guardrail": 1,
+  "smoke_query": "Wix Events event details registration form",
+  "smoke_results": {
+    "wix_keyword_hits": 5,
+    "wix_dense_hits": 5,
+    "guest_keyword_hits": 0
+  }
+}

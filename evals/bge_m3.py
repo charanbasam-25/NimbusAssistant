@@ -1,20 +1,21 @@
 """Index eligible passages with the embedding model used by the API."""
 
 import psycopg
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import database_url
 from nimbus_api.dense import embed, model_spec
 from psycopg.types.json import Jsonb
 
 
-def index_chunks(connection, spec):
+def index_chunks(connection, spec, tenant_id=DEFAULT_TENANT):
     total = 0
     while True:
         with connection.transaction():
             rows = connection.execute(
-                """SELECT id, embedding_input FROM chunks WHERE NOT flagged AND
+                """SELECT id, embedding_input FROM chunks WHERE tenant_id = %s AND NOT flagged AND
                    (embedding IS NULL OR embedding_spec IS DISTINCT FROM %s)
                    ORDER BY id LIMIT 12 FOR UPDATE""",
-                (Jsonb(spec),),
+                (tenant_id, Jsonb(spec)),
             ).fetchall()
             if not rows:
                 return total

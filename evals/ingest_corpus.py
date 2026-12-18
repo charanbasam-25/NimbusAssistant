@@ -13,6 +13,7 @@ from typing import Any
 
 import psycopg
 import yaml
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import database_url
 from nimbus_api.guardrails import GUARDRAILS_VERSION, should_flag_chunk
 from nimbus_api.pii import PII_VERSION, mask_pii
@@ -34,8 +35,8 @@ FENCE_PATTERN = re.compile(r"(`{3,}|~{3,})")
 # A changed embedding input or a flagged passage must never reuse a prior vector.
 UPSERT_CHUNK = """
     INSERT INTO chunks (document_id, ordinal, heading, content, token_count,
-                        embedding_input, content_hash, processing, flagged)
-    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        embedding_input, content_hash, processing, flagged, tenant_id)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
     ON CONFLICT (document_id, ordinal) DO UPDATE SET
         heading = EXCLUDED.heading, content = EXCLUDED.content,
         token_count = EXCLUDED.token_count, content_hash = EXCLUDED.content_hash,
@@ -300,6 +301,7 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                         content_hash,
                         processing,
                         flagged,
+                        DEFAULT_TENANT,
                     ),
                 )
             loaded_chunks += len(chunks)
@@ -748,6 +750,7 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                         chunk_hash,
                         processing,
                         flagged,
+                        DEFAULT_TENANT,
                     ),
                 )
 

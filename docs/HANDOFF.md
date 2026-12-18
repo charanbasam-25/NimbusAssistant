@@ -9,11 +9,15 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.6 · Import the 6,221 pinned WixQA articles and cache embeddings by model
-and content hash. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.7 · Add BM25 and weighted hybrid serving search, with tenant-aware ranking
+and a shared response shape. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.6 complete. Imported 6,221 Wix articles and embedded 9,434 eligible passages.
+  Four passages were excluded by the guardrail, leaving 6,220 articles with
+  embeddings. The repeat import made zero model calls. Signed Wix keyword and
+  dense search passed. [Run evidence](../evals/reports/wixqa-m16-import-2026-12-19.json)
 - M1.5 complete. Nimbus Cloud and Wix load validated tenant configs. Nimbus
   Cloud keeps its existing defaults. Wix uses its own answer profile and will
   enable tickets when its catalog is ready. 292 unit and 9 integration tests passed.
