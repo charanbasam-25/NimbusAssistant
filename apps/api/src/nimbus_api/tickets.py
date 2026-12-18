@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from redis.exceptions import RedisError
 
 from nimbus_api.access import DEFAULT_TENANT
-from nimbus_api.config import REPOSITORY_ROOT
+from nimbus_api.config import TenantConfigError, load_tenant_config, ticket_catalog_path
 from nimbus_api.pii import CARD, SECRET, _luhn_valid
 
 DRAFT_TTL_SECONDS = 1800
@@ -80,23 +80,24 @@ class TicketOwner:
     tenant_id: str = DEFAULT_TENANT
 
 
-@lru_cache(maxsize=1)
-def catalog():
-    data = yaml.safe_load(
-        (REPOSITORY_ROOT / "data/tickets/topics.yaml").read_text(encoding="utf-8")
-    )
+@lru_cache(maxsize=32)
+def catalog(tenant_id=DEFAULT_TENANT):
+    reference = load_tenant_config(tenant_id).ticket_catalog
+    if reference is None:
+        raise TenantConfigError("Ticket catalog is unavailable")
+    data = yaml.safe_load(ticket_catalog_path(reference).read_text(encoding="utf-8"))
     return data, {entry["id"]: entry for entry in data["topics"]}
 
 
-def get_topic(topic_id):
-    topic = catalog()[1].get(topic_id)
+def get_topic(topic_id, tenant_id=DEFAULT_TENANT):
+    topic = catalog(tenant_id)[1].get(topic_id)
     if topic is None:
         raise HTTPException(status_code=404, detail="Unknown ticket topic")
     return topic
 
 
-def editable_fields(topic):
-    return catalog()[0]["base_fields"] + topic["fields"]
+def editable_fields(topic, tenant_id=DEFAULT_TENANT):
+    return catalog(tenant_id)[0]["base_fields"] + topic["fields"]
 
 
 def reject_sensitive_text(value):
@@ -108,8 +109,8 @@ def reject_sensitive_text(value):
         raise HTTPException(status_code=422, detail="Please don't include card numbers or keys.")
 
 
-def validated_fields(topic, fields, *, complete=False):
-    rules = {field["name"]: field for field in editable_fields(topic)}
+def validated_fields(topic, fields, *, complete=False, tenant_id=DEFAULT_TENANT):
+    rules = {field["name"]: field for field in editable_fields(topic, tenant_id)}
     if fields.keys() - rules.keys():
         raise HTTPException(status_code=422, detail="Only editable catalog fields are accepted")
     cleaned = {}
@@ -131,7 +132,9 @@ def validated_fields(topic, fields, *, complete=False):
 
 
 def public_draft(draft_id, draft, owner):
-    fields, missing = validated_fields(get_topic(draft["topic_id"]), draft["fields"])
+    fields, missing = validated_fields(
+        get_topic(draft["topic_id"], owner.tenant_id), draft["fields"], tenant_id=owner.tenant_id
+    )
     result = {
         "id": draft_id,
         "revision": draft["revision"],
@@ -170,7 +173,9 @@ def draft_store_call(operation, *args, **kwargs):
 
 
 def create_draft(store, owner, request, *, assisted=False):
-    fields, _ = validated_fields(get_topic(request.topic_id), request.fields)
+    fields, _ = validated_fields(
+        get_topic(request.topic_id, owner.tenant_id), request.fields, tenant_id=owner.tenant_id
+    )
     draft_id = uuid4()
     draft = {
         "topic_id": request.topic_id,
@@ -215,7 +220,9 @@ def edit_draft(store, owner, draft_id, request):
     raw, draft = load_draft(store, owner, draft_id)
     if draft["revision"] != str(request.revision) or draft["frozen"]:
         raise HTTPException(status_code=409, detail="Ticket draft changed or is being submitted")
-    fields, _ = validated_fields(get_topic(draft["topic_id"]), request.fields)
+    fields, _ = validated_fields(
+        get_topic(draft["topic_id"], owner.tenant_id), request.fields, tenant_id=owner.tenant_id
+    )
     draft.update(fields=fields, revision=str(uuid4()))
     replace_draft(store, owner, draft_id, raw, draft)
     return public_draft(draft_id, draft, owner)
@@ -225,14 +232,16 @@ def reply_to_follow_up(store, owner, draft_id, request):
     raw, draft = load_draft(store, owner, draft_id)
     if draft["revision"] != str(request.revision) or draft["frozen"]:
         raise HTTPException(status_code=409, detail="Ticket draft changed or is being submitted")
-    topic = get_topic(draft["topic_id"])
+    topic = get_topic(draft["topic_id"], owner.tenant_id)
     stored_fields = draft["fields"]
-    _, missing = validated_fields(topic, stored_fields)
+    _, missing = validated_fields(topic, stored_fields, tenant_id=owner.tenant_id)
     question = next_question(draft, missing)
     if question is None:
         raise HTTPException(status_code=409, detail="No follow-up is pending")
     field = question["field"]
-    fields, _ = validated_fields(topic, {**stored_fields, field: request.value})
+    fields, _ = validated_fields(
+        topic, {**stored_fields, field: request.value}, tenant_id=owner.tenant_id
+    )
     if field not in fields:
         raise HTTPException(status_code=422, detail="Enter an answer or continue in the form.")
     draft.update(fields=fields, revision=str(uuid4()), follow_ups=draft["follow_ups"] + 1)
@@ -274,8 +283,8 @@ def confirm_draft(connection, store, owner, draft_id, revision):
         raise HTTPException(
             status_code=409, detail="Ticket draft changed. Review it before confirming."
         )
-    topic = get_topic(draft["topic_id"])
-    fields, _ = validated_fields(topic, draft["fields"], complete=True)
+    topic = get_topic(draft["topic_id"], owner.tenant_id)
+    fields, _ = validated_fields(topic, draft["fields"], complete=True, tenant_id=owner.tenant_id)
     if not draft["frozen"]:
         # A successful freeze prevents edits from racing a reviewed submission.
         draft["frozen"] = True

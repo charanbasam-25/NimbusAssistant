@@ -1,0 +1,16 @@
+retrieval:
+  search_mode: keyword
+  answer_mode: dense
+  top_k: 5
+  weights:
+    dense: 0.5
+    bm25: 0.5
+prompts:
+  answer: grounded-regional
+ticket_catalog: data/tickets/topics.yaml
+enabled_tools:
+  - retrieve
+  - ticket_catalog
+  - draft_ticket
+  - assist_ticket
+  - submit_ticket

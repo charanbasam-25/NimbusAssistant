@@ -47,3 +47,12 @@ and region before ranking. Ticket drafts, submitted tickets, feedback, and
 trace review use the signed tenant. Metrics remain system-wide aggregates.
 Migration `0010` indexes tenant columns and prevents mismatched tenants on
 document/chunk, account/ticket, account/feedback, and feedback/trace links.
+
+## Tenant configuration
+
+Load `config/tenants/<tenant-id>.yaml` from the signed scope. Missing or
+invalid configuration makes tenant tools unavailable. Nimbus Cloud keeps
+keyword search, dense answer retrieval, five primary pages, regional
+instructions, and the existing ticket catalog. Wix uses the public answer
+profile and enables retrieval only until M3.0 supplies a catalog.
+Hybrid weights are validated now and applied when M1.7 adds hybrid serving.

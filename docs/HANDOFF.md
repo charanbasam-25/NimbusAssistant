@@ -9,11 +9,14 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.5 · Add validated tenant configuration for retrieval, prompts, ticket
-catalogs, and enabled tools. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.6 · Import the 6,221 pinned WixQA articles and cache embeddings by model
+and content hash. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.5 complete. Nimbus Cloud and Wix load validated tenant configs. Nimbus
+  Cloud keeps its existing defaults. Wix uses its own answer profile and will
+  enable tickets when its catalog is ready. 292 unit and 9 integration tests passed.
 - M1.4 complete. Migration `0010_tenant_hooks` backfills existing rows to
   `nimbus-cloud`. Login signs the account tenant, and searches, tickets,
   feedback and trace review use that scope. Guest search uses the public

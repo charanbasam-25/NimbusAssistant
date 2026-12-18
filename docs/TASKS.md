@@ -52,7 +52,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Unit tests pass.
     - An integration test shows tenant A never gets tenant B rows.
     - v1 tests stay green.
-- [ ] **M1.5 Tenant config**
+- [x] **M1.5 Tenant config**
   - **Goal:**
     - Add `config/tenants/<id>.yaml`, holding retrieval mode, weights, top_k, prompt refs, catalog path and enabled tools.
     - Add a Pydantic loader for it.

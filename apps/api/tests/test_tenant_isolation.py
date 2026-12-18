@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 
 from nimbus_api import dense, main, tickets, trace_review
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token, verify_token
-from nimbus_api.config import database_url
+from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.feedback import record_vote, register_answer
 
 
@@ -52,6 +52,8 @@ def test_signed_tenant_filters_dense_and_lexical_candidates(keys, monkeypatch):
     monkeypatch.setattr(dense, "model_spec", lambda: spec)
     monkeypatch.setattr(dense, "embed", lambda inputs: [[1.0] + [0.0] * 1023])
     tenants = (f"test-a-{uuid4().hex}", f"test-b-{uuid4().hex}")
+    settings = load_tenant_config("nimbus-cloud")
+    monkeypatch.setattr(main, "load_tenant_config", lambda _: settings)
 
     with psycopg.connect(database_url()) as db, db.transaction(force_rollback=True):
         documents = {}

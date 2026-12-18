@@ -1,0 +1,12 @@
+retrieval:
+  search_mode: keyword
+  answer_mode: dense
+  top_k: 5
+  weights:
+    dense: 0.5
+    bm25: 0.5
+prompts:
+  answer: grounded-public
+ticket_catalog: null
+enabled_tools:
+  - retrieve

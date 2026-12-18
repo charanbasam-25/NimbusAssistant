@@ -294,8 +294,8 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     test_client, _, settings = client
     calls = []
 
-    def dense_search(db, query, persona, limit=5, *, tenant_id):
-        calls.append((query, persona, limit, tenant_id))
+    def dense_search(db, query, persona, limit=5, *, tenant_id, top_k=None):
+        calls.append((query, persona, top_k if top_k is not None else limit, tenant_id))
         return [
             {
                 "source_path": "public/example.md",
@@ -399,7 +399,8 @@ def test_stream_uses_verified_scope_and_only_releases_checked_text(
         "score": 1.0,
     }
 
-    def retrieve(db, query, scope, *, tenant_id):
+    def retrieve(db, query, scope, *, tenant_id, top_k):
+        assert top_k == 5
         assert tenant_id == "nimbus-cloud"
         assert (db, query, scope) == (connection, "Question for [EMAIL]", persona)
         return [passage]
@@ -580,7 +581,7 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
     monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
 
-    def result(llm, query, passages, persona):
+    def result(llm, query, passages, persona, prompt):
         return {
             "status": "answered",
             "answer": "Example [1].",

@@ -1180,3 +1180,9 @@ review in the report. No labels were changed.
 - Applied migration `0010` and enforced the signed tenant across search, tickets, feedback, and trace review. [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)
 - Make's pytest entry point could not import the fetch script. Switched the targets to `python -m pytest`.
 - `make test` passed 276 unit tests and `make test-int` passed 9 integration tests, including same-region tenant isolation.
+
+### 2026-12-19 — Nimbus v2 M1.5 tenant configuration
+
+- Wired validated [tenant configs](adr/006-corpus-and-tenancy.md#tenant-configuration) into retrieval, answer prompts, and ticket tools.
+- Preserved search request validation by applying tenant defaults only to omitted fields.
+- `make test` passed 292 unit tests and `make test-int` passed 9 integration tests.

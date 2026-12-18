@@ -9,6 +9,8 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.5.** Validated [tenant configuration](adr/006-corpus-and-tenancy.md#tenant-configuration) and verified Nimbus Cloud compatibility.
+
 - [x] **V2 M1.4.** Verified signed tenant scope and real database isolation. [Tenant rules](adr/006-corpus-and-tenancy.md#tenant-enforcement)
 
 - [x] **V2 M1.3.** Added the [data card and provenance tiers](data-card-v2.md) and verified the schema on three fixtures per set.

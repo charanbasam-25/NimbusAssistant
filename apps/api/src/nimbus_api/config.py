@@ -2,13 +2,101 @@
 
 import os
 from collections.abc import Mapping
+from functools import lru_cache
 from pathlib import Path
+from typing import Annotated, Literal, Self
 from urllib.parse import quote
 
+import yaml
 from dotenv import load_dotenv
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from nimbus_api.access import TENANT_ID
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 load_dotenv(REPOSITORY_ROOT / ".env")
+
+
+RetrievalMode = Literal["keyword", "dense"]
+AnswerPrompt = Literal["grounded-regional", "grounded-public"]
+TenantTool = Literal["retrieve", "ticket_catalog", "draft_ticket", "assist_ticket", "submit_ticket"]
+Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+
+
+class ConfigModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+
+
+class RetrievalWeights(ConfigModel):
+    dense: Weight
+    bm25: Weight
+
+    @model_validator(mode="after")
+    def check_weights(self) -> Self:
+        if abs(self.dense + self.bm25 - 1) > 1e-9:
+            raise ValueError("retrieval weights must sum to 1")
+        return self
+
+
+class RetrievalSettings(ConfigModel):
+    search_mode: RetrievalMode
+    answer_mode: RetrievalMode
+    top_k: int = Field(ge=1, le=20)
+    weights: RetrievalWeights
+
+
+class PromptSettings(ConfigModel):
+    answer: AnswerPrompt
+
+
+class TenantConfig(ConfigModel):
+    retrieval: RetrievalSettings
+    prompts: PromptSettings
+    ticket_catalog: str | None
+    enabled_tools: tuple[TenantTool, ...] = Field(strict=False)
+
+    @model_validator(mode="after")
+    def check_tools(self) -> Self:
+        tools = set(self.enabled_tools)
+        if len(tools) != len(self.enabled_tools):
+            raise ValueError("enabled_tools contains duplicates")
+        if tools - {"retrieve"} and (not self.ticket_catalog or "ticket_catalog" not in tools):
+            raise ValueError("ticket tools require an enabled catalog")
+        if tools.intersection({"assist_ticket", "submit_ticket"}) and "draft_ticket" not in tools:
+            raise ValueError("ticket assistance and submission require drafting")
+        return self
+
+
+class TenantConfigError(RuntimeError):
+    pass
+
+
+def ticket_catalog_path(reference: str, root: Path = REPOSITORY_ROOT) -> Path:
+    relative = Path(reference)
+    directory = (root / "data/tickets").resolve()
+    path = (root / relative).resolve()
+    if (
+        relative.is_absolute()
+        or not path.is_relative_to(directory)
+        or path.suffix not in {".yaml", ".yml"}
+        or not path.is_file()
+    ):
+        raise TenantConfigError("Ticket catalog must refer to a YAML file inside data/tickets")
+    return path
+
+
+@lru_cache(maxsize=32)
+def load_tenant_config(tenant_id: str, root: Path = REPOSITORY_ROOT) -> TenantConfig:
+    if not TENANT_ID.fullmatch(tenant_id):
+        raise TenantConfigError("Invalid tenant ID")
+    path = root / "config/tenants" / f"{tenant_id}.yaml"
+    try:
+        settings = TenantConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        if settings.ticket_catalog is not None:
+            ticket_catalog_path(settings.ticket_catalog, root)
+    except (OSError, ValueError, yaml.YAMLError) as error:
+        raise TenantConfigError(f"Invalid or missing config for tenant {tenant_id}") from error
+    return settings
 
 
 def database_url(environ: Mapping[str, str] | None = None) -> str:

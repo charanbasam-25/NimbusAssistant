@@ -114,14 +114,14 @@ def search_dense_pages(connection, query, persona, limit=ANSWER_PAGES, *, tenant
     return top_k_documents(dense_candidates(connection, query, persona, tenant_id), limit)
 
 
-def select_answer_evidence(hits):
-    """Keep five distinct pages, then up to two high-ranking sibling passages."""
-    primary = top_k_documents(hits, ANSWER_PAGES)
+def select_answer_evidence(hits, top_k=ANSWER_PAGES):
+    """Keep distinct pages, then up to two high-ranking sibling passages."""
+    primary = top_k_documents(hits, top_k)
     seen = {hit["chunk_id"] for hit in primary}
     pages = {hit["source_path"] for hit in primary}
     siblings = []
     early_pages = set()
-    for hit in hits[:ANSWER_PAGES]:
+    for hit in hits[:top_k]:
         page = hit["source_path"]
         if hit["chunk_id"] in seen or page not in pages or page in early_pages:
             continue
@@ -145,5 +145,7 @@ def select_answer_evidence(hits):
     return primary + siblings
 
 
-def search_answer_evidence(connection, query, persona, *, tenant_id=DEFAULT_TENANT):
-    return select_answer_evidence(dense_candidates(connection, query, persona, tenant_id))
+def search_answer_evidence(
+    connection, query, persona, *, tenant_id=DEFAULT_TENANT, top_k=ANSWER_PAGES
+):
+    return select_answer_evidence(dense_candidates(connection, query, persona, tenant_id), top_k)

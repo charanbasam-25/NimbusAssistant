@@ -4,6 +4,7 @@ import json
 import re
 
 from nimbus_api.access import Persona
+from nimbus_api.config import AnswerPrompt
 from nimbus_api.pii import mask_pii
 
 VERSION = "learn-react-v0.3"
@@ -81,7 +82,9 @@ def uncited_method_examples(answer, sources):
     return examples
 
 
-def generate_answer(llm, query, selected, persona: Persona = "guest"):
+def generate_answer(
+    llm, query, selected, persona: Persona = "guest", *, prompt: AnswerPrompt = "grounded-regional"
+):
     """Keep the raw masked completion and citation outcome for evaluation."""
     sources = []
     for number, hit in enumerate(selected, 1):
@@ -102,7 +105,9 @@ def generate_answer(llm, query, selected, persona: Persona = "guest"):
             }
         )
     instructions = SYSTEM
-    if persona != "guest":
+    version = VERSION if prompt == "grounded-regional" else "wix-grounded-v1"
+    if persona != "guest" and prompt == "grounded-regional":
+        version += "-regional-v1"
         instructions += (
             f" The signed-in caller's verified region is {persona}. "
             "For regional questions, give the documented rule for this caller's region."
@@ -166,7 +171,7 @@ def generate_answer(llm, query, selected, persona: Persona = "guest"):
         "sources": sources,
         "answer": answer,
         "citation_status": status,
-        "prompt_version": VERSION if persona == "guest" else VERSION + "-regional-v1",
+        "prompt_version": version,
         "model": llm.model,
     }
 

@@ -34,14 +34,23 @@ from nimbus_api.auth import (
     load_token_settings,
     verify_token,
 )
-from nimbus_api.config import REPOSITORY_ROOT, database_url
+from nimbus_api.config import (
+    REPOSITORY_ROOT,
+    AnswerPrompt,
+    RetrievalMode,
+    TenantConfig,
+    TenantConfigError,
+    TenantTool,
+    database_url,
+    load_tenant_config,
+)
 from nimbus_api.dense import DenseUnavailable, search_answer_evidence, search_dense_pages
 from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.guardrails import check_input
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
-from nimbus_api.retrieval import search_chunks
+from nimbus_api.retrieval import search_chunks, top_k_documents
 
 app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0")
 CHAT_DIR = Path(__file__).with_name("web")
@@ -194,7 +203,7 @@ class FeedbackRequest(BaseModel):
 
 class RetrievalRequest(AnswerRequest):
     limit: int = Field(default=5, ge=1, le=20)
-    mode: Literal["keyword", "dense"] = "keyword"
+    mode: RetrievalMode = "keyword"
 
 
 def check_query(query: str) -> None:
@@ -258,6 +267,16 @@ def me(
     }
 
 
+def enabled_tenant_tool(tenant_id: str, tool: TenantTool) -> TenantConfig:
+    try:
+        config = load_tenant_config(tenant_id)
+    except TenantConfigError as error:
+        raise HTTPException(status_code=503, detail="Tenant configuration unavailable") from error
+    if tool not in config.enabled_tools:
+        raise HTTPException(status_code=403, detail="Tool unavailable for this tenant")
+    return config
+
+
 @app.post("/v1/retrieval/search", tags=["retrieval"])
 def retrieve(
     request: Annotated[RetrievalRequest, Depends(validate_retrieval_request)],
@@ -268,15 +287,15 @@ def retrieve(
     try:
         persona = persona_from_claims(claims)
         query = request.query
-        if request.mode == "dense":
+        tenant_id = tenant_from_claims(claims)
+        settings = enabled_tenant_tool(tenant_id, "retrieve").retrieval
+        mode = request.mode if "mode" in request.model_fields_set else settings.search_mode
+        limit = request.limit if "limit" in request.model_fields_set else settings.top_k
+        if mode == "dense":
             query = mask_pii(query).text
-            results = search_dense_pages(
-                connection, query, persona, request.limit, tenant_id=tenant_from_claims(claims)
-            )
+            results = search_dense_pages(connection, query, persona, limit, tenant_id=tenant_id)
         else:
-            results = search_chunks(
-                connection, query, persona, request.limit, tenant_id=tenant_from_claims(claims)
-            )
+            results = search_chunks(connection, query, persona, limit, tenant_id=tenant_id)
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
@@ -295,26 +314,34 @@ def answer(
     """Use access-scoped dense evidence and release a citation-checked response."""
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
+    tenant_id = tenant_from_claims(claims)
+    config = enabled_tenant_tool(tenant_id, "retrieve")
     started = perf_counter()
     result = None
     try:
-        passages = answer_passages(connection, query, persona, tenant_from_claims(claims))
-        result = checked_answer(llm, query, passages, persona)
+        passages = answer_passages(connection, query, persona, tenant_id, config)
+        result = checked_answer(llm, query, passages, persona, config.prompts.answer)
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
 
 
-def answer_passages(connection, query, persona, tenant_id):
+def answer_passages(connection, query, persona, tenant_id, config):
+    settings = config.retrieval
     try:
-        return search_answer_evidence(connection, query, persona, tenant_id=tenant_id)
+        if settings.answer_mode == "keyword":
+            hits = search_chunks(connection, query, persona, limit=20, tenant_id=tenant_id)
+            return top_k_documents(hits, settings.top_k)
+        return search_answer_evidence(
+            connection, query, persona, tenant_id=tenant_id, top_k=settings.top_k
+        )
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-def checked_answer(llm, query, passages, persona):
+def checked_answer(llm, query, passages, persona, prompt: AnswerPrompt = "grounded-regional"):
     try:
-        result = generate_answer(llm, query, passages, persona)
+        result = generate_answer(llm, query, passages, persona, prompt=prompt)
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Answer model unavailable") from error
     return {"persona": persona, **public_answer(result)}
@@ -336,10 +363,12 @@ async def stream_answer(
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
     user_id = claims["sub"] if claims else None
+    tenant_id = tenant_from_claims(claims)
+    config = enabled_tenant_tool(tenant_id, "retrieve")
 
     def retrieve_passages():
         with connection.transaction():
-            return answer_passages(connection, query, persona, tenant_from_claims(claims))
+            return answer_passages(connection, query, persona, tenant_id, config)
 
     async def events() -> AsyncIterator[str]:
         started = perf_counter()
@@ -349,14 +378,16 @@ async def stream_answer(
             yield stream_event("progress", stage="retrieving")
             passages = await run_in_threadpool(retrieve_passages)
             yield stream_event("progress", stage="checking")
-            result = await run_in_threadpool(checked_answer, llm, query, passages, persona)
+            result = await run_in_threadpool(
+                checked_answer, llm, query, passages, persona, config.prompts.answer
+            )
             answer_id = await run_in_threadpool(
                 register_answer,
                 connection,
                 user_id,
                 persona,
                 result["status"],
-                tenant_from_claims(claims),
+                tenant_id,
             )
             if request.review_opt_in and trace_review.capture_enabled():
                 try:
@@ -451,7 +482,8 @@ TicketConnection = Annotated[psycopg.Connection[Any], Depends(get_db_connection)
 
 @ticket_router.get("/topics")
 def ticket_topics(owner: VerifiedTicketOwner):
-    data, topics = tickets.catalog()
+    enabled_tenant_tool(owner.tenant_id, "ticket_catalog")
+    data, topics = tickets.catalog(owner.tenant_id)
     return {
         "catalog_version": data["catalog_version"],
         "topics": [
@@ -462,23 +494,26 @@ def ticket_topics(owner: VerifiedTicketOwner):
 
 @ticket_router.get("/topics/{topic_id}")
 def ticket_form(topic_id: str, owner: VerifiedTicketOwner):
-    topic = tickets.get_topic(topic_id)
+    enabled_tenant_tool(owner.tenant_id, "ticket_catalog")
+    topic = tickets.get_topic(topic_id, owner.tenant_id)
     return {
         "topic_id": topic_id,
         "label": topic["label"],
         "notice": topic.get("notice"),
-        "fields": tickets.editable_fields(topic),
+        "fields": tickets.editable_fields(topic, owner.tenant_id),
         "locked": {"region": owner.region, "email": owner.email},
     }
 
 
 @ticket_router.post("/drafts", status_code=201)
 def create_ticket_draft(request: tickets.DraftInput, owner: VerifiedTicketOwner):
+    enabled_tenant_tool(owner.tenant_id, "draft_ticket")
     return tickets.create_draft(get_rate_store(), owner, request)
 
 
 @ticket_router.post("/assist")
 def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicketOwner):
+    enabled_tenant_tool(owner.tenant_id, "assist_ticket")
     issue = ticket_assist.masked_issue(request.message)
     store = get_rate_store()
     try:
@@ -490,8 +525,8 @@ def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicke
     llm = ChatLLM.from_env()
     llm.timeout = 15
     llm.max_tokens = 300
-    llm.response_format = ticket_assist.draft_response_format()
-    proposal = ticket_assist.propose_draft(llm, issue)
+    llm.response_format = ticket_assist.draft_response_format(tenant_id=owner.tenant_id)
+    proposal = ticket_assist.propose_draft(llm, issue, owner.tenant_id)
     return {
         "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None
     }
@@ -499,17 +534,20 @@ def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicke
 
 @ticket_router.post("/drafts/{draft_id}/follow-up")
 def ticket_follow_up(draft_id: UUID, request: tickets.FollowUpReply, owner: VerifiedTicketOwner):
+    enabled_tenant_tool(owner.tenant_id, "draft_ticket")
     return tickets.reply_to_follow_up(get_rate_store(), owner, draft_id, request)
 
 
 @ticket_router.get("/drafts/{draft_id}")
 def read_ticket_draft(draft_id: UUID, owner: VerifiedTicketOwner):
+    enabled_tenant_tool(owner.tenant_id, "draft_ticket")
     _, draft = tickets.load_draft(get_rate_store(), owner, draft_id)
     return tickets.public_draft(draft_id, draft, owner)
 
 
 @ticket_router.patch("/drafts/{draft_id}")
 def edit_ticket_draft(draft_id: UUID, request: tickets.DraftEdit, owner: VerifiedTicketOwner):
+    enabled_tenant_tool(owner.tenant_id, "draft_ticket")
     return tickets.edit_draft(get_rate_store(), owner, draft_id, request)
 
 
@@ -520,6 +558,7 @@ def confirm_ticket(
     owner: VerifiedTicketOwner,
     connection: TicketConnection,
 ):
+    enabled_tenant_tool(owner.tenant_id, "submit_ticket")
     store = get_rate_store()
     with connection.transaction():
         submitted = tickets.confirm_draft(connection, store, owner, draft_id, request.revision)
@@ -529,6 +568,7 @@ def confirm_ticket(
 
 @ticket_router.get("")
 def list_my_tickets(owner: VerifiedTicketOwner, connection: TicketConnection):
+    enabled_tenant_tool(owner.tenant_id, "ticket_catalog")
     return {"tickets": tickets.my_tickets(connection, owner)}
 
 
