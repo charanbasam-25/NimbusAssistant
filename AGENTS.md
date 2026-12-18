@@ -7,6 +7,13 @@
 - Keep evaluation questions, labels and review provenance intact. Record suspected label errors for review.
 - At a milestone, update the handoff with the outcome and next step. Add brief bullets to the project log explaining what changed, why, and how it was verified. Link the detailed evidence once.
 
+## V2 workflow
+
+- Keep v2 work in the v2 checkout on `codex/nimbus-v2`. Treat `main` and the capstone checkout as read-only.
+- Update `docs/HANDOFF.md` before finishing implementation work. Record verified results, blockers, and the next step.
+- Commit and push verified v2 work as it completes, or group related changes into one batch. Stage only files that belong to the task. Follow any explicit request to hold a commit or push.
+- Keep routine summaries focused on results and blockers. Include model suggestions or capstone reference checks only when requested or directly relevant.
+
 ## Limit tool output
 
 - Start with a targeted search, such as `rg -n -m 10 'takeover' docs/PROJECT_LOG.md`. Read only the relevant lines. For large evidence JSON, traces, and judge inputs, use a local script to print the specific fields or rows needed. Claude Code's project read rules can also limit built-in search, so use bounded shell output for these files where permitted.

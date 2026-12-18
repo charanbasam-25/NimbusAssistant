@@ -14,7 +14,7 @@ and verify cross-tenant isolation. [Task list](TASKS.md#m1--wixqa-corpus-tenant-
 
 ## Done in v2
 
-- M1.3 complete. The [data card](data-card-v2.md) records attribution, licenses,
+- M1.3 complete and published in `b30a942`. The [data card](data-card-v2.md) records attribution, licenses,
   evaluation roles, and label tiers. The v2 provenance schema passed validation
   on three fixtures per set, and the focused run passed all 24 tests.
 - M1.2 complete. Verified all four WixQA files: 6,221 articles, 200 expert
