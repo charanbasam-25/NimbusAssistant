@@ -1131,3 +1131,10 @@ review in the report. No labels were changed.
 - Verified the isolated snapshot with 53 focused tests, 249 unit tests, the
   signed integration, and a local replay of all 60 routing outcomes with zero
   unexpected writes. [Routing report and commands](../evals/reports/ticket-drafting-routing-2026-12-11.md)
+
+### 2026-12-18 — Nimbus v2 M1.0 decision records
+
+- Recorded agent orchestration and safeguards, WixQA tenancy and evaluation,
+  and the local model budget in [ADRs 005–007](v2-plan.md#decision-records).
+- Verified the ADR lengths and plan links with
+  `wc -l docs/adr/00{5,6,7}-*.md` and `rg -n 'adr/00[567]-' docs/v2-plan.md`.

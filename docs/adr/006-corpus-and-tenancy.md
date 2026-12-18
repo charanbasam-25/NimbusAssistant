@@ -1,0 +1,39 @@
+# ADR 006 · WixQA corpus and tenancy
+
+Date: 2026-12-18
+Status: Accepted for the v2 design
+
+## Decision
+
+Use the WixQA Help Center corpus as the main v2 tenant. Import article
+`id`, `url`, `contents`, and `article_type`, preserving the source revision
+and Wix article ID across chunks. Reuse the masking, chunking, and embedding
+cache where they fit. Pin the dataset revision and report counts and license
+in the v2 manifest. Include the Wix.com AI Research attribution.
+
+Use the WixQA expert-written questions for the headline evaluation, simulated
+questions for a separate result, and synthetic questions for development.
+Keep questions, reference answers, and gold article IDs out of the serving
+index. Record label provenance and compute retrieval metrics against the
+original article IDs. Keep TechQA-RAG-Eval as a separate held-out technical
+support evaluation. Pin its revision and document which evidence its runner uses.
+
+Keep fictional Nimbus Cloud as the second tenant for isolation tests. Preserve
+the v1 React/Nimbus snapshot. Tenant is a separate boundary from audience and
+region. Resolve it on the server and scope documents, chunks, ticket data,
+drafts, checkpoints, and memory to it. Use per-tenant configuration for
+retrieval, prompts, catalog, and enabled tools.
+
+Build a Wix-specific ticket catalog from the KB sections using the existing
+catalog schema. Report coverage and retain the owner-review status.
+
+## Verification planned
+
+Validate the import mapping and stable article IDs on fixtures before the full
+import. Compare dense and hybrid retrieval on the same WixQA questions after
+applying scope to both retrieval paths. Verify that tenant A cannot retrieve,
+read, or mutate tenant B's data.
+
+[Corpus and tenancy plan](../v2-plan.md#5-corpus-and-tenants-open-hugging-face-data)
+· [WixQA dataset card](https://huggingface.co/datasets/Wix/WixQA)
+· [TechQA-RAG-Eval dataset card](https://huggingface.co/datasets/nvidia/TechQA-RAG-Eval)

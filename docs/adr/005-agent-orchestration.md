@@ -1,0 +1,39 @@
+# ADR 005 · Agent orchestration and safeguards
+
+Date: 2026-12-18
+Status: Accepted for the v2 design
+
+## Decision
+
+Use LangGraph for the opt-in agentic path. A request gate runs rate limits,
+input guardrails, and PII masking before the router calls a model. The router
+can ask for clarification, read ticket status, decline, or route to a research
+or ticket agent. Keep the v1 direct path as the baseline. This decision
+supersedes [ADR 004](004-orchestration-framework.md) for agent paths only.
+
+Persist thread state with the Postgres checkpointer. The server authenticates
+each turn and resume, verifies thread ownership, and derives tenant, scope,
+region, and owner from the signed session. Apply those filters before ranking
+and whenever a tool reads or writes data. Tool inputs use Pydantic models and
+tool errors become observations. Retrieved content is treated as data.
+
+Bound graph runs by steps, time, and tokens. The plan caps research at six
+steps and ticket assistance at eight. The research agent can cite only
+evidence collected in the run. An insufficient answer can hand off to the
+ticket agent.
+
+The user may edit a Redis draft. Submit, comment, and close actions pause for
+approval of the exact reviewed revision. The server rechecks authorization
+and revision before executing the approved action with an idempotency key.
+
+Run Phoenix locally when tracing is introduced. Keep the existing Prometheus
+and Grafana metrics, and apply the privacy controls to trace payloads.
+
+## Verification planned
+
+Compare direct and agentic modes on the same cases. Replay routing, budget
+expiry, and citation checks. Exercise tenant isolation, stale approvals, and
+duplicate resumes. The acceptance targets are zero access leaks and zero
+unapproved writes.
+
+[Ground rules and graph](../v2-plan.md#2-ground-rules)

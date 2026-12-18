@@ -9,6 +9,9 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.0.** Recorded orchestration, corpus and tenancy, and the Mac
+  model budget in [ADRs 005–007](v2-plan.md#decision-records).
+
 - [x] **Headline judge disclosure.** Added the unedited-answer result next
   to the calibration result and documented the false passes in the README.
 - [x] **Judge test encoding.** Made UTF-8 explicit for all text reads and writes.
