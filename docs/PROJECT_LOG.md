@@ -1154,3 +1154,13 @@ review in the report. No labels were changed.
   - `qwen2.5:7b` · `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`
   - `bge-m3:567m` · `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`
   - `llama3.2:latest` · `a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72`
+
+### 2026-12-18 — Nimbus v2 M1.2 dataset fetch
+
+- Added a dependency-free fetcher for revision-pinned public source files.
+  The raw downloads are ignored under `data/hf/`; the
+  [manifest](corpus-manifest-v2.json) records licenses, hashes, and row counts.
+- Ran `PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python -m pytest -q -m 'not integration' evals/test_fetch_hf.py`
+  (2 passed) and `apps/api/.venv/bin/python scripts/fetch_hf.py`.
+  Verified 6,221 WixQA articles and 200 expert questions, plus both other WixQA
+  splits and the TechQA archive CRCs. The pinned TechQA file has 910 records.

@@ -9,6 +9,9 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.2.** Fetched and verified WixQA and TechQA-RAG-Eval.
+  [Pinned corpus manifest](corpus-manifest-v2.json)
+
 - [x] **V2 M1.1.** Verified the isolated [Mac setup](../NIMBUS_BUILD_HANDOFF.txt),
   migrations, tests, local models, and the published capstone tag.
 

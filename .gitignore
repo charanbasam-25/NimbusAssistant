@@ -19,3 +19,5 @@ evals/traces/
 evals/transcripts/
 prometheus-data/
 grafana-data/
+
+data/hf/

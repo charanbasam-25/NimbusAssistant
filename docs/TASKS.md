@@ -27,13 +27,13 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Fix any Makefile path that differs.
   - **Files:** `Makefile`, `NIMBUS_BUILD_HANDOFF.txt`.
   - **Done:** `make test` is green, and `git tag -l v1-capstone` shows the tag.
-- [ ] **M1.2 Dataset fetch**
+- [x] **M1.2 Dataset fetch**
   - **Goal:** Write `scripts/fetch_hf.py` to download:
     - all four WixQA configs
     - TechQA-RAG-Eval
     - Save to `data/hf/<dataset>/<revision>/` (git-ignored).
     - Record the dataset revision SHA, license, row counts and fetch date in `docs/corpus-manifest-v2.json`.
-  - **Files:** `scripts/`, `.gitignore`.
+  - **Files:** `scripts/fetch_hf.py`, `.gitignore`, [manifest](corpus-manifest-v2.json).
   - **Done:** A unit test with a fake loader writes a correct manifest. A real run reports 6,221 KB rows and 200 expert rows.
 - [ ] **M1.3 Data card and provenance**
   - **Goal:**

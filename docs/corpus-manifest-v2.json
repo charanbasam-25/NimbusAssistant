@@ -1,0 +1,49 @@
+{
+  "fetched_on": "2026-12-18",
+  "datasets": {
+    "Wix/WixQA": {
+      "source": "https://huggingface.co/datasets/Wix/WixQA",
+      "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+      "license": "MIT",
+      "files": {
+        "wix_kb_corpus/wix_kb_corpus.jsonl": {
+          "sha256": "46b852c60b85fb1828e7c6118bb56ba796eba99120a6b69c6b984c06e1c5e1fe",
+          "bytes": 53743863,
+          "rows": 6221
+        },
+        "wixqa_expertwritten/test.jsonl": {
+          "sha256": "a1bb6888a8394f980bc88f0d09b873fcd283ff4c9782600bc203f8103c2f1bad",
+          "bytes": 255510,
+          "rows": 200
+        },
+        "wixqa_simulated/test.jsonl": {
+          "sha256": "9a2b9f42c081467b3de5bd92511e770bca3cc7977f169526fd78dd3c985ac4a8",
+          "bytes": 88188,
+          "rows": 200
+        },
+        "wixqa_synthetic/test.jsonl": {
+          "sha256": "1d7e79f328db46537934081b3d9814b02dd0098d67a072cac5dadac636432054",
+          "bytes": 6216364,
+          "rows": 6221
+        }
+      }
+    },
+    "nvidia/TechQA-RAG-Eval": {
+      "source": "https://huggingface.co/datasets/nvidia/TechQA-RAG-Eval",
+      "revision": "0b5bbc84b7f07d6d09d063130e90b716d8d4a32a",
+      "license": "Apache-2.0",
+      "files": {
+        "train.json": {
+          "sha256": "69d97231509482ed6bd5ec1c4bc0607acb82a88d11169eb8383592d0ca8b93c7",
+          "bytes": 4019332,
+          "rows": 910
+        },
+        "corpus.zip": {
+          "sha256": "c06aa287dcc1abf8db6b49b8495df095db73342d729f6451ac330785245d10be",
+          "bytes": 45814227,
+          "archive_files": 28481
+        }
+      }
+    }
+  }
+}
