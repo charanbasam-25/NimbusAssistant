@@ -1202,3 +1202,9 @@ review in the report. No labels were changed.
 
 - Added the pinned Wix and isolated TechQA runner. Dense led both Wix sets. [Metrics and case evidence](../evals/reports/m1-retrieval-v2-2026-12-19.md)
 - `make eval-m1-quick` and `make eval-m1-full` passed. Recomputed all metrics from the saved rows. Eight focused, 309 unit, and 12 integration tests passed.
+
+### 2026-12-19 — Nimbus v2 M1.9 Wix answer baseline
+
+- Ran dense retrieval and hosted generation on all 200 expert cases. Released 97. Of 103 withheld answers, 99 were incomplete at the 240-token cap.
+- Graded released answers locally with frozen v4. It passed 87 of 95 usable verdicts. [Baseline and failure triage](../evals/reports/m1-baseline.md)
+- Verified all 200 candidate lists against M1.8. Ten focused, 319 unit, and 12 integration tests passed.

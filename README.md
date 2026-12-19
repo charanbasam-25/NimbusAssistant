@@ -66,6 +66,14 @@ The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud pol
 
 The answer replay is a small development set, and the access and routing benchmarks use synthetic scenarios. Latency and cost describe the recorded test conditions. Citation checks catch structural issues and some missing code citations. Owner review establishes whether the cited evidence supports the answer. On six fresh React answers, local v4 and v6 each matched **3/6** owner labels, so v4 remains the default. [React judge comparison](evals/reports/judge-react-unedited-holdout-2026-12-11.md)
 
+## v2 baseline
+
+On 200 expert WixQA questions, dense retrieval reached **65.17% Recall@5**.
+The direct answer pipeline released **97/200** answers. Of the 103 withheld,
+99 used the full 240-token completion budget and were incomplete. The local
+v4 faithfulness judge passed 87 of 95 usable grades on released answers.
+[Full baseline, failure analysis, and per-question evidence](evals/reports/m1-baseline.md)
+
 ## Run locally
 
 Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)

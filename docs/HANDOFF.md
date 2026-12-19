@@ -9,11 +9,15 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.9 · Use the Wix retrieval results to establish the answer baseline and
-record failure triage. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M2.1 · Build the graph skeleton. Before using agent scores to claim an
+improvement, measure how a larger completion budget affects the direct baseline.
+[Task list](TASKS.md#m2--router-and-research-agent)
 
 ## Done in v2
 
+- M1.9 complete. Dense answered 97 of 200 Wix expert questions. The release
+  check withheld 103, including 99 incomplete completions at 240 tokens.
+  Local v4 passed 87 of 95 usable judgments. [Baseline and case evidence](../evals/reports/m1-baseline.md)
 - M1.8 complete. Dense led BM25 and hybrid on both 200-question Wix sets.
   The separate TechQA BM25 run scored 610 answerable questions and saved 300
   unanswerable rows. [Metrics and per-question evidence](../evals/reports/m1-retrieval-v2-2026-12-19.md)

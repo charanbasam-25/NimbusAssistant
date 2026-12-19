@@ -90,11 +90,11 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
   - **Done:**
     - The fixture test passes.
     - `make eval-m1-quick` runs.
-- [ ] **M1.9 v2 baseline**
+- [x] **M1.9 v2 baseline**
   - **Goal:** Run the baseline on the 200 expert questions:
     - Dense vs hybrid retrieval.
     - The v1 direct answer pipeline on Wix (hosted model).
-    - The judge, through the Batch API.
+    - Frozen v4 judged locally on the released answers. Hosted Batch grading requires separate approval.
   - **Files:** `evals/reports/m1-baseline.md`, `README.md`.
   - **Done:**
     - The report has numbers split by provenance and the failure triage.

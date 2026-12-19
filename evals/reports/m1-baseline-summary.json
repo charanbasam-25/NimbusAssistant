@@ -1,0 +1,71 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "file": "wixqa_expertwritten/test.jsonl",
+  "label_tier": "expert",
+  "tenant": "wix",
+  "persona": "R1",
+  "answer_model": "gpt-4.1-mini-2025-04-14",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "judge": {
+    "pass": 87,
+    "invalid": 2,
+    "not_applicable": 103,
+    "fail": 8
+  },
+  "questions": 200,
+  "answer_status": {
+    "answered": 97,
+    "withheld": 103
+  },
+  "answer_details": {
+    "valid_numbers": 97,
+    "incomplete": 99,
+    "missing": 4
+  },
+  "triage": {
+    "gold_cited_and_judge_pass": 61,
+    "judge_invalid": 1,
+    "no_gold_in_selected": 39,
+    "withheld": 75,
+    "no_gold_in_candidates": 20,
+    "judge_fail": 3,
+    "no_gold_citation": 1
+  },
+  "judge_scored": 95,
+  "faithfulness_among_graded": 0.9157894736842105,
+  "answer_usage": {
+    "prompt_tokens": 480843,
+    "completion_tokens": 40229,
+    "total_tokens": 521072,
+    "cached_prompt_tokens": 0
+  },
+  "judge_usage": {
+    "prompt_tokens": 183972,
+    "completion_tokens": 40407,
+    "total_tokens": 224379,
+    "cached_prompt_tokens": 73438
+  },
+  "queries_with_any_gold_selected": 141,
+  "queries_with_any_gold_cited": 65,
+  "queries_with_all_gold_cited": 57,
+  "retrieval": {
+    "recall_at_5": 0.6516666666666667,
+    "mrr": 0.5043605784480397,
+    "ndcg_at_10": 0.5478690134472107
+  },
+  "judge_model": {
+    "model": "qwen2.5:7b",
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "rubric": "faithfulness-v4"
+  },
+  "estimated_generation_cost_usd": 0.256704,
+  "incomplete_at_240_tokens": 99,
+  "withheld_with_gold_selected": 75,
+  "queries_with_any_gold_candidate": 180,
+  "per_question": "m1-baseline-cases.jsonl"
+}
