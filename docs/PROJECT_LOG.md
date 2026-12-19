@@ -1242,3 +1242,8 @@ review in the report. No labels were changed.
 
 - First-hit MMR raised simulated Recall@5 from 60.08% to 61.50% and multi-gold recall from 48.77% to 51.85%. Top-two aggregation lost recall. Serving stayed unchanged. [Evidence](../evals/reports/wix-article-ranking-2026-12-19.md)
 - Passed 26 focused tests. The expert cohort was kept out of the comparison.
+
+### 2026-12-19 — Nimbus v2 M1.15 BGE reranker
+
+- BGE gained 9.75 simulated Recall@5 points versus plain hybrid. Its 14.31 s retrieval p95 missed the 500 ms gate, so it stays disabled. [Evidence](../evals/reports/wix-reranker-2026-12-19.md)
+- Passed 24 focused tests. The default dependency install excludes reranker packages.

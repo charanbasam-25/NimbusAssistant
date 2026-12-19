@@ -1,4 +1,4 @@
-"""Optional CPU cross-encoder for already access-scoped retrieval candidates."""
+"""Optional cross-encoder for already access-scoped retrieval candidates."""
 
 import logging
 import math
@@ -15,20 +15,35 @@ PINNED = {
 
 
 class PassageReranker:
-    def __init__(self):
+    def __init__(
+        self,
+        *,
+        device="cpu",
+        batch_size=2,
+        half=False,
+        model=None,
+        revision=None,
+    ):
         import torch
         from sentence_transformers import CrossEncoder
 
-        self.name = os.environ.get("RERANK_MODEL", DEFAULT_MODEL)
-        self.revision = os.environ.get("RERANK_REVISION", PINNED.get(self.name, ""))
+        self.name = model or os.environ.get("RERANK_MODEL", DEFAULT_MODEL)
+        self.revision = revision or os.environ.get(
+            "RERANK_REVISION", PINNED.get(self.name, "")
+        )
         if not re.fullmatch("[a-f0-9]{40}", self.revision):
             raise ValueError("Set RERANK_REVISION to the model's full commit SHA")
+        self.device = device
+        self.batch_size = batch_size
+        model_kwargs = {"attn_implementation": "eager"}
+        if half:
+            model_kwargs["dtype"] = torch.float16
         self.encoder = CrossEncoder(
             self.name,
             revision=self.revision,
-            device="cpu",
+            device=device,
             activation_fn=torch.nn.Identity(),
-            model_kwargs={"attn_implementation": "eager"},
+            model_kwargs=model_kwargs,
         )
         # The MiniLM pilot found nonfinite float32 CPU logits on this host.
         # Use native float32 for BGE and the verified float64 path for MiniLM.
@@ -45,13 +60,15 @@ class PassageReranker:
         texts = ["\n".join(filter(None, [h["heading"], h["content"]])) for h in hits]
         tokenizer = self.encoder.tokenizer
         queries = [query] * len(hits)
-        lengths = tokenizer(queries, texts, truncation=False, return_length=True, verbose=False)[
-            "length"
-        ]
+        lengths = tokenizer(
+            queries, texts, truncation=False, return_length=True, verbose=False
+        )["length"]
         self.longest_pair = max(self.longest_pair, *lengths)
         if max(lengths) <= self.max_length:
             return self.encoder.predict(
-                list(zip(queries, texts, strict=True)), batch_size=2, show_progress_bar=False
+                list(zip(queries, texts, strict=True)),
+                batch_size=self.batch_size,
+                show_progress_bar=False,
             )
 
         # Preserve the tail of passages exceeding the model's context (e.g. MiniLM).
@@ -75,12 +92,14 @@ class PassageReranker:
         owners = encoded.pop("overflow_to_sample_mapping")
         scores = [-math.inf] * len(hits)
         with torch.inference_mode():
-            for start in range(0, len(owners), 2):
+            for start in range(0, len(owners), self.batch_size):
                 batch = [
                     {k: col[i] for k, col in encoded.items()}
-                    for i in range(start, min(start + 2, len(owners)))
+                    for i in range(start, min(start + self.batch_size, len(owners)))
                 ]
-                inputs = tokenizer.pad(batch, padding=True, return_tensors="pt")
+                inputs = tokenizer.pad(batch, padding=True, return_tensors="pt").to(
+                    self.device
+                )
                 logits = self.encoder.model(**inputs).logits.flatten().tolist()
                 for owner, logit in zip(owners[start : start + 2], logits, strict=True):
                     if not math.isfinite(logit):
@@ -92,7 +111,8 @@ class PassageReranker:
         return {
             "model": self.name,
             "revision": self.revision,
-            "device": "cpu",
+            "device": self.device,
+            "batch_size": self.batch_size,
             "max_length": self.max_length,
             "windowed_pairs": self.windowed,
             "max_observed_tokens": self.longest_pair,

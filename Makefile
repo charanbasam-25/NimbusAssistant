@@ -2,10 +2,13 @@
 API := uv run --locked --project apps/api
 API_PORT ?= 8001
 
-.PHONY: setup up up-all down keys migrate ingest-v1 api test test-int lint eval-m1-quick eval-m1-full
+.PHONY: setup setup-rerank up up-all down keys migrate ingest-v1 api test test-int lint eval-m1-quick eval-m1-full
 
 setup:
-	uv sync --locked --project apps/api --all-groups
+	uv sync --locked --project apps/api
+
+setup-rerank:
+	uv sync --locked --project apps/api --group rerank
 
 up:
 	docker compose up -d --wait postgres redis
