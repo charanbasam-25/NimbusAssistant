@@ -1217,3 +1217,8 @@ review in the report. No labels were changed.
 
 - Seven distinct articles improved expert context recall from 65.17% to 73.42%. Depth 40 added eight expert candidate matches without improving selected context. [Evidence](../evals/reports/wix-selection-2026-12-19.md)
 - Kept the indexed chunks and serving defaults. Passed 18 focused, 324 unit, and 12 integration tests.
+
+### 2026-12-19 — Wix answer budget comparison
+
+- Compared six arms on paired synthetic and simulated samples. The dev winner (768/current) improved simulated release from 13/24 to 22/24 and local quality passes from 10 to 13. [Evidence](../evals/reports/wix-budget-2026-12-19.md)
+- Kept the earlier expert pilot out of the decision. All 20 focused, 329 unit, and 12 integration tests passed.
