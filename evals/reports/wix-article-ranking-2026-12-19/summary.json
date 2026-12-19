@@ -1,0 +1,125 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "seed": 19,
+  "depth_per_ranker": 40,
+  "weights": {
+    "dense": 0.5,
+    "bm25": 0.5
+  },
+  "mmr_lambda": 0.8,
+  "development_winner": "first-hit+mmr",
+  "development": {
+    "first-hit": {
+      "questions": 200,
+      "recall_at_5": 0.97,
+      "single_gold": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi_gold": {
+        "questions": 0,
+        "recall_at_5": null
+      },
+      "p95_ms": 395.6257079844363
+    },
+    "top-two": {
+      "questions": 200,
+      "recall_at_5": 0.71,
+      "single_gold": {
+        "questions": 200,
+        "recall_at_5": 0.71
+      },
+      "multi_gold": {
+        "questions": 0,
+        "recall_at_5": null
+      },
+      "p95_ms": 395.9077499457635
+    },
+    "first-hit+mmr": {
+      "questions": 200,
+      "recall_at_5": 0.975,
+      "single_gold": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi_gold": {
+        "questions": 0,
+        "recall_at_5": null
+      },
+      "p95_ms": 421.4892510208301
+    },
+    "top-two+mmr": {
+      "questions": 200,
+      "recall_at_5": 0.705,
+      "single_gold": {
+        "questions": 200,
+        "recall_at_5": 0.705
+      },
+      "multi_gold": {
+        "questions": 0,
+        "recall_at_5": null
+      },
+      "p95_ms": 418.61604299629107
+    }
+  },
+  "simulated": {
+    "first-hit": {
+      "questions": 200,
+      "recall_at_5": 0.6008333333333333,
+      "single_gold": {
+        "questions": 173,
+        "recall_at_5": 0.6184971098265896
+      },
+      "multi_gold": {
+        "questions": 27,
+        "recall_at_5": 0.4876543209876543
+      },
+      "p95_ms": 390.79516602214426
+    },
+    "top-two": {
+      "questions": 200,
+      "recall_at_5": 0.5816666666666667,
+      "single_gold": {
+        "questions": 173,
+        "recall_at_5": 0.6011560693641619
+      },
+      "multi_gold": {
+        "questions": 27,
+        "recall_at_5": 0.45679012345679015
+      },
+      "p95_ms": 391.191000060644
+    },
+    "first-hit+mmr": {
+      "questions": 200,
+      "recall_at_5": 0.615,
+      "single_gold": {
+        "questions": 173,
+        "recall_at_5": 0.630057803468208
+      },
+      "multi_gold": {
+        "questions": 27,
+        "recall_at_5": 0.5185185185185185
+      },
+      "p95_ms": 419.7752079926431
+    },
+    "top-two+mmr": {
+      "questions": 200,
+      "recall_at_5": 0.5366666666666666,
+      "single_gold": {
+        "questions": 173,
+        "recall_at_5": 0.5433526011560693
+      },
+      "multi_gold": {
+        "questions": 27,
+        "recall_at_5": 0.4938271604938272
+      },
+      "p95_ms": 420.6983739277348
+    }
+  }
+}

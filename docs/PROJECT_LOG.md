@@ -1237,3 +1237,8 @@ review in the report. No labels were changed.
 
 - Compared heading and body against title, heading, and body on a temporary Wix pool. Simulated hybrid Recall@5 fell from 66.67% to 65.42%, so the current input stays. [Evidence](../evals/reports/wix-embedding-input-2026-12-19.md)
 - Passed 24 focused tests. Cache replay made zero model calls and serving vectors stayed untouched.
+
+### 2026-12-19 — Nimbus v2 M1.14 article ranking
+
+- First-hit MMR raised simulated Recall@5 from 60.08% to 61.50% and multi-gold recall from 48.77% to 51.85%. Top-two aggregation lost recall. Serving stayed unchanged. [Evidence](../evals/reports/wix-article-ranking-2026-12-19.md)
+- Passed 26 focused tests. The expert cohort was kept out of the comparison.
