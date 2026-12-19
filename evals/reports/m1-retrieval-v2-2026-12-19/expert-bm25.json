@@ -1,0 +1,22 @@
+{
+  "dataset": "Wix/WixQA",
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "source_file": "wixqa_expertwritten/test.jsonl",
+  "tenant": "wix",
+  "set": "expert",
+  "label_tier": "expert",
+  "mode": "bm25",
+  "candidate_depth": 20,
+  "mrr_depth": 20,
+  "available_questions": 200,
+  "corpus_documents": 6221,
+  "searchable_documents": 6220,
+  "questions": 200,
+  "scored_questions": 200,
+  "unanswerable_questions": 0,
+  "questions_with_missing_gold": 0,
+  "recall_at_5": 0.49833333333333335,
+  "mrr": 0.38754857846401963,
+  "ndcg_at_10": 0.41924583222406037,
+  "per_question": "expert-bm25.jsonl"
+}

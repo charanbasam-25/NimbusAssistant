@@ -9,6 +9,8 @@ The React capstone review has no open checklist items.
 
 ## Resolved
 
+- [x] **V2 M1.8.** Published the [V2 retrieval metrics and per-question evidence](../evals/reports/m1-retrieval-v2-2026-12-19.md).
+
 - [x] **V2 M1.7.** Verified serving [BM25 and weighted hybrid search](adr/006-corpus-and-tenancy.md#tenant-configuration) with tenant isolation.
 
 - [x] **V2 M1.6.** Imported and embedded the pinned Wix corpus. [Counts and repeat run](../evals/reports/wixqa-m16-import-2026-12-19.json)

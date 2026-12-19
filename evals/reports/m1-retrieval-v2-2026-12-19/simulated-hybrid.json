@@ -1,0 +1,31 @@
+{
+  "dataset": "Wix/WixQA",
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "source_file": "wixqa_simulated/test.jsonl",
+  "tenant": "wix",
+  "set": "simulated",
+  "label_tier": "upstream-unreviewed",
+  "mode": "hybrid",
+  "candidate_depth": 20,
+  "mrr_depth": 20,
+  "available_questions": 200,
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "hybrid_weights": {
+    "dense": 0.5,
+    "bm25": 0.5
+  },
+  "corpus_documents": 6221,
+  "searchable_documents": 6220,
+  "questions": 200,
+  "scored_questions": 200,
+  "unanswerable_questions": 0,
+  "questions_with_missing_gold": 0,
+  "recall_at_5": 0.5708333333333333,
+  "mrr": 0.47423037276191304,
+  "ndcg_at_10": 0.5120043066544465,
+  "per_question": "simulated-hybrid.jsonl"
+}

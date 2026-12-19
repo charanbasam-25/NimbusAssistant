@@ -1,5 +1,4 @@
 # Nimbus v2 shortcuts. Commands match NIMBUS_BUILD_HANDOFF.txt (v1).
-# eval-m1-* targets become runnable in task M1.8; add eval-m2/m3 targets in their tasks.
 API := uv run --locked --project apps/api
 API_PORT ?= 8001
 
@@ -39,9 +38,12 @@ lint:
 	$(API) ruff format . && $(API) ruff check .
 
 eval-m1-quick:
-	$(API) python evals/run_retrieval_v2.py --tenant wix --set expert --mode hybrid --limit 20
+	PYTHONPATH=apps/api/src:evals $(API) python evals/run_retrieval_v2.py --tenant wix --set expert --mode hybrid --limit 20
 
 eval-m1-full:
-	$(API) python evals/run_retrieval_v2.py --tenant wix --set expert --mode dense
-	$(API) python evals/run_retrieval_v2.py --tenant wix --set expert --mode hybrid
-	$(API) python evals/run_retrieval_v2.py --tenant wix --set simulated --mode hybrid
+	@set -e; for cohort in expert simulated; do \
+		for mode in dense bm25 hybrid; do \
+			PYTHONPATH=apps/api/src:evals $(API) python evals/run_retrieval_v2.py --tenant wix --set $$cohort --mode $$mode; \
+		done; \
+	done
+	PYTHONPATH=apps/api/src:evals $(API) python evals/run_retrieval_v2.py --tenant techqa --set techqa --mode bm25

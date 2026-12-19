@@ -9,12 +9,14 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.8 · Build the v2 retrieval evaluator with per-question results for
-Wix expert and simulated cases and the held-out TechQA set.
-[Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.9 · Use the Wix retrieval results to establish the answer baseline and
+record failure triage. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.8 complete. Dense led BM25 and hybrid on both 200-question Wix sets.
+  The separate TechQA BM25 run scored 610 answerable questions and saved 300
+  unanswerable rows. [Metrics and per-question evidence](../evals/reports/m1-retrieval-v2-2026-12-19.md)
 - M1.7 complete. BM25 and weighted hybrid search apply tenant scope before
   ranking and return the shared retrieval shape. Live Wix checks returned
   five hits in each mode, zero Wix hits as guest, and confirmed BM25 used its

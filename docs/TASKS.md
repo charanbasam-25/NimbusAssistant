@@ -80,7 +80,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - RRF math tests pass.
     - The shape test passes.
     - Scope and tenant filters apply before fusion.
-- [ ] **M1.8 Retrieval eval runner v2**
+- [x] **M1.8 Retrieval eval runner v2**
   - **Goal:**
     - Write `evals/run_retrieval_v2.py` with `--tenant`, `--set expert|simulated|techqa`, `--mode` and `--limit`.
     - It reports Recall@5, MRR and nDCG@10.

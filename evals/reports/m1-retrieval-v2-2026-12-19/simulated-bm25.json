@@ -1,0 +1,22 @@
+{
+  "dataset": "Wix/WixQA",
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "source_file": "wixqa_simulated/test.jsonl",
+  "tenant": "wix",
+  "set": "simulated",
+  "label_tier": "upstream-unreviewed",
+  "mode": "bm25",
+  "candidate_depth": 20,
+  "mrr_depth": 20,
+  "available_questions": 200,
+  "corpus_documents": 6221,
+  "searchable_documents": 6220,
+  "questions": 200,
+  "scored_questions": 200,
+  "unanswerable_questions": 0,
+  "questions_with_missing_gold": 0,
+  "recall_at_5": 0.45416666666666666,
+  "mrr": 0.343298788629671,
+  "ndcg_at_10": 0.3778241157490363,
+  "per_question": "simulated-bm25.jsonl"
+}

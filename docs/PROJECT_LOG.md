@@ -1197,3 +1197,8 @@ review in the report. No labels were changed.
 
 - Added indexed BM25 and [weighted RRF](adr/006-corpus-and-tenancy.md#tenant-configuration). Tenant, audience, region, and flag filters apply before scoring.
 - Focused checks passed 34 tests. `make test` passed 302 and `make test-int` passed 11. The live Wix checks confirmed a common result shape, GIN index use, and no guest Wix results.
+
+### 2026-12-19 — Nimbus v2 M1.8 retrieval evaluation
+
+- Added the pinned Wix and isolated TechQA runner. Dense led both Wix sets. [Metrics and case evidence](../evals/reports/m1-retrieval-v2-2026-12-19.md)
+- `make eval-m1-quick` and `make eval-m1-full` passed. Recomputed all metrics from the saved rows. Eight focused, 309 unit, and 12 integration tests passed.

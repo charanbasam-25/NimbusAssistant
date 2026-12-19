@@ -1,0 +1,23 @@
+{
+  "dataset": "nvidia/TechQA-RAG-Eval",
+  "dataset_revision": "0b5bbc84b7f07d6d09d063130e90b716d8d4a32a",
+  "source_file": "train.json",
+  "tenant": "techqa",
+  "set": "techqa",
+  "label_tier": "upstream-unreviewed",
+  "mode": "bm25",
+  "candidate_depth": 20,
+  "mrr_depth": 20,
+  "available_questions": 910,
+  "docs_with_decode_replacement": 0,
+  "corpus_documents": 28481,
+  "searchable_documents": 28481,
+  "questions": 910,
+  "scored_questions": 610,
+  "unanswerable_questions": 300,
+  "questions_with_missing_gold": 0,
+  "recall_at_5": 0.5918032786885246,
+  "mrr": 0.5056055220205984,
+  "ndcg_at_10": 0.5401654624591543,
+  "per_question": "techqa-bm25.jsonl"
+}
