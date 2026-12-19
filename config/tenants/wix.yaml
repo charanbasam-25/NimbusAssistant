@@ -1,6 +1,7 @@
 retrieval:
   search_mode: keyword
-  answer_mode: dense
+  answer_mode: hybrid
+  hybrid_candidate_depth: 40
   top_k: 5
   answer_max_tokens: 768
   answer_selection: '5+siblings'

@@ -310,7 +310,7 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     monkeypatch.setattr(main, "search_dense_pages", dense_search)
     monkeypatch.setattr(main, "search_answer_evidence", dense_search)
     main.app.dependency_overrides[ChatLLM.from_env] = lambda: FakeLLM("Regional guidance [1].")
-    token = issue_token(settings, "region-user", "user", "R2", tenant_id="wix")
+    token = issue_token(settings, "region-user", "user", "R2", tenant_id="nimbus-cloud")
     headers = {"Authorization": f"Bearer {token}"}
     query = "Find guidance for demo@private.test"
     search = test_client.post(
@@ -318,7 +318,7 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     )
     reply = test_client.post("/v1/answers", json={"query": query}, headers=headers)
     assert search.status_code == reply.status_code == 200
-    assert calls == [("Find guidance for [EMAIL]", "R2", 5, "wix")] * 2
+    assert calls == [("Find guidance for [EMAIL]", "R2", 5, "nimbus-cloud")] * 2
     assert reply.json()["sources"][0]["chunk_id"] == search.json()["results"][0]["chunk_id"]
     assert reply.json()["status"] == "answered"
     assert reply.json()["persona"] == "R2"
@@ -661,6 +661,12 @@ def test_tenant_budget_reaches_chat_transport_and_citation_repair(
         )
 
     monkeypatch.setattr(transport, "urlopen", provider)
+
+    def fused(db, query, persona, tenant_id, weights, *, depth):
+        assert (tenant_id, depth, weights.dense, weights.bm25) == ("wix", 40, 0.5, 0.5)
+        return passages
+
+    monkeypatch.setattr(main, "hybrid_candidates", fused)
     monkeypatch.setattr(main, "search_answer_evidence", retrieve)
     monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())

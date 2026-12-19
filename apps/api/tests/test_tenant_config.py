@@ -33,6 +33,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert tickets.catalog()[0]["catalog_version"] == "topics-v1"
     assert "submit_ticket" in nimbus.enabled_tools
     assert wix.prompts.answer == "grounded-public"
+    assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid", 40)
     assert wix.ticket_catalog is None
     assert wix.enabled_tools == ("retrieve",)
 
@@ -42,6 +43,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     [
         ("retrieval", "top_k", 0),
         ("retrieval", "answer_max_tokens", 0),
+        ("retrieval", "hybrid_candidate_depth", 41),
         ("retrieval", "answer_max_tokens", "768"),
         ("retrieval", "answer_selection", "unvalidated"),
         ("retrieval", "top_k", "5"),

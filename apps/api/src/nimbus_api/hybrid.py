@@ -31,11 +31,15 @@ def weighted_rrf(dense_hits, bm25_hits, weights: RetrievalWeights):
     return [{**hits[key], "score": scores[key]} for key in order]
 
 
-def hybrid_candidates(connection, query, persona, tenant_id, weights: RetrievalWeights):
-    dense_hits = dense_candidates(connection, query, persona, tenant_id) if weights.dense else []
-    bm25_hits = (
-        search_bm25(connection, query, persona, CANDIDATE_LIMIT, tenant_id=tenant_id)
-        if weights.bm25
+def hybrid_candidates(
+    connection, query, persona, tenant_id, weights: RetrievalWeights, *, depth=CANDIDATE_LIMIT
+):
+    dense_hits = (
+        dense_candidates(connection, query, persona, tenant_id, limit=depth)
+        if weights.dense
         else []
+    )
+    bm25_hits = (
+        search_bm25(connection, query, persona, depth, tenant_id=tenant_id) if weights.bm25 else []
     )
     return weighted_rrf(dense_hits, bm25_hits, weights)

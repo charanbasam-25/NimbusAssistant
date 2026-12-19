@@ -31,8 +31,8 @@ def test_ties_are_stable_and_duplicate_passages_only_count_once():
 def test_fusion_forwards_scope_and_candidate_budget(monkeypatch):
     calls = []
 
-    def dense(db, query, persona, tenant):
-        calls.append((db, query, persona, tenant, "dense"))
+    def dense(db, query, persona, tenant, *, limit):
+        calls.append((db, query, persona, tenant, "dense", limit))
         return [hit("d")]
 
     def bm25(db, query, persona, limit, *, tenant_id):
@@ -44,12 +44,13 @@ def test_fusion_forwards_scope_and_candidate_budget(monkeypatch):
     db = object()
     weights = RetrievalWeights(dense=0.7, bm25=0.3)
     assert [
-        item["chunk_id"] for item in hybrid.hybrid_candidates(db, "topic", "R2", "wix", weights)
+        item["chunk_id"]
+        for item in hybrid.hybrid_candidates(db, "topic", "R2", "wix", weights, depth=40)
     ] == [
         "d",
         "b",
     ]
-    assert calls == [(db, "topic", "R2", "wix", "dense"), (db, "topic", "R2", "wix", 20)]
+    assert calls == [(db, "topic", "R2", "wix", "dense", 40), (db, "topic", "R2", "wix", 40)]
 
 
 def test_zero_dense_weight_does_not_call_embedding_service(monkeypatch):
@@ -68,7 +69,8 @@ def test_answer_path_uses_configured_hybrid_weights_and_top_k(monkeypatch):
     settings = config.retrieval.model_copy(update={"answer_mode": "hybrid", "top_k": 1})
     db = object()
 
-    def candidates(connection, query, persona, tenant, weights):
+    def candidates(connection, query, persona, tenant, weights, *, depth):
+        assert depth == settings.hybrid_candidate_depth == 40
         assert (connection, query, persona, tenant, weights) == (
             db,
             "topic",

@@ -1227,3 +1227,8 @@ review in the report. No labels were changed.
 
 - Set Wix to 768 tokens with the current selector and kept Nimbus Cloud at 240. [Decision and evidence](adr/006-corpus-and-tenancy.md#tenant-configuration)
 - 92 focused tests passed, including checks of both routes and citation repair at the configured budgets.
+
+### 2026-12-19 — Nimbus v2 M1.12 hybrid sweep
+
+- Enabled equal-weight hybrid at depth 40 for Wix answers. Simulated Recall@5 was 60.08% versus 59.33% for dense. Retrieval p95 was 379.5 ms versus 106.9 ms. [Sweep evidence](../evals/reports/wix-hybrid-sweep-2026-12-19.md)
+- Passed 100 focused tests and a live local Wix answer retrieval smoke check.

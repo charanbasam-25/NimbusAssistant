@@ -297,8 +297,7 @@ def main():
     trace_path = args.run_dir / "answers.jsonl"
     items = [(case.row_id, case) for case in cases]
     settings = load_tenant_config(TENANT)
-    if settings.retrieval.answer_mode != "dense":
-        raise ValueError("The benchmark requires Wix's dense answer configuration")
+    # This is the historical dense baseline, independent of the active serving ranker.
     if args.stage in {"both", "answer"}:
         with psycopg.connect(database_url()) as db:
             wix_coverage(

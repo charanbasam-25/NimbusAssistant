@@ -44,7 +44,12 @@ from nimbus_api.config import (
     database_url,
     load_tenant_config,
 )
-from nimbus_api.dense import DenseUnavailable, search_answer_evidence, search_dense_pages
+from nimbus_api.dense import (
+    DenseUnavailable,
+    search_answer_evidence,
+    search_dense_pages,
+    select_answer_evidence,
+)
 from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.guardrails import check_input
 from nimbus_api.hybrid import hybrid_candidates
@@ -298,7 +303,15 @@ def retrieve(
             hits = search_dense_pages(connection, query, persona, limit, tenant_id=tenant_id)
         elif mode == "hybrid":
             hits = top_k_documents(
-                hybrid_candidates(connection, query, persona, tenant_id, settings.weights), limit
+                hybrid_candidates(
+                    connection,
+                    query,
+                    persona,
+                    tenant_id,
+                    settings.weights,
+                    depth=settings.hybrid_candidate_depth,
+                ),
+                limit,
             )
         elif mode == "bm25":
             hits = search_bm25(connection, query, persona, limit, tenant_id=tenant_id)
@@ -351,7 +364,15 @@ def answer_passages(connection, query, persona, tenant_id, config):
                 selection=settings.answer_selection,
             )
         if mode == "hybrid":
-            hits = hybrid_candidates(connection, query, persona, tenant_id, settings.weights)
+            hits = hybrid_candidates(
+                connection,
+                query,
+                persona,
+                tenant_id,
+                settings.weights,
+                depth=settings.hybrid_candidate_depth,
+            )
+            return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         else:
             ranker = search_bm25 if mode == "bm25" else search_chunks
             hits = ranker(connection, query, persona, limit=20, tenant_id=tenant_id)

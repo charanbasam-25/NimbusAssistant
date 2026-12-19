@@ -106,11 +106,13 @@ ANSWER_PAGES = 5
 ANSWER_SIBLING_CANDIDATES = 8
 
 
-def dense_candidates(connection, query, persona, tenant_id=DEFAULT_TENANT):
+def dense_candidates(
+    connection, query, persona, tenant_id=DEFAULT_TENANT, *, limit=CANDIDATE_LIMIT
+):
     return search_vector(
         connection,
         {"query": query, "persona": persona, "tenant_id": tenant_id},
-        CANDIDATE_LIMIT,
+        limit,
         model_spec(),
     )
 

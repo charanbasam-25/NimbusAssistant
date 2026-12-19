@@ -55,10 +55,12 @@ invalid configuration makes tenant tools unavailable. Nimbus Cloud keeps
 keyword search, dense answer retrieval, five primary pages, regional
 instructions, and the existing ticket catalog. Wix uses the public answer
 profile and enables retrieval only until M3.0 supplies a catalog.
-Hybrid uses tenant weights to fuse up to 20 passages per active ranker with
-reciprocal rank fusion (constant 60). Both rankers scope candidates first.
-BM25 also computes corpus statistics within that scope. Keyword and dense
-remain the defaults until the Wix retrieval benchmark compares the modes.
+Hybrid uses tenant weights and candidate depth per ranker with reciprocal
+rank fusion (constant 60). Both rankers apply scope before scoring. BM25
+also computes corpus statistics within that scope. Wix answers use equal
+weights and depth 40, with the same passage selector. Keyword search remains
+the API search default, and Nimbus Cloud answers use dense.
+[Hybrid sweep and latency trade-off](../../evals/reports/wix-hybrid-sweep-2026-12-19.md)
 
 Wix uses a 768-token completion budget. Nimbus Cloud uses 240. Both use
 five primary pages plus sibling passages for dense answers. The same budget
