@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from nimbus_api import main, trace_review
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 from nimbus_api.config import database_url
 from nimbus_api.feedback import register_answer
@@ -88,12 +89,12 @@ def test_masked_review_is_admin_region_scoped_and_expires(monkeypatch):
         try:
             for user, role, region in [(admin, "admin", "R1"), (signed, "user", "R2")]:
                 db.execute(
-                    "INSERT INTO users (id,email,password_hash,role,home_region) "
-                    "VALUES (%s,%s,'fixture',%s,%s)",
-                    (user, f"{user}@example.com", role, region),
+                    "INSERT INTO users (id,email,password_hash,role,home_region,tenant_id) "
+                    "VALUES (%s,%s,'fixture',%s,%s,%s)",
+                    (user, f"{user}@example.com", role, region, DEFAULT_TENANT),
                 )
             for user, persona in [(None, "guest"), (str(signed), "R2"), (None, "guest")]:
-                id_ = register_answer(db, user, persona, "answered")
+                id_ = register_answer(db, user, persona, "answered", DEFAULT_TENANT)
                 records.append(id_)
                 trace_review.capture(
                     db,
@@ -184,7 +185,7 @@ def test_weekly_sample_caps_at_twenty_and_prioritizes_feedback_abstention_and_lo
         priority = []
         for index in range(26):
             outcome = "abstained" if index == 1 else "answered"
-            answer_id = register_answer(connection, None, "guest", outcome)
+            answer_id = register_answer(connection, None, "guest", outcome, DEFAULT_TENANT)
             if index == 0:
                 connection.execute(
                     "UPDATE answer_feedback SET vote='unhelpful' WHERE answer_id=%s", (answer_id,)

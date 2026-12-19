@@ -57,12 +57,20 @@ instructions, and the existing ticket catalog. Wix uses the public answer
 profile and enables retrieval only until M3.0 supplies a catalog.
 Hybrid uses tenant weights and candidate depth per ranker with reciprocal
 rank fusion (constant 60). Both rankers apply scope before scoring. BM25
-also computes corpus statistics within that scope. Wix answers use equal
-weights and depth 40, with the same passage selector. Keyword search remains
-the API search default, and Nimbus Cloud answers use dense.
+also computes corpus statistics within that scope. Wix defaults to equal
+weights and depth 40 for search and answers. Nimbus Cloud uses keyword
+search and dense answer retrieval.
 [Hybrid sweep and latency trade-off](../../evals/reports/wix-hybrid-sweep-2026-12-19.md)
 
 Wix uses a 768-token completion budget. Nimbus Cloud uses 240. Both use
-five primary pages plus sibling passages for dense answers. The same budget
+five primary pages plus sibling passages for answers. The same budget
 applies when repairing citations, in both JSON and streaming answers.
 [Budget comparison](../../evals/reports/wix-budget-2026-12-19.md)
+
+## Explicit tenant writes
+
+Migration `0012` removes the server default from all eight tenant columns.
+Inserts set tenant IDs explicitly or inherit them from the authenticated
+parent row. The non-null and cross-tenant parent constraints remain in force.
+Email addresses are case-insensitively unique across tenants. The seed script
+refuses to update an email owned by another tenant.

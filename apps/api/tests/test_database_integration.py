@@ -6,6 +6,8 @@ import psycopg
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
+
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import database_url
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -69,18 +71,28 @@ def test_answer_feedback_scopes_votes_and_updates_in_place():
     with psycopg.connect(database_url()) as connection, connection.transaction(force_rollback=True):
         for user in (owner, other):
             connection.execute(
-                "INSERT INTO users (id, email, password_hash, home_region) VALUES (%s,%s,%s,'R1')",
-                (user, f"{user}@test.invalid", "unused"),
+                "INSERT INTO users (id, email, password_hash, home_region, tenant_id) VALUES (%s,%s,%s,'R1',%s)",
+                (user, f"{user}@test.invalid", "unused", DEFAULT_TENANT),
             )
-        guest = register_answer(connection, None, "guest", "abstained")
-        signed = register_answer(connection, str(owner), "R1", "answered")
-        assert record_vote(connection, guest, None, "guest", "helpful") == ("helpful",)
-        assert record_vote(connection, guest, str(owner), "R1", "unhelpful") is None
-        assert record_vote(connection, signed, None, "guest", "unhelpful") is None
-        assert record_vote(connection, signed, str(other), "R1", "unhelpful") is None
-        assert record_vote(connection, signed, str(owner), "R2", "unhelpful") is None
-        assert record_vote(connection, signed, str(owner), "R1", "helpful") == ("helpful",)
-        assert record_vote(connection, signed, str(owner), "R1", "unhelpful") == ("unhelpful",)
+        guest = register_answer(connection, None, "guest", "abstained", DEFAULT_TENANT)
+        signed = register_answer(connection, str(owner), "R1", "answered", DEFAULT_TENANT)
+        assert record_vote(connection, guest, None, "guest", "helpful", DEFAULT_TENANT) == (
+            "helpful",
+        )
+        assert record_vote(connection, guest, str(owner), "R1", "unhelpful", DEFAULT_TENANT) is None
+        assert record_vote(connection, signed, None, "guest", "unhelpful", DEFAULT_TENANT) is None
+        assert (
+            record_vote(connection, signed, str(other), "R1", "unhelpful", DEFAULT_TENANT) is None
+        )
+        assert (
+            record_vote(connection, signed, str(owner), "R2", "unhelpful", DEFAULT_TENANT) is None
+        )
+        assert record_vote(connection, signed, str(owner), "R1", "helpful", DEFAULT_TENANT) == (
+            "helpful",
+        )
+        assert record_vote(connection, signed, str(owner), "R1", "unhelpful", DEFAULT_TENANT) == (
+            "unhelpful",
+        )
         assert connection.execute(
             "SELECT vote FROM answer_feedback WHERE answer_id = %s", (signed,)
         ).fetchall() == [("unhelpful",)]

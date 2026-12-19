@@ -1247,3 +1247,9 @@ review in the report. No labels were changed.
 
 - BGE gained 9.75 simulated Recall@5 points versus plain hybrid. Its 14.31 s retrieval p95 missed the 500 ms gate, so it stays disabled. [Evidence](../evals/reports/wix-reranker-2026-12-19.md)
 - Passed 24 focused tests. The default dependency install excludes reranker packages.
+
+### 2026-12-19 — Nimbus v2 M1.16 explicit tenant writes
+
+- Removed eight database tenant defaults and made remaining writes explicit. Set Wix search to the verified hybrid configuration. [Tenant rules](adr/006-corpus-and-tenancy.md#explicit-tenant-writes)
+- Updated the legacy import fixture to include required front matter after the focused run caught the omission.
+- Passed 98 focused, 359 unit, and 16 integration tests. The migration round trip preserved row counts, and signed Wix default search matched explicit hybrid.

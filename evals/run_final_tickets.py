@@ -68,8 +68,9 @@ class Trial:
     def setup(self):
         for user in self.users.values():
             self.db.execute(
-                "INSERT INTO users (id,email,password_hash,home_region) VALUES (%s,%s,'fixture',%s)",
-                (user.user_id, user.email, user.region),
+                "INSERT INTO users (id,email,password_hash,home_region,tenant_id) "
+                "VALUES (%s,%s,'fixture',%s,%s)",
+                (user.user_id, user.email, user.region, user.tenant_id),
             )
 
     def cleanup(self):

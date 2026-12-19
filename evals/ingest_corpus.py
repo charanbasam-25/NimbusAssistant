@@ -243,9 +243,9 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                 """
                 INSERT INTO documents (
                     source_url, source_commit, source_path, title, audience, region,
-                    content_hash, metadata
+                    content_hash, metadata, tenant_id
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (tenant_id, source_commit, source_path, content_hash)
                 DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
                               audience = EXCLUDED.audience, region = EXCLUDED.region
@@ -267,6 +267,7 @@ def ingest_synthetic(manifest_path: Path) -> dict[str, Any]:
                             "id": entry["id"],
                         }
                     ),
+                    DEFAULT_TENANT,
                 ),
             ).fetchone()[0]
             connection.execute(
@@ -692,8 +693,8 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                 """
                     INSERT INTO documents (
                         source_url, source_commit, source_path, title, audience, region,
-                        content_hash, metadata
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        content_hash, metadata, tenant_id
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (tenant_id, source_commit, source_path, content_hash)
                     DO UPDATE SET title = EXCLUDED.title, metadata = EXCLUDED.metadata,
                               audience = EXCLUDED.audience, region = EXCLUDED.region
@@ -708,6 +709,7 @@ def ingest(source_root: Path, manifest: dict) -> dict:
                     manifest["default_access_tags"]["region"],
                     content_hash,
                     Jsonb({"license": manifest["license"], "format": "markdown"}),
+                    DEFAULT_TENANT,
                 ),
             ).fetchone()[0]
 

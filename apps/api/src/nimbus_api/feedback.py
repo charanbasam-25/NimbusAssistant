@@ -2,11 +2,11 @@
 
 from uuid import UUID
 
-from nimbus_api.access import DEFAULT_TENANT, Persona
+from nimbus_api.access import Persona
 
 
 def register_answer(
-    connection, user_id: str | None, persona: Persona, outcome: str, tenant_id=DEFAULT_TENANT
+    connection, user_id: str | None, persona: Persona, outcome: str, tenant_id: str
 ) -> UUID:
     with connection.transaction():
         row = connection.execute(
@@ -23,7 +23,7 @@ def record_vote(
     user_id: str | None,
     persona: Persona,
     vote: str,
-    tenant_id=DEFAULT_TENANT,
+    tenant_id: str,
 ):
     """Update a vote only under the same access scope as the original answer."""
     with connection.transaction():

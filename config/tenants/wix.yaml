@@ -1,5 +1,5 @@
 retrieval:
-  search_mode: keyword
+  search_mode: hybrid
   answer_mode: hybrid
   hybrid_candidate_depth: 40
   top_k: 5

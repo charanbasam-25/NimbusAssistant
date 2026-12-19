@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from psycopg.types.json import Jsonb
 
 from nimbus_api import dense, main, tickets, trace_review
+from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token, verify_token
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.feedback import record_vote, register_answer
@@ -157,7 +158,7 @@ def test_ticket_feedback_and_review_scope_in_same_region():
         assert tickets.submitted_ticket(db, other, draft) is None
         assert tickets.my_tickets(db, other) == []
         answer_id = register_answer(db, str(owner), "R1", "answered", "wix")
-        assert record_vote(db, answer_id, str(owner), "R1", "helpful") is None
+        assert record_vote(db, answer_id, str(owner), "R1", "helpful", DEFAULT_TENANT) is None
         assert record_vote(db, answer_id, str(owner), "R1", "helpful", "wix") == ("helpful",)
         trace_review.capture(
             db, answer_id, "Fixture question", {"answer": "Fixture", "sources": []}
