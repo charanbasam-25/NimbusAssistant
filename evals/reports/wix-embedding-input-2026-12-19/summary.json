@@ -1,0 +1,90 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "seed": 19,
+  "pool_articles": 456,
+  "pool_passages": 969,
+  "pool_policy": "gold union plus first four unique articles from each full-corpus ranker",
+  "seed_ranker_depth": 40,
+  "search_depth": 40,
+  "hybrid_weights": {
+    "dense": 0.5,
+    "bm25": 0.5
+  },
+  "variant_index": {
+    "changed_passages": 969,
+    "new_model_inputs": 966
+  },
+  "repeat_model_inputs": 0,
+  "sets": {
+    "development": {
+      "dense/title-heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.975,
+        "recall_at_20": 1.0,
+        "p50_ms": 49.44949998753145,
+        "p95_ms": 55.55466702207923
+      },
+      "dense/heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.85,
+        "recall_at_20": 0.975,
+        "p50_ms": 49.62641606107354,
+        "p95_ms": 56.71241704840213
+      },
+      "hybrid/title-heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.975,
+        "recall_at_20": 1.0,
+        "p50_ms": 79.47474991669878,
+        "p95_ms": 89.54762597568333
+      },
+      "hybrid/heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.975,
+        "recall_at_20": 0.975,
+        "p50_ms": 80.06183197721839,
+        "p95_ms": 89.46162497159094
+      },
+      "unsearchable_gold_questions": 0
+    },
+    "simulated": {
+      "dense/title-heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.7041666666666667,
+        "recall_at_20": 0.975,
+        "p50_ms": 46.07716604368761,
+        "p95_ms": 53.62729198532179
+      },
+      "dense/heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.6291666666666667,
+        "recall_at_20": 0.9625,
+        "p50_ms": 46.09304101904854,
+        "p95_ms": 52.73216700879857
+      },
+      "hybrid/title-heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.6666666666666667,
+        "recall_at_20": 0.9875,
+        "p50_ms": 71.84179197065532,
+        "p95_ms": 80.59966599103063
+      },
+      "hybrid/heading-body": {
+        "questions": 40,
+        "recall_at_5": 0.6541666666666667,
+        "recall_at_20": 0.9875,
+        "p50_ms": 71.84633298311383,
+        "p95_ms": 79.36579192755744
+      },
+      "unsearchable_gold_questions": 0
+    }
+  },
+  "pilot_gate_passed": false,
+  "decision": "Keep the current embedding input. The alternate input did not clear the paired pilot gate."
+}

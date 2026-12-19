@@ -1232,3 +1232,8 @@ review in the report. No labels were changed.
 
 - Enabled equal-weight hybrid at depth 40 for Wix answers. Simulated Recall@5 was 60.08% versus 59.33% for dense. Retrieval p95 was 379.5 ms versus 106.9 ms. [Sweep evidence](../evals/reports/wix-hybrid-sweep-2026-12-19.md)
 - Passed 100 focused tests and a live local Wix answer retrieval smoke check.
+
+### 2026-12-19 — Nimbus v2 M1.13 embedding input pilot
+
+- Compared heading and body against title, heading, and body on a temporary Wix pool. Simulated hybrid Recall@5 fell from 66.67% to 65.42%, so the current input stays. [Evidence](../evals/reports/wix-embedding-input-2026-12-19.md)
+- Passed 24 focused tests. Cache replay made zero model calls and serving vectors stayed untouched.
