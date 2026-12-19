@@ -1222,3 +1222,8 @@ review in the report. No labels were changed.
 
 - Compared six arms on paired synthetic and simulated samples. The dev winner (768/current) improved simulated release from 13/24 to 22/24 and local quality passes from 10 to 13. [Evidence](../evals/reports/wix-budget-2026-12-19.md)
 - Kept the earlier expert pilot out of the decision. All 20 focused, 329 unit, and 12 integration tests passed.
+
+### 2026-12-19 — Nimbus v2 M1.11 tenant answer settings
+
+- Set Wix to 768 tokens with the current selector and kept Nimbus Cloud at 240. [Decision and evidence](adr/006-corpus-and-tenancy.md#tenant-configuration)
+- 92 focused tests passed, including checks of both routes and citation repair at the configured budgets.

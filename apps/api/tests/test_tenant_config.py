@@ -25,6 +25,11 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
         5,
     )
     assert nimbus.prompts.answer == "grounded-regional"
+    assert (nimbus.retrieval.answer_max_tokens, nimbus.retrieval.answer_selection) == (
+        240,
+        "5+siblings",
+    )
+    assert (wix.retrieval.answer_max_tokens, wix.retrieval.answer_selection) == (768, "5+siblings")
     assert tickets.catalog()[0]["catalog_version"] == "topics-v1"
     assert "submit_ticket" in nimbus.enabled_tools
     assert wix.prompts.answer == "grounded-public"
@@ -36,6 +41,9 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     "section, key, value",
     [
         ("retrieval", "top_k", 0),
+        ("retrieval", "answer_max_tokens", 0),
+        ("retrieval", "answer_max_tokens", "768"),
+        ("retrieval", "answer_selection", "unvalidated"),
         ("retrieval", "top_k", "5"),
         ("retrieval", "search_mode", "unavailable-mode"),
         ("retrieval", "weights", {"dense": 0.8, "bm25": 0.8}),

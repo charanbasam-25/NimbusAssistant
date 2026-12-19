@@ -59,3 +59,8 @@ Hybrid uses tenant weights to fuse up to 20 passages per active ranker with
 reciprocal rank fusion (constant 60). Both rankers scope candidates first.
 BM25 also computes corpus statistics within that scope. Keyword and dense
 remain the defaults until the Wix retrieval benchmark compares the modes.
+
+Wix uses a 768-token completion budget. Nimbus Cloud uses 240. Both use
+five primary pages plus sibling passages for dense answers. The same budget
+applies when repairing citations, in both JSON and streaming answers.
+[Budget comparison](../../evals/reports/wix-budget-2026-12-19.md)

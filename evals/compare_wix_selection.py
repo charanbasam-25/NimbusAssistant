@@ -12,7 +12,6 @@ import psycopg
 from nimbus_api.config import database_url
 from nimbus_api.dense import embed, model_spec, search_vector, select_answer_evidence
 from nimbus_api.pii import mask_pii
-from nimbus_api.retrieval import top_k_documents
 from run_retrieval_v2 import ROOT, WIX, load_cases, score, wix_coverage
 
 BASE = "5+siblings"
@@ -28,7 +27,7 @@ def choose_passages(hits, selector):
     if selector == "6+1":
         return select_answer_evidence(hits, top_k=6)[:7]
     if selector == "7-distinct":
-        return top_k_documents(hits, 7)
+        return select_answer_evidence(hits, selection=selector)
     raise ValueError(f"Unknown selector {selector!r}")
 
 

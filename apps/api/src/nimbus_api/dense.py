@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS
+from nimbus_api.config import AnswerSelection
 from nimbus_api.retrieval import top_k_documents
 
 MODEL = "bge-m3:567m"
@@ -119,8 +120,10 @@ def search_dense_pages(connection, query, persona, limit=ANSWER_PAGES, *, tenant
     return top_k_documents(dense_candidates(connection, query, persona, tenant_id), limit)
 
 
-def select_answer_evidence(hits, top_k=ANSWER_PAGES):
-    """Keep distinct pages, then up to two high-ranking sibling passages."""
+def select_answer_evidence(hits, top_k=ANSWER_PAGES, *, selection: AnswerSelection = "5+siblings"):
+    """Choose the primary pages and how to use the two additional passage slots."""
+    if selection == "7-distinct":
+        return top_k_documents(hits, top_k + 2)
     primary = top_k_documents(hits, top_k)
     seen = {hit["chunk_id"] for hit in primary}
     pages = {hit["source_path"] for hit in primary}
@@ -151,6 +154,14 @@ def select_answer_evidence(hits, top_k=ANSWER_PAGES):
 
 
 def search_answer_evidence(
-    connection, query, persona, *, tenant_id=DEFAULT_TENANT, top_k=ANSWER_PAGES
+    connection,
+    query,
+    persona,
+    *,
+    tenant_id=DEFAULT_TENANT,
+    top_k=ANSWER_PAGES,
+    selection: AnswerSelection = "5+siblings",
 ):
-    return select_answer_evidence(dense_candidates(connection, query, persona, tenant_id), top_k)
+    return select_answer_evidence(
+        dense_candidates(connection, query, persona, tenant_id), top_k, selection=selection
+    )

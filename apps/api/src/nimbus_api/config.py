@@ -19,6 +19,7 @@ load_dotenv(REPOSITORY_ROOT / ".env")
 
 RetrievalMode = Literal["keyword", "dense", "bm25", "hybrid"]
 AnswerPrompt = Literal["grounded-regional", "grounded-public"]
+AnswerSelection = Literal["5+siblings", "7-distinct"]
 TenantTool = Literal["retrieve", "ticket_catalog", "draft_ticket", "assist_ticket", "submit_ticket"]
 Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 
@@ -42,6 +43,8 @@ class RetrievalSettings(ConfigModel):
     search_mode: RetrievalMode
     answer_mode: RetrievalMode
     top_k: int = Field(ge=1, le=20)
+    answer_max_tokens: int = Field(default=240, ge=1)
+    answer_selection: AnswerSelection = "5+siblings"
     weights: RetrievalWeights
 
 

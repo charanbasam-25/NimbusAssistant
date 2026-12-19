@@ -2,6 +2,7 @@
 
 import json
 import re
+from functools import partial
 
 from nimbus_api.access import Persona
 from nimbus_api.config import AnswerPrompt
@@ -83,7 +84,13 @@ def uncited_method_examples(answer, sources):
 
 
 def generate_answer(
-    llm, query, selected, persona: Persona = "guest", *, prompt: AnswerPrompt = "grounded-regional"
+    llm,
+    query,
+    selected,
+    persona: Persona = "guest",
+    *,
+    prompt: AnswerPrompt = "grounded-regional",
+    max_tokens: int | None = None,
 ):
     """Keep the raw masked completion and citation outcome for evaluation."""
     sources = []
@@ -133,7 +140,8 @@ def generate_answer(
                 ),
             },
         ]
-        answer = llm.chat(messages)
+        complete = llm.chat if max_tokens is None else partial(llm.chat, max_tokens=max_tokens)
+        answer = complete(messages)
         usage = dict(getattr(llm, "usage", {}))
         gap = uncited_method_examples(answer, sources)
         if (
@@ -141,7 +149,7 @@ def generate_answer(
             and citation_status(answer, [s["number"] for s in sources], query) == "valid_numbers"
             and getattr(llm, "finish_reason", None) not in {"length", "content_filter"}
         ):
-            answer = llm.chat(
+            answer = complete(
                 [
                     *messages,
                     {"role": "assistant", "content": answer},

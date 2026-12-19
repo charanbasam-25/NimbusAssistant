@@ -83,5 +83,5 @@ class FakeLLM:
     reply: str
     model: str = "fake"
 
-    def chat(self, messages: list[dict[str, str]]) -> str:
+    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
         return self.reply

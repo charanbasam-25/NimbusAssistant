@@ -329,7 +329,9 @@ def answer(
     result = None
     try:
         passages = answer_passages(connection, query, persona, tenant_id, config)
-        result = checked_answer(llm, query, passages, persona, config.prompts.answer)
+        result = checked_answer(
+            llm, query, passages, persona, config.prompts.answer, config.retrieval.answer_max_tokens
+        )
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
@@ -341,7 +343,12 @@ def answer_passages(connection, query, persona, tenant_id, config):
         mode = settings.answer_mode
         if mode == "dense":
             return search_answer_evidence(
-                connection, query, persona, tenant_id=tenant_id, top_k=settings.top_k
+                connection,
+                query,
+                persona,
+                tenant_id=tenant_id,
+                top_k=settings.top_k,
+                selection=settings.answer_selection,
             )
         if mode == "hybrid":
             hits = hybrid_candidates(connection, query, persona, tenant_id, settings.weights)
@@ -353,9 +360,18 @@ def answer_passages(connection, query, persona, tenant_id, config):
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-def checked_answer(llm, query, passages, persona, prompt: AnswerPrompt = "grounded-regional"):
+def checked_answer(
+    llm,
+    query,
+    passages,
+    persona,
+    prompt: AnswerPrompt = "grounded-regional",
+    max_tokens: int | None = None,
+):
     try:
-        result = generate_answer(llm, query, passages, persona, prompt=prompt)
+        result = generate_answer(
+            llm, query, passages, persona, prompt=prompt, max_tokens=max_tokens
+        )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Answer model unavailable") from error
     return {"persona": persona, **public_answer(result)}
@@ -393,7 +409,13 @@ async def stream_answer(
             passages = await run_in_threadpool(retrieve_passages)
             yield stream_event("progress", stage="checking")
             result = await run_in_threadpool(
-                checked_answer, llm, query, passages, persona, config.prompts.answer
+                checked_answer,
+                llm,
+                query,
+                passages,
+                persona,
+                config.prompts.answer,
+                config.retrieval.answer_max_tokens,
             )
             answer_id = await run_in_threadpool(
                 register_answer,

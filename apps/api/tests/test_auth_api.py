@@ -294,7 +294,7 @@ def test_dense_search_and_answer_share_the_verified_scope(client, monkeypatch):
     test_client, _, settings = client
     calls = []
 
-    def dense_search(db, query, persona, limit=5, *, tenant_id, top_k=None):
+    def dense_search(db, query, persona, limit=5, *, tenant_id, top_k=None, selection=None):
         calls.append((query, persona, top_k if top_k is not None else limit, tenant_id))
         return [
             {
@@ -399,8 +399,8 @@ def test_stream_uses_verified_scope_and_only_releases_checked_text(
         "score": 1.0,
     }
 
-    def retrieve(db, query, scope, *, tenant_id, top_k):
-        assert top_k == 5
+    def retrieve(db, query, scope, *, tenant_id, top_k, selection):
+        assert (top_k, selection) == (5, "5+siblings")
         assert tenant_id == "nimbus-cloud"
         assert (db, query, scope) == (connection, "Question for [EMAIL]", persona)
         return [passage]
@@ -581,7 +581,7 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
     monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
 
-    def result(llm, query, passages, persona, prompt):
+    def result(llm, query, passages, persona, prompt, max_tokens):
         return {
             "status": "answered",
             "answer": "Example [1].",
@@ -604,3 +604,76 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
     assert 'nimbus_answer_duration_seconds_count{caller="guest",delivery="stream"}' in metrics.text
     assert 'nimbus_answer_model_tokens_total{delivery="stream",direction="input"}' in metrics.text
     assert "private-metric-canary" not in metrics.text
+
+
+@pytest.mark.parametrize(("tenant", "expected_cap"), [("wix", 768), ("nimbus-cloud", 240)])
+@pytest.mark.parametrize("stream", [False, True])
+def test_tenant_budget_reaches_chat_transport_and_citation_repair(
+    client, monkeypatch, tenant, expected_cap, stream
+):
+    import json
+    from contextlib import nullcontext
+    from io import BytesIO
+
+    from nimbus_api import llm as transport
+
+    test_client, connection, keys = client
+    calls = []
+    token = issue_token(keys, str(uuid4()), "user", "R1", tenant_id=tenant)
+    headers = {"Authorization": f"Bearer {token}"}
+    passages = [
+        {
+            "chunk_id": "one",
+            "source_path": "one.md",
+            "source_url": "synthetic://one",
+            "heading": "First",
+            "content": "General reference.",
+            "score": 0.9,
+        },
+        {
+            "chunk_id": "two",
+            "source_path": "two.md",
+            "source_url": "synthetic://two",
+            "heading": "Second",
+            "content": "Call node.scrollIntoView() to scroll.",
+            "score": 0.8,
+        },
+    ]
+
+    def retrieve(db, query, persona, *, tenant_id, top_k, selection):
+        assert (tenant_id, top_k, selection) == (tenant, 5, "5+siblings")
+        return passages
+
+    def provider(request, *, timeout):
+        calls.append(json.loads(request.data))
+        citation = 1 if len(calls) == 1 else 2
+        return BytesIO(
+            json.dumps(
+                {
+                    "choices": [
+                        {
+                            "message": {"content": f"Call node.scrollIntoView() [{citation}]."},
+                            "finish_reason": "stop",
+                        }
+                    ],
+                }
+            ).encode()
+        )
+
+    monkeypatch.setattr(transport, "urlopen", provider)
+    monkeypatch.setattr(main, "search_answer_evidence", retrieve)
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+    monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
+    monkeypatch.setitem(
+        main.app.dependency_overrides,
+        transport.ChatLLM.from_env,
+        lambda: transport.ChatLLM("fake", "http://fixture.invalid/v1", ""),
+    )
+
+    url = "/v1/answers/stream" if stream else "/v1/answers"
+    response = test_client.post(url, json={"query": "How do I scroll to a node?"}, headers=headers)
+    assert response.status_code == 200
+    result = json.loads(response.text.splitlines()[-1]) if stream else response.json()
+    assert result["status"] == "answered"
+    assert [request["max_tokens"] for request in calls] == [expected_cap, expected_cap]
+    assert calls[1]["messages"][-2]["content"].endswith("[1].")
