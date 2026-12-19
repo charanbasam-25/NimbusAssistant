@@ -9,11 +9,16 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M1.7 · Add BM25 and weighted hybrid serving search, with tenant-aware ranking
-and a shared response shape. [Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
+M1.8 · Build the v2 retrieval evaluator with per-question results for
+Wix expert and simulated cases and the held-out TechQA set.
+[Task list](TASKS.md#m1--wixqa-corpus-tenant-hooks-hybrid-baseline)
 
 ## Done in v2
 
+- M1.7 complete. BM25 and weighted hybrid search apply tenant scope before
+  ranking and return the shared retrieval shape. Live Wix checks returned
+  five hits in each mode, zero Wix hits as guest, and confirmed BM25 used its
+  GIN index. 302 unit and 11 integration tests passed.
 - M1.6 complete. Imported 6,221 Wix articles and embedded 9,434 eligible passages.
   Four passages were excluded by the guardrail, leaving 6,220 articles with
   embeddings. The repeat import made zero model calls. Signed Wix keyword and

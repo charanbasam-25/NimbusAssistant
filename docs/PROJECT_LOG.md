@@ -1192,3 +1192,8 @@ review in the report. No labels were changed.
 - Imported 6,221 articles and embedded all 9,434 eligible passages. Four passages, including one entire article, remain flagged. [Run evidence](../evals/reports/wixqa-m16-import-2026-12-19.json)
 - Fixed a legacy re-import test fixture that omitted the tenant parameter required by the shared chunk upsert.
 - Ran `PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python evals/ingest_wixqa.py` twice. The repeat made zero model calls. `make test` passed 297 and `make test-int` passed 11.
+
+### 2026-12-19 — Nimbus v2 M1.7 serving retrieval
+
+- Added indexed BM25 and [weighted RRF](adr/006-corpus-and-tenancy.md#tenant-configuration). Tenant, audience, region, and flag filters apply before scoring.
+- Focused checks passed 34 tests. `make test` passed 302 and `make test-int` passed 11. The live Wix checks confirmed a common result shape, GIN index use, and no guest Wix results.

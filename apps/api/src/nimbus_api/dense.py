@@ -68,11 +68,14 @@ def search_vector(connection, question, limit, spec):
             """WITH visible AS MATERIALIZED (
                    SELECT d.source_path, d.source_url, d.audience, d.region,
                           c.id::text AS chunk_id, d.id::text AS document_id, c.heading,
-                          c.ordinal, c.content, c.embedding, c.embedding_spec
+                          c.ordinal, c.content, c.embedding, c.embedding_spec, d.title, d.source_commit,
+                          c.embedding_input, c.content_hash, c.processing
                    FROM chunks c JOIN documents d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
                    WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s)
                      AND d.tenant_id = %s
                ) SELECT source_path, source_url, document_id, chunk_id, heading, content,
+                    ordinal, title, source_commit, embedding_input, content_hash, embedding_spec,
+                    processing,
                     embedding <=> %s::vector AS distance,
                     json_build_object('audience', audience, 'region', region) AS classification,
                     bool_and(embedding IS NOT NULL AND embedding_spec IS NOT DISTINCT FROM %s)

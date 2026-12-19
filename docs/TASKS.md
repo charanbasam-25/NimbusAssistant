@@ -70,7 +70,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
   - **Done:**
     - The mapping test passes on 3 fixture rows.
     - A full import of 6,221 articles prints a counts report.
-- [ ] **M1.7 BM25 and hybrid search in serving**
+- [x] **M1.7 BM25 and hybrid search in serving**
   - **Goal:**
     - Add a `tsvector` column and GIN index (migration).
     - Add retrieval modes `dense`, `bm25` and `hybrid`, using weighted RRF with weights from the tenant config.

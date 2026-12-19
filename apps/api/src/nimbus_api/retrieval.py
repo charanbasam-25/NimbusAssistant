@@ -110,3 +110,85 @@ def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, An
             if len(documents) == k:
                 break
     return documents
+
+
+def search_bm25(connection, query, persona, limit=20, *, tenant_id=DEFAULT_TENANT):
+    """Rank indexed matches using statistics from the same visible corpus."""
+    from psycopg.rows import dict_row
+
+    audiences, regions = PERSONA_ACCESS[persona]
+    with connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute(
+            """
+            WITH terms AS MATERIALIZED (
+                SELECT lexemes, (
+                    SELECT string_agg(quote_literal(term), ' | ')::tsquery
+                    FROM unnest(lexemes) AS term
+                ) AS query
+                FROM (SELECT tsvector_to_array(to_tsvector('english', %s)) AS lexemes) parsed
+            ), scope AS MATERIALIZED (
+                SELECT id, tenant_id FROM documents
+                WHERE tenant_id = %s AND audience = ANY(%s) AND region = ANY(%s)
+            ), corpus AS (
+                SELECT count(*) AS n, avg(token_count) AS avg_len
+                FROM chunks c JOIN scope d ON c.document_id = d.id AND c.tenant_id = d.tenant_id
+                WHERE NOT c.flagged AND (SELECT query IS NOT NULL FROM terms)
+            ), matches AS (
+                SELECT c.id, c.token_count, w.lexeme,
+                       cardinality(w.positions) + cardinality(array_positions(w.weights, 'A')) AS tf,
+                       count(*) OVER (PARTITION BY w.lexeme) AS df
+                FROM chunks c JOIN scope d ON c.document_id = d.id AND c.tenant_id = d.tenant_id
+                CROSS JOIN LATERAL unnest(c.bm25_text) AS w
+                WHERE NOT c.flagged AND c.bm25_text @@ (SELECT query FROM terms)
+                  AND w.lexeme = ANY(ARRAY(SELECT unnest(lexemes) FROM terms))
+            ), scores AS (
+                SELECT id, sum(ln(1 + (n - df + 0.5) / (df + 0.5))
+                       * (tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * token_count / avg_len))) AS rank
+                FROM matches CROSS JOIN corpus GROUP BY id
+            )
+            SELECT c.id::text AS chunk_id, d.id::text AS document_id, c.ordinal, c.heading,
+                   c.content, d.source_url, d.source_path, d.title, d.source_commit,
+                   c.embedding_input, c.content_hash, c.embedding_spec, c.processing,
+                   scores.rank::float8 AS score,
+                   json_build_object('audience', d.audience, 'region', d.region) AS classification
+            FROM scores JOIN chunks c ON c.id = scores.id
+            JOIN documents d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
+            ORDER BY scores.rank DESC, d.source_path, c.ordinal, c.id LIMIT %s
+            """,
+            (query, tenant_id, audiences, regions, limit),
+        )
+        return cursor.fetchall()
+
+
+RETRIEVAL_FIELDS = (
+    "chunk_id",
+    "document_id",
+    "ordinal",
+    "heading",
+    "content",
+    "source_path",
+    "source_url",
+    "title",
+    "source_commit",
+    "source_id",
+    "source_rev",
+    "record_id",
+    "embedding_input",
+    "content_hash",
+    "embedding_spec",
+    "processing",
+    "classification",
+    "score",
+    "distance",
+    "ready",
+)
+
+
+def retrieval_hit(passage):
+    """Give all API rankers the same fields, including optional dense diagnostics."""
+    hit = {field: passage.get(field) for field in RETRIEVAL_FIELDS}
+    path, revision, ordinal = hit["source_path"], hit["source_commit"], hit["ordinal"]
+    hit["source_id"] = path
+    hit["source_rev"] = revision
+    hit["record_id"] = f"{path}@{revision}/{ordinal}" if revision is not None else None
+    return hit

@@ -37,7 +37,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     [
         ("retrieval", "top_k", 0),
         ("retrieval", "top_k", "5"),
-        ("retrieval", "search_mode", "hybrid"),
+        ("retrieval", "search_mode", "unavailable-mode"),
         ("retrieval", "weights", {"dense": 0.8, "bm25": 0.8}),
         ("retrieval", "weights", {"dense": float("nan"), "bm25": 0.5}),
         ("prompts", "answer", "missing-prompt"),

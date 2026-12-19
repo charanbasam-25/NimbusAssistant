@@ -17,7 +17,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 load_dotenv(REPOSITORY_ROOT / ".env")
 
 
-RetrievalMode = Literal["keyword", "dense"]
+RetrievalMode = Literal["keyword", "dense", "bm25", "hybrid"]
 AnswerPrompt = Literal["grounded-regional", "grounded-public"]
 TenantTool = Literal["retrieve", "ticket_catalog", "draft_ticket", "assist_ticket", "submit_ticket"]
 Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]

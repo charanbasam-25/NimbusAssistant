@@ -55,4 +55,7 @@ invalid configuration makes tenant tools unavailable. Nimbus Cloud keeps
 keyword search, dense answer retrieval, five primary pages, regional
 instructions, and the existing ticket catalog. Wix uses the public answer
 profile and enables retrieval only until M3.0 supplies a catalog.
-Hybrid weights are validated now and applied when M1.7 adds hybrid serving.
+Hybrid uses tenant weights to fuse up to 20 passages per active ranker with
+reciprocal rank fusion (constant 60). Both rankers scope candidates first.
+BM25 also computes corpus statistics within that scope. Keyword and dense
+remain the defaults until the Wix retrieval benchmark compares the modes.

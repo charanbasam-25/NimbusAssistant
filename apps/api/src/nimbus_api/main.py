@@ -47,10 +47,11 @@ from nimbus_api.config import (
 from nimbus_api.dense import DenseUnavailable, search_answer_evidence, search_dense_pages
 from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.guardrails import check_input
+from nimbus_api.hybrid import hybrid_candidates
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
-from nimbus_api.retrieval import search_chunks, top_k_documents
+from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
 
 app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0")
 CHAT_DIR = Path(__file__).with_name("web")
@@ -291,11 +292,19 @@ def retrieve(
         settings = enabled_tenant_tool(tenant_id, "retrieve").retrieval
         mode = request.mode if "mode" in request.model_fields_set else settings.search_mode
         limit = request.limit if "limit" in request.model_fields_set else settings.top_k
-        if mode == "dense":
+        if mode in ("dense", "hybrid"):
             query = mask_pii(query).text
-            results = search_dense_pages(connection, query, persona, limit, tenant_id=tenant_id)
+        if mode == "dense":
+            hits = search_dense_pages(connection, query, persona, limit, tenant_id=tenant_id)
+        elif mode == "hybrid":
+            hits = top_k_documents(
+                hybrid_candidates(connection, query, persona, tenant_id, settings.weights), limit
+            )
+        elif mode == "bm25":
+            hits = search_bm25(connection, query, persona, limit, tenant_id=tenant_id)
         else:
-            results = search_chunks(connection, query, persona, limit, tenant_id=tenant_id)
+            hits = search_chunks(connection, query, persona, limit, tenant_id=tenant_id)
+        results = [retrieval_hit(hit) for hit in hits]
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
     except ValueError as error:
@@ -311,7 +320,7 @@ def answer(
     connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ) -> dict[str, Any]:
-    """Use access-scoped dense evidence and release a citation-checked response."""
+    """Use access-scoped evidence and release a citation-checked response."""
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
     tenant_id = tenant_from_claims(claims)
@@ -329,12 +338,17 @@ def answer(
 def answer_passages(connection, query, persona, tenant_id, config):
     settings = config.retrieval
     try:
-        if settings.answer_mode == "keyword":
-            hits = search_chunks(connection, query, persona, limit=20, tenant_id=tenant_id)
-            return top_k_documents(hits, settings.top_k)
-        return search_answer_evidence(
-            connection, query, persona, tenant_id=tenant_id, top_k=settings.top_k
-        )
+        mode = settings.answer_mode
+        if mode == "dense":
+            return search_answer_evidence(
+                connection, query, persona, tenant_id=tenant_id, top_k=settings.top_k
+            )
+        if mode == "hybrid":
+            hits = hybrid_candidates(connection, query, persona, tenant_id, settings.weights)
+        else:
+            ranker = search_bm25 if mode == "bm25" else search_chunks
+            hits = ranker(connection, query, persona, limit=20, tenant_id=tenant_id)
+        return top_k_documents(hits, settings.top_k)
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
