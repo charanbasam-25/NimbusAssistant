@@ -1,0 +1,143 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "development_seed": 19,
+  "selected_policy": "7-distinct",
+  "recommended_depth": 20,
+  "sets": {
+    "development-selection": {
+      "20:5+siblings": {
+        "questions": 200,
+        "recall_at_5": 0.955,
+        "candidate_any_gold": 0.98,
+        "context_any_gold": 0.955,
+        "context_recall": 0.955,
+        "selected_passages": 5.605,
+        "p50_ms": 84.20804102206603,
+        "p95_ms": 90.0293750455603,
+        "sql_p95_ms": 55.005291011184454
+      },
+      "20:6+1": {
+        "questions": 200,
+        "recall_at_5": 0.955,
+        "candidate_any_gold": 0.98,
+        "context_any_gold": 0.96,
+        "context_recall": 0.96,
+        "selected_passages": 6.585,
+        "p50_ms": 84.20174900675192,
+        "p95_ms": 90.0187500519678,
+        "sql_p95_ms": 55.005291011184454
+      },
+      "20:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.955,
+        "candidate_any_gold": 0.98,
+        "context_any_gold": 0.965,
+        "context_recall": 0.965,
+        "selected_passages": 7.0,
+        "p50_ms": 84.19916604179889,
+        "p95_ms": 90.01445805188268,
+        "sql_p95_ms": 55.005291011184454
+      }
+    },
+    "development-depth": {
+      "20:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.955,
+        "candidate_any_gold": 0.98,
+        "context_any_gold": 0.965,
+        "context_recall": 0.965,
+        "selected_passages": 7.0,
+        "p50_ms": 84.62729095481336,
+        "p95_ms": 89.35458201449364,
+        "sql_p95_ms": 54.976124956738204
+      },
+      "40:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.955,
+        "candidate_any_gold": 0.985,
+        "context_any_gold": 0.965,
+        "context_recall": 0.965,
+        "selected_passages": 7.0,
+        "p50_ms": 84.99470789683983,
+        "p95_ms": 89.88974906969815,
+        "sql_p95_ms": 54.837249976117164
+      }
+    },
+    "simulated": {
+      "20:5+siblings": {
+        "questions": 200,
+        "recall_at_5": 0.5933333333333334,
+        "candidate_any_gold": 0.835,
+        "context_any_gold": 0.625,
+        "context_recall": 0.5933333333333334,
+        "selected_passages": 5.52,
+        "p50_ms": 95.03249998670071,
+        "p95_ms": 101.41466604545712,
+        "sql_p95_ms": 56.962666974868625
+      },
+      "20:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.5933333333333334,
+        "candidate_any_gold": 0.835,
+        "context_any_gold": 0.69,
+        "context_recall": 0.6558333333333333,
+        "selected_passages": 7.0,
+        "p50_ms": 95.02387495012954,
+        "p95_ms": 101.40491701895371,
+        "sql_p95_ms": 56.962666974868625
+      },
+      "40:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.5933333333333334,
+        "candidate_any_gold": 0.93,
+        "context_any_gold": 0.69,
+        "context_recall": 0.6558333333333333,
+        "selected_passages": 7.0,
+        "p50_ms": 95.51104198908433,
+        "p95_ms": 102.1330829244107,
+        "sql_p95_ms": 57.50220798654482
+      }
+    },
+    "expert": {
+      "20:5+siblings": {
+        "questions": 200,
+        "recall_at_5": 0.6516666666666667,
+        "candidate_any_gold": 0.9,
+        "context_any_gold": 0.705,
+        "context_recall": 0.6516666666666667,
+        "selected_passages": 5.49,
+        "p50_ms": 97.47970901662484,
+        "p95_ms": 108.93516591750085,
+        "sql_p95_ms": 58.938292029779404
+      },
+      "20:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.6516666666666667,
+        "candidate_any_gold": 0.9,
+        "context_any_gold": 0.79,
+        "context_recall": 0.7341666666666667,
+        "selected_passages": 7.0,
+        "p50_ms": 97.46274998178706,
+        "p95_ms": 108.91945793991908,
+        "sql_p95_ms": 58.938292029779404
+      },
+      "40:7-distinct": {
+        "questions": 200,
+        "recall_at_5": 0.6516666666666667,
+        "candidate_any_gold": 0.94,
+        "context_any_gold": 0.79,
+        "context_recall": 0.7341666666666667,
+        "selected_passages": 7.0,
+        "p50_ms": 98.02170901093632,
+        "p95_ms": 109.49395899660885,
+        "sql_p95_ms": 59.259041969198734
+      }
+    }
+  }
+}

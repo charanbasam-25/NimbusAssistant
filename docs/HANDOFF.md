@@ -9,13 +9,16 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-**M1 follow-up · Improve the Wix direct baseline before M2.1.** Test passage
-selection and deeper dense search on development cases. Compare Recall@5, gold
-article coverage in selected context, and p95 retrieval latency against the
-frozen expert baseline. Test the completion limit separately with fixed evidence.
+**M1 follow-up · Test a larger completion budget with fixed evidence.**
+Depth 20 stays the retrieval baseline. Seven distinct articles is the selection
+challenger for a separate answer-quality comparison before M2.1.
 [Task list](TASKS.md#m1-follow-up--wix-baseline-improvements)
 
 ## Done in v2
+
+- Wix passage selection raised expert context recall from 65.17% to 73.42%
+  at comparable retrieval p95. Depth 40 found eight more gold candidate
+  matches but did not improve selected context. [Selection and latency evidence](../evals/reports/wix-selection-2026-12-19.md)
 
 - M1.9 complete. Dense answered 97 of 200 Wix expert questions. The release
   check withheld 103, including 99 incomplete completions at 240 tokens.

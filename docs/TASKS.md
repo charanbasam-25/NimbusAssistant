@@ -102,7 +102,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
 
 ### M1 follow-up · Wix baseline improvements
 
-- [ ] Test passage selection and dense candidate depth on development questions.
+- [x] Test passage selection and dense candidate depth on development questions.
   Report Recall@5, gold coverage in selected context, and p95 retrieval latency.
   Use the frozen expert questions for regression verification after tuning.
 - [ ] Test a larger answer completion budget with fixed evidence. Compare release

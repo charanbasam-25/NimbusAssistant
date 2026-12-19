@@ -24,6 +24,7 @@ WIX = "Wix/WixQA"
 TECHQA = "nvidia/TechQA-RAG-Eval"
 COHORTS = {
     "expert": (WIX, "wixqa_expertwritten/test.jsonl", "expert"),
+    "synthetic": (WIX, "wixqa_synthetic/test.jsonl", "LLM-labelled"),
     "simulated": (WIX, "wixqa_simulated/test.jsonl", "upstream-unreviewed"),
     "techqa": (TECHQA, "train.json", "upstream-unreviewed"),
 }

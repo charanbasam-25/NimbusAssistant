@@ -61,8 +61,10 @@ def embed(inputs):
     return vectors
 
 
-def search_vector(connection, question, limit, spec):
+def search_vector(connection, question, limit, spec, *, query_vector=None):
     audiences, regions = PERSONA_ACCESS[question["persona"]]
+    if query_vector is None:
+        query_vector = embed([question["query"]])[0]
     with connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             """WITH visible AS MATERIALIZED (
@@ -85,7 +87,7 @@ def search_vector(connection, question, limit, spec):
                 audiences,
                 regions,
                 question.get("tenant_id", DEFAULT_TENANT),
-                str(embed([question["query"]])[0]),
+                str(query_vector),
                 Jsonb(spec),
                 limit,
             ),

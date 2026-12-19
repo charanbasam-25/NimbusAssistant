@@ -1212,3 +1212,8 @@ review in the report. No labels were changed.
 ### 2026-12-19 — Nimbus v2 sequencing
 
 - Moved the Wix recall and completion budget checks ahead of M2.1 so the agent comparison starts from a measured direct baseline. [M1 follow-up](TASKS.md#m1-follow-up--wix-baseline-improvements)
+
+### 2026-12-19 — Wix retrieval follow-up
+
+- Seven distinct articles improved expert context recall from 65.17% to 73.42%. Depth 40 added eight expert candidate matches without improving selected context. [Evidence](../evals/reports/wix-selection-2026-12-19.md)
+- Kept the indexed chunks and serving defaults. Passed 18 focused, 324 unit, and 12 integration tests.
