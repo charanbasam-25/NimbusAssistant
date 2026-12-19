@@ -7,6 +7,8 @@ when it is published and link its evidence.
 
 The React capstone review has no open checklist items.
 
+- [ ] **V2 M1 follow-up.** Improve [Wix retrieval and answer quality](TASKS.md#m1-follow-up--wix-baseline-improvements) before M2.1.
+
 ## Resolved
 
 - [x] **V2 M1.9.** Published the [200-question Wix answer baseline and failure triage](../evals/reports/m1-baseline.md).

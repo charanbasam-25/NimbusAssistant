@@ -1208,3 +1208,7 @@ review in the report. No labels were changed.
 - Ran dense retrieval and hosted generation on all 200 expert cases. Released 97. Of 103 withheld answers, 99 were incomplete at the 240-token cap.
 - Graded released answers locally with frozen v4. It passed 87 of 95 usable verdicts. [Baseline and failure triage](../evals/reports/m1-baseline.md)
 - Verified all 200 candidate lists against M1.8. Ten focused, 319 unit, and 12 integration tests passed.
+
+### 2026-12-19 — Nimbus v2 sequencing
+
+- Moved the Wix recall and completion budget checks ahead of M2.1 so the agent comparison starts from a measured direct baseline. [M1 follow-up](TASKS.md#m1-follow-up--wix-baseline-improvements)

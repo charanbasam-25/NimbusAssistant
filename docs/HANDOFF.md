@@ -9,9 +9,11 @@ checkout. The published `v1-capstone` tag points to that commit.
 
 ## Next step
 
-M2.1 · Build the graph skeleton. Before using agent scores to claim an
-improvement, measure how a larger completion budget affects the direct baseline.
-[Task list](TASKS.md#m2--router-and-research-agent)
+**M1 follow-up · Improve the Wix direct baseline before M2.1.** Test passage
+selection and deeper dense search on development cases. Compare Recall@5, gold
+article coverage in selected context, and p95 retrieval latency against the
+frozen expert baseline. Test the completion limit separately with fixed evidence.
+[Task list](TASKS.md#m1-follow-up--wix-baseline-improvements)
 
 ## Done in v2
 

@@ -100,6 +100,16 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - The report has numbers split by provenance and the failure triage.
     - The README has a "v2 baseline" section.
 
+### M1 follow-up · Wix baseline improvements
+
+- [ ] Test passage selection and dense candidate depth on development questions.
+  Report Recall@5, gold coverage in selected context, and p95 retrieval latency.
+  Use the frozen expert questions for regression verification after tuning.
+- [ ] Test a larger answer completion budget with fixed evidence. Compare release
+  rate, citation quality, latency, and token cost with the 240-token baseline.
+- Record the direct baseline decision before starting M2.1. Keep the original
+  benchmark as the comparison point.
+
 ## M2 · Router and research agent
 
 - [ ] **M2.1 Graph skeleton**
