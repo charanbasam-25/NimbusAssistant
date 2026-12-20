@@ -7,7 +7,14 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-Complete fresh Wix human review and verify postings freshness and access isolation before promoting a serving change or moving to M2.1. [Review packet](WIX_FRESH_REVIEW.md)
+Before M2.1, complete [fresh Wix human review](WIX_FRESH_REVIEW.md) to
+decide whether to promote score fusion.
+
+The BM25 freshness gate passed. Migration 0013 adds scoped refresh with a
+live fallback. Separate-connection writes, signed tenant isolation, and
+top-five parity passed. Versioned postings measured 150.5 ms p95 at one
+request and 168.0 ms at four concurrent requests. The serving lookup is
+opt-in. [Verification and setup](../evals/reports/wix-bm25-refresh.md)
 
 The 200-case expert replay, 48 paired answers, full-corpus encoder comparison, and single/concurrent score-fusion latency checks finished. [Results and per-case evidence](../evals/reports/wix-m1-verification/README.md)
 

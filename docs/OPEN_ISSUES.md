@@ -3,9 +3,11 @@ The December 11, 2026 rubric review used commit 0dc048d. Tick a fix
 when it is published and link its evidence.
 Open
 The React capstone review has no open checklist items.
-- [ ] Verify score fusion on the fresh Wix human-review set and validate postings freshness and access isolation before M2.1. [Experiment plan](WIX_RETRIEVAL_PLAN.md)
+- [ ] Verify score fusion on the fresh Wix human-review set before M2.1. [Review packet](WIX_FRESH_REVIEW.md)
 - [ ] Run the separate `/nimbus-review` review when available.
 Resolved
+- [x] Passed the BM25 freshness gate with versioned refresh, live fallback, signed isolation, and warm latency verification. [Evidence](../evals/reports/wix-bm25-refresh.md)
+- [x] Tested postings freshness and public Wix scope. Rebuilds restored score parity, and the static snapshot failed freshness after mutations. [Evidence](WIX_RETRIEVAL_PLAN.md#postings-freshness-and-access-verification)
 - [x] Finished the M1.17 expert replay and paired grading. [Results](../evals/reports/wix-m1-verification/README.md)
 - [x] Measured score fusion, postings latency, and the full-corpus encoder comparison. [Results](../evals/reports/wix-m1-verification/README.md)
 - [x] V2 M1.16. Required explicit tenant IDs and verified the Wix hybrid search default. [Tenant rules](adr/006-corpus-and-tenancy.md#explicit-tenant-writes)

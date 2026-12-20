@@ -1,9 +1,11 @@
 """PostgreSQL full-text search used as Nimbus's first retrieval baseline."""
 
+import os
 from typing import Any, Literal
 
 import psycopg
 
+from nimbus_api import bm25_postings
 from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS, Persona
 
 QueryMode = Literal["and", "or"]
@@ -114,6 +116,11 @@ def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, An
 
 def search_bm25(connection, query, persona, limit=20, *, tenant_id=DEFAULT_TENANT):
     """Rank indexed matches using statistics from the same visible corpus."""
+    if tenant_id == bm25_postings.TENANT and os.getenv("WIX_BM25_POSTINGS_ENABLED") == "1":
+        hits = bm25_postings.lookup(connection, query, persona, limit)
+        if hits is not None:
+            return hits
+
     from psycopg.rows import dict_row
 
     audiences, regions = PERSONA_ACCESS[persona]

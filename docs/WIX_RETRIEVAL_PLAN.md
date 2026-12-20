@@ -132,3 +132,33 @@ comparison, with only a small latency increment there.
 
 Keep the expert replay as a fixed baseline. Review the retrieval promotion
 gate before starting M2.1. [Draft human-review packet](WIX_FRESH_REVIEW.md)
+
+## Postings freshness and access verification
+
+Seven PostgreSQL cases exercised the real prototype SQL with temporary
+fixtures that use the serving schema and generated search fields. Inserts
+and text edits exposed stale matches and missing new ones. Deletion, flags,
+audience changes, region changes, and tenant moves excluded the changed row
+when visible to the lookup transaction, while scores for remaining rows
+still used the old corpus statistics. Rebuilding restored result order and
+score parity with live BM25. Same-term rows from another tenant and restricted
+Wix rows affected neither returned IDs nor scores. The prototype lookup
+accepts a query within a fixed public Wix scope. The signed-tenant API tests
+exercise the existing serving path.
+
+The 16 focused tests passed. The current prototype remains an evaluation
+snapshot. A serving implementation needs an atomic, versioned refresh and
+live BM25 fallback whenever the snapshot does not match the authorized corpus
+revision. Recheck the active tenant and document visibility in the request
+transaction. Test committed changes from a separate connection, including a
+request during refresh, before enabling the lookup. Retest rank parity and
+latency with that guard in place.
+
+```sh
+PYTHONPATH=apps/api/src:evals apps/api/.venv/bin/python -m pytest -q -o addopts=   evals/test_profile_wix_bm25.py apps/api/tests/test_tenant_isolation.py   evals/test_compare_wix_article_fusion.py --tb=short
+```
+
+Migration 0013 closes the freshness gate for the opt-in serving lookup.
+Committed writes and refresh races use live fallback until publication.
+Signed tenant and region tests and the warm latency gate passed.
+[Versioned refresh results and setup](../evals/reports/wix-bm25-refresh.md)

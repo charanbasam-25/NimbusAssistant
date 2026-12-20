@@ -1262,3 +1262,12 @@ review in the report. No labels were changed.
 
 - Finished the expert replay, paired answer grading, encoder comparison, and matched score-fusion timings. [Metrics and per-case evidence](../evals/reports/wix-m1-verification/README.md)
 - Kept current hybrid in serving pending fresh human review and postings freshness and access-isolation checks. All 368 unit tests passed.
+
+### 2026-12-20 — Wix BM25 postings freshness and isolation
+
+- Verified scoped result and score isolation. Inserts, edits, and access changes exposed stale terms or statistics until rebuild. All 16 focused tests passed. [Checks and next gate](WIX_RETRIEVAL_PLAN.md#postings-freshness-and-access-verification)
+
+### 2026-12-20 — Versioned Wix BM25 refresh
+
+- Added scoped postings publication and live fallback after Wix corpus writes. Verified a concurrent-write abort and signed tenant/region isolation. Passed 22 focused and 394 total tests.
+- Matched live BM25’s fused top five in all 96 paired comparisons. Warm retrieval p95 was 150.5 ms at one request and 168.0 ms at four. [Evidence and opt-in setup](../evals/reports/wix-bm25-refresh.md)
