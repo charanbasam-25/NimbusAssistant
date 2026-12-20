@@ -7,18 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M2.1 graph skeleton is next. Current chunk-level hybrid remains the Wix
-serving ranker. The fresh review tied at 14/14 per ranker using shared
-owner labels for A and B. WXR-08 and WXR-10 were excluded.
-[Review results and labels](../evals/reports/wix-fresh-human-review.md)
-
-The BM25 freshness gate passed. Migration 0013 adds scoped refresh with a
-live fallback. Separate-connection writes, signed tenant isolation, and
-top-five parity passed. Versioned postings measured 150.5 ms p95 at one
-request and 168.0 ms at four concurrent requests. The serving lookup is
-opt-in. [Verification and setup](../evals/reports/wix-bm25-refresh.md)
-
-The 200-case expert replay, 48 paired answers, full-corpus encoder comparison, and single/concurrent score-fusion latency checks finished. [Results and per-case evidence](../evals/reports/wix-m1-verification/README.md)
+Review the 44 locked Wix answers independently, then compare owner labels with the repaired judge before M2.1.
+Wix answers now select article-score fusion locally. Locked Recall@5 rose from 81.25% to 87.50%, with 182.8 ms p95 at four concurrent requests and zero observed scope violations.
+[Locked packet](WIX_HOLDOUT_V2.md) · [Metrics and expert judge retry](../evals/reports/wix-holdout-v2/README.md)
 
 ## Done in v2
 

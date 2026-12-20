@@ -1,0 +1,20 @@
+{
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "sha256": "ac886f78564b93675e99ed1ef0beb9c69e70e695ca5cca530eb29a47bd8dbe13",
+  "cases": 44,
+  "answerable": 40,
+  "declines": 4,
+  "new_article_ids": 29,
+  "customer_worded": 7,
+  "request_cases": 6,
+  "exact_overlap": 0,
+  "tuning_gold_overlap": 0,
+  "retained_cases_with_prior_gold": [
+    "WXR-01",
+    "WXR-02",
+    "WXR-03",
+    "WXR-07",
+    "WXR-09"
+  ],
+  "max_tuning_token_jaccard": 0.429
+}

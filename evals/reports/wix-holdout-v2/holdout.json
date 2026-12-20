@@ -1,0 +1,37 @@
+{
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "embedding": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "settings": {
+    "search_mode": "hybrid",
+    "answer_mode": "hybrid",
+    "top_k": 5,
+    "answer_max_tokens": 768,
+    "hybrid_candidate_depth": 40,
+    "answer_selection": "5+siblings",
+    "weights": {
+      "dense": 0.5,
+      "bm25": 0.5
+    }
+  },
+  "holdout_sha256": "ac886f78564b93675e99ed1ef0beb9c69e70e695ca5cca530eb29a47bd8dbe13",
+  "cases": 40,
+  "scope_violations": 0,
+  "metrics": {
+    "dense": {
+      "recall_at_5": 0.8125,
+      "mrr": 0.6856718500797447,
+      "ndcg_at_10": 0.7185295917754051,
+      "p95_ms": 530.1315819997399
+    },
+    "hybrid-article-score": {
+      "recall_at_5": 0.875,
+      "mrr": 0.675,
+      "ndcg_at_10": 0.7438098404437178,
+      "p95_ms": 553.52579099781
+    }
+  }
+}
