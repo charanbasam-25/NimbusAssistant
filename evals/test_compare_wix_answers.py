@@ -67,3 +67,19 @@ def test_summary_keeps_withheld_and_invalid_out_of_quality_denominator():
         1,
         1,
     )
+
+
+def test_ranking_challenger_reorders_primary_articles_without_dropping_passages():
+    from compare_wix_answers import reorder_article_heads
+
+    hits = [
+        {"source_path": source, "chunk_id": chunk}
+        for source, chunk in (
+            ("first", "a"),
+            ("first", "b"),
+            ("second", "c"),
+            ("third", "d"),
+        )
+    ]
+    ordered = reorder_article_heads(hits, ["third", "first", "second"], 2)
+    assert [hit["chunk_id"] for hit in ordered] == ["d", "a", "b", "c"]

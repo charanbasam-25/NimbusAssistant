@@ -1253,3 +1253,12 @@ review in the report. No labels were changed.
 - Removed eight database tenant defaults and made remaining writes explicit. Set Wix search to the verified hybrid configuration. [Tenant rules](adr/006-corpus-and-tenancy.md#explicit-tenant-writes)
 - Updated the legacy import fixture to include required front matter after the focused run caught the omission.
 - Passed 98 focused, 359 unit, and 16 integration tests. The migration round trip preserved row counts, and signed Wix default search matched explicit hybrid.
+
+### 2026-12-20 — Wix recall and latency diagnosis
+
+- Paired the Wix expert ranks. All 32 gold results demoted from the top five remained in the top 20. Prioritize article-level fusion and timed dense controls before M2.1. [Plan and case evidence](WIX_RETRIEVAL_PLAN.md)
+
+### 2026-12-20 — Wix M1 benchmark verification
+
+- Finished the expert replay, paired answer grading, encoder comparison, and matched score-fusion timings. [Metrics and per-case evidence](../evals/reports/wix-m1-verification/README.md)
+- Kept current hybrid in serving pending fresh human review and postings freshness and access-isolation checks. All 368 unit tests passed.

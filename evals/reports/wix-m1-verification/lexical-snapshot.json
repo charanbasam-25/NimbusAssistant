@@ -1,0 +1,15 @@
+{
+  "wix_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "temporary_tables": {
+    "wix_eval_postings": {
+      "build_ms": 1190.77083398588,
+      "rows": 712979,
+      "bytes": 50126848
+    },
+    "wix_eval_scored": {
+      "build_ms": 7344.841250043828,
+      "rows": 712979,
+      "bytes": 55894016
+    }
+  }
+}

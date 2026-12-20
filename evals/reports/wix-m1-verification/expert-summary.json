@@ -1,0 +1,81 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "file": "wixqa_expertwritten/test.jsonl",
+  "label_tier": "expert",
+  "tenant": "wix",
+  "persona": "R1",
+  "answer_model": "gpt-4.1-mini-2025-04-14",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "judge": {
+    "pass": 147,
+    "invalid": 43,
+    "fail": 6,
+    "not_applicable": 4
+  },
+  "profile": "direct-tuned",
+  "retrieval_settings": {
+    "search_mode": "hybrid",
+    "answer_mode": "hybrid",
+    "top_k": 5,
+    "answer_max_tokens": 768,
+    "hybrid_candidate_depth": 40,
+    "answer_selection": "5+siblings",
+    "weights": {
+      "dense": 0.5,
+      "bm25": 0.5
+    }
+  },
+  "prompt": "grounded-public",
+  "answer_workers": 4,
+  "judge_workers": 4,
+  "questions": 200,
+  "answer_status": {
+    "answered": 196,
+    "withheld": 4
+  },
+  "answer_details": {
+    "valid_numbers": 196,
+    "missing": 4
+  },
+  "triage": {
+    "gold_cited_and_judge_pass": 96,
+    "judge_invalid": 32,
+    "no_gold_citation": 7,
+    "no_gold_in_selected": 41,
+    "no_gold_in_candidates": 17,
+    "judge_fail": 4,
+    "withheld": 3
+  },
+  "judge_scored": 153,
+  "faithfulness_among_graded": 0.9607843137254902,
+  "answer_usage": {
+    "prompt_tokens": 552212,
+    "completion_tokens": 49790,
+    "total_tokens": 602002,
+    "cached_prompt_tokens": 0
+  },
+  "judge_usage": {
+    "prompt_tokens": 470325,
+    "completion_tokens": 103315,
+    "total_tokens": 573640,
+    "cached_prompt_tokens": 124631
+  },
+  "queries_with_any_gold_selected": 142,
+  "queries_with_any_gold_cited": 132,
+  "queries_with_all_gold_cited": 106,
+  "retrieval": {
+    "recall_at_5": 0.6433333333333333,
+    "mrr": 0.48508632084289977,
+    "ndcg_at_10": 0.5468552259222167
+  },
+  "judge_model": {
+    "model": "qwen2.5:7b",
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "rubric": "faithfulness-v4"
+  }
+}

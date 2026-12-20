@@ -1,0 +1,89 @@
+{
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "seed": 29,
+  "case_ids": [
+    "simulated:141",
+    "simulated:20",
+    "simulated:89",
+    "simulated:154",
+    "simulated:156",
+    "simulated:74",
+    "simulated:23",
+    "simulated:131",
+    "simulated:198",
+    "simulated:101",
+    "simulated:107",
+    "simulated:5",
+    "simulated:9",
+    "simulated:27",
+    "simulated:114",
+    "simulated:167",
+    "simulated:58",
+    "simulated:90",
+    "simulated:22",
+    "simulated:128",
+    "simulated:85",
+    "simulated:196",
+    "simulated:139",
+    "simulated:108"
+  ],
+  "arms": {
+    "chunk-40": [
+      768,
+      "chunk-40"
+    ],
+    "article-score-60": [
+      768,
+      "article-score-60"
+    ]
+  },
+  "cohort": "simulated",
+  "embedding_model": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "answer_model": "gpt-4.1-mini-2025-04-14",
+  "judge_model": {
+    "model": "qwen2.5:7b",
+    "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e"
+  },
+  "quality_version": "wix-paired-quality-v1",
+  "generation_workers": 3,
+  "retrieval_challenger": "article-score-60",
+  "judge_port": 11435,
+  "results": {
+    "chunk-40": {
+      "questions": 24,
+      "released": 21,
+      "release_rate": 0.875,
+      "incomplete": 0,
+      "quality_pass": 12,
+      "quality_scored": 21,
+      "judge_invalid": 0,
+      "faithful": 12,
+      "complete": 16,
+      "released_citing_gold": 12,
+      "mean_input_passages": 5.666666666666667,
+      "generation_p50_ms": 3256.02087500738,
+      "generation_p95_ms": 5052.440083003603,
+      "estimated_usd": 0.033741600000000004
+    },
+    "article-score-60": {
+      "questions": 24,
+      "released": 22,
+      "release_rate": 0.9166666666666666,
+      "incomplete": 0,
+      "quality_pass": 14,
+      "quality_scored": 22,
+      "judge_invalid": 0,
+      "faithful": 14,
+      "complete": 18,
+      "released_citing_gold": 14,
+      "mean_input_passages": 5.0,
+      "generation_p50_ms": 3110.1449169800617,
+      "generation_p95_ms": 4396.6071250033565,
+      "estimated_usd": 0.0306848
+    }
+  }
+}

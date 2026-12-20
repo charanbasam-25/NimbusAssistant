@@ -68,3 +68,73 @@ def test_checkpoint_is_private_and_reuses_existing_rows(tmp_path):
         [("case", "case")],
         lambda _: pytest.fail("Already saved"),
     ) == [{"question_id": "case"}]
+
+
+@pytest.mark.parametrize(
+    ("profile", "expected_cap", "expected_depth"),
+    [("v1-direct-frozen", None, 20), ("direct-tuned", 768, 40)],
+)
+def test_replay_profiles_use_distinct_retrieval_and_budget(
+    monkeypatch, profile, expected_cap, expected_depth
+):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    import run_wix_answers_v2 as replay
+    from run_retrieval_v2 import Case
+
+    passage = {
+        "chunk_id": "chunk",
+        "source_path": "gold",
+        "source_url": "synthetic://fixture",
+        "heading": None,
+        "content": "Fixture source.",
+        "score": 0.8,
+    }
+    calls = []
+
+    def dense(db, query, persona, tenant):
+        assert tenant == "wix"
+        calls.append(20)
+        return [passage]
+
+    def hybrid(db, query, persona, tenant, weights, *, depth):
+        assert tenant == "wix" and weights.dense == weights.bm25 == 0.5
+        calls.append(depth)
+        return [passage]
+
+    def answer(model, query, selected, persona, *, prompt, max_tokens):
+        assert selected == [passage] and max_tokens == expected_cap
+        return {
+            "answer": "Fixture [1].",
+            "sources": [{"number": 1, **passage}],
+            "citation_status": "valid_numbers",
+            "prompt_version": "fixture",
+            "model": "fixture",
+            "usage": {},
+        }
+
+    monkeypatch.setattr(replay.psycopg, "connect", lambda _: nullcontext(object()))
+    monkeypatch.setattr(replay, "database_url", lambda: "fixture")
+    monkeypatch.setattr(replay, "dense_candidates", dense)
+    monkeypatch.setattr(replay, "hybrid_candidates", hybrid)
+    monkeypatch.setattr(replay, "generate_answer", answer)
+    settings = SimpleNamespace(
+        retrieval=SimpleNamespace(
+            weights=SimpleNamespace(dense=0.5, bm25=0.5),
+            hybrid_candidate_depth=40,
+            top_k=5,
+            answer_max_tokens=768,
+            answer_selection="5+siblings",
+        ),
+        prompts=SimpleNamespace(answer="grounded-public"),
+    )
+    result = replay.answer_case(
+        Case("expert:fixture", "fixture question", ("gold",), True),
+        model="fixture",
+        credential="",
+        settings=settings,
+        profile=profile,
+    )
+    assert result["candidate_ids"] == result["cited_ids"] == ["gold"]
+    assert calls == [expected_depth]

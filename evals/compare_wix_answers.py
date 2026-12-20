@@ -70,34 +70,83 @@ def cost(usage):
     return ((prompt - cached) * 0.40 + cached * 0.10 + output * 1.60) / 1_000_000
 
 
-def prepare(cases, references, revision, expected, settings):
+def prepare(cases, references, revision, expected, settings, challenger=None):
     prepared = {}
     with psycopg.connect(database_url()) as db:
         db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-        wix_coverage(db, revision, expected)
+        allowed, _ = wix_coverage(db, revision, expected)
         for case in cases:
             gate = check_input(case.question)
             if not gate.allowed:
                 raise ValueError(f"Saved benchmark case is blocked: {case.row_id}")
             query = mask_pii(case.question).text
-            hits = dense_candidates(db, query, PERSONA, TENANT)
-            legacy = choose_passages(hits, BASE)
+            if challenger is None:
+                hits = dense_candidates(db, query, PERSONA, TENANT)
+                options = {
+                    BASE: choose_passages(hits, BASE),
+                    "7-distinct": choose_passages(hits, "7-distinct"),
+                }
+                retrieval_ms = {}
+            else:
+                options, retrieval_ms = retrieval_options(
+                    db, query, settings, challenger, allowed
+                )
             prepared[case.row_id] = {
                 "query": query,
                 "reference": mask_pii(references[case.row_id]).text,
                 "gold_ids": list(case.gold_ids),
-                "options": {
-                    BASE: legacy,
-                    "7-distinct": choose_passages(hits, "7-distinct"),
-                },
+                "options": options,
+                "retrieval_ms": retrieval_ms,
                 "prompt": settings.prompts.answer,
             }
     return prepared
 
 
-def generate_trial(item, credential):
+def reorder_article_heads(fused, article_order, top_k):
+    from nimbus_api.retrieval import top_k_documents
+
+    representatives = {
+        hit["source_path"]: hit for hit in top_k_documents(fused, len(fused))
+    }
+    heads = [representatives[id_] for id_ in article_order[:top_k]]
+    head_ids = {hit["chunk_id"] for hit in heads}
+    return heads + [hit for hit in fused if hit["chunk_id"] not in head_ids]
+
+
+def retrieval_options(db, query, settings, challenger, allowed):
+    from compare_wix_article_fusion import FOLLOW_UP, rank
+    from nimbus_api.hybrid import weighted_rrf
+    from nimbus_api.retrieval import search_bm25
+
+    config = settings.retrieval
+    started = perf_counter()
+    dense = dense_candidates(
+        db, query, PERSONA, TENANT, limit=config.hybrid_candidate_depth
+    )
+    sparse = search_bm25(
+        db, query, PERSONA, config.hybrid_candidate_depth, tenant_id=TENANT
+    )
+    fused = weighted_rrf(dense, sparse, config.weights)
+    if any(hit["source_path"] not in allowed for hit in fused):
+        raise ValueError("Evidence escaped the pinned Wix corpus")
+    shared_ms = (perf_counter() - started) * 1000
+    options = {}
+    retrieval_ms = {}
+    before = perf_counter()
+    options["chunk-40"] = choose_passages(fused, config.answer_selection)
+    retrieval_ms["chunk-40"] = shared_ms + (perf_counter() - before) * 1000
+    before = perf_counter()
+    alternative = reorder_article_heads(
+        fused, rank(FOLLOW_UP[challenger], dense, sparse), config.top_k
+    )
+    options[challenger] = choose_passages(alternative, config.answer_selection)
+    retrieval_ms[challenger] = shared_ms + (perf_counter() - before) * 1000
+    return options, retrieval_ms
+
+
+def generate_trial(item, credential, arms=ARMS):
     key, question_id, arm, case = item
-    cap, selector = ARMS[arm]
+    cap, selector = arms[arm]
     selected = case["options"][selector]
     llm = ChatLLM(ANSWER_MODEL, "https://api.openai.com/v1", credential, max_tokens=cap)
     started = perf_counter()
@@ -123,6 +172,11 @@ def generate_trial(item, credential):
         "detail": raw["citation_status"],
         "finish_reason": llm.finish_reason,
         "latency_ms": latency,
+        **(
+            {"retrieval_ms": case["retrieval_ms"][arm]}
+            if arm in case.get("retrieval_ms", {})
+            else {}
+        ),
         "usage": raw["usage"],
         "query": case["query"],
         "reference": case["reference"],
@@ -131,14 +185,15 @@ def generate_trial(item, credential):
     }
 
 
-def assess(row):
+def assess(row, base_url=LOCAL_URL, timeout=120):
     verdict = {"question_id": row["question_id"], "quality": "not_released"}
     if row["status"] != "answered":
         return verdict
     judge = ChatLLM(
         JUDGE_MODEL,
-        LOCAL_URL,
+        base_url,
         "",
+        timeout=timeout,
         max_tokens=120,
         response_format={"type": "json_object"},
     )
@@ -216,14 +271,33 @@ def main():
     parser.add_argument("--max-tokens", type=int, choices=BUDGETS, action="append")
     parser.add_argument("--selection", choices=SELECTORS, action="append")
     parser.add_argument("--run-dir", type=Path)
+    parser.add_argument("--retrieval-comparison", type=Path)
+    parser.add_argument("--judge-port", type=int, choices=(11434, 11435), default=11434)
     args = parser.parse_args()
+    challenger = None
+    if args.retrieval_comparison:
+        if args.cohort != "simulated" or args.run_dir is None:
+            parser.error(
+                "Use the simulated cohort and a separate checkpoint for a retrieval comparison"
+            )
+        contender_report = json.loads(
+            args.retrieval_comparison.read_text(encoding="utf-8")
+        )
+        challenger = contender_report["finalists"][2]
+        from compare_wix_article_fusion import FOLLOW_UP
+
+        if challenger not in FOLLOW_UP:
+            parser.error("The report must identify a supported retrieval challenger")
     args.run_dir = args.run_dir or ROOT / "evals/traces" / f"wix-m110-{args.cohort}"
+    judge_url = f"http://127.0.0.1:{args.judge_port}/v1"
     arms = {
         arm: (size, selector)
         for arm, (size, selector) in ARMS.items()
         if size in (args.max_tokens or BUDGETS)
         and arm.split("-", 1)[1] in (args.selection or SELECTORS)
     }
+    if challenger is not None:
+        arms = {name: (768, name) for name in ("chunk-40", challenger)}
     credentials = dotenv_values(args.answer_env) if args.answer_env else {}
     key = os.getenv("OPENAI_API_KEY") or credentials.get("OPENAI_API_KEY")
     if not key:
@@ -237,8 +311,17 @@ def main():
     cases = random.Random(SEED).sample(all_cases, SAMPLE_SIZE)
     settings = load_tenant_config(TENANT)
     spec = model_spec()
+    if challenger is not None and (
+        contender_report["embedding"] != spec
+        or contender_report["revision"] != entry["revision"]
+        or settings.retrieval.hybrid_candidate_depth != 40
+        or settings.retrieval.answer_max_tokens != 768
+    ):
+        raise ValueError("Retrieval comparison does not match the pinned Wix setup")
     judge_model = {
-        k: v for k, v in local_judge_spec(JUDGE_MODEL).items() if k != "rubric"
+        k: v
+        for k, v in local_judge_spec(JUDGE_MODEL, judge_url).items()
+        if k != "rubric"
     }
     manifest = {
         "dataset_revision": entry["revision"],
@@ -252,6 +335,9 @@ def main():
         "quality_version": QUALITY_VERSION,
         "generation_workers": 3,
     }
+    if challenger is not None:
+        manifest["retrieval_challenger"] = challenger
+        manifest["judge_port"] = args.judge_port
     args.run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     info = args.run_dir / "run.json"
     serialized = json.dumps(manifest, indent=2) + "\n"
@@ -265,6 +351,7 @@ def main():
         entry["revision"],
         entry["files"]["wix_kb_corpus/wix_kb_corpus.jsonl"]["rows"],
         settings,
+        challenger,
     )
     if model_spec() != spec:
         raise ValueError("Retrieval model changed while preparing the evidence")
@@ -283,16 +370,16 @@ def main():
     answers = collect(
         args.run_dir / "answers.jsonl",
         items,
-        partial(generate_trial, credential=key),
+        partial(generate_trial, credential=key, arms=arms),
         workers=3,
     )
     print("Hosted generation finished. Grading locally.", flush=True)
     verdicts = collect(
         args.run_dir / "judge.jsonl",
         [(row["question_id"], row) for row in answers],
-        assess,
+        partial(assess, base_url=judge_url, timeout=360 if challenger else 120),
     )
-    if local_judge_spec(JUDGE_MODEL)["digest"] != judge_model["digest"]:
+    if local_judge_spec(JUDGE_MODEL, judge_url)["digest"] != judge_model["digest"]:
         raise ValueError("Local judge changed during the run")
 
     rows = [

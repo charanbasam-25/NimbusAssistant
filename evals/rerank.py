@@ -23,6 +23,8 @@ class PassageReranker:
         half=False,
         model=None,
         revision=None,
+        attention="eager",
+        sort_by_length=False,
     ):
         import torch
         from sentence_transformers import CrossEncoder
@@ -35,7 +37,9 @@ class PassageReranker:
             raise ValueError("Set RERANK_REVISION to the model's full commit SHA")
         self.device = device
         self.batch_size = batch_size
-        model_kwargs = {"attn_implementation": "eager"}
+        self.attention = attention
+        self.sort_by_length = sort_by_length
+        model_kwargs = {"attn_implementation": attention}
         if half:
             model_kwargs["dtype"] = torch.float16
         self.encoder = CrossEncoder(
@@ -65,11 +69,16 @@ class PassageReranker:
         )["length"]
         self.longest_pair = max(self.longest_pair, *lengths)
         if max(lengths) <= self.max_length:
-            return self.encoder.predict(
-                list(zip(queries, texts, strict=True)),
-                batch_size=self.batch_size,
-                show_progress_bar=False,
-            )
+            pairs = list(zip(queries, texts, strict=True))
+            if not self.sort_by_length:
+                return self.predict(pairs)
+            ordered = sorted(range(len(pairs)), key=lengths.__getitem__)
+            result = [0.0] * len(pairs)
+            for index, value in zip(
+                ordered, self.predict([pairs[i] for i in ordered]), strict=True
+            ):
+                result[index] = value
+            return result
 
         # Preserve the tail of passages exceeding the model's context (e.g. MiniLM).
         # Each continuation receives the full query; keep its best window score.
@@ -101,11 +110,20 @@ class PassageReranker:
                     self.device
                 )
                 logits = self.encoder.model(**inputs).logits.flatten().tolist()
-                for owner, logit in zip(owners[start : start + 2], logits, strict=True):
+                for owner, logit in zip(
+                    owners[start : start + len(batch)], logits, strict=True
+                ):
                     if not math.isfinite(logit):
                         raise ValueError("Nonfinite reranker window score")
                     scores[owner] = max(scores[owner], logit)
         return scores
+
+    def predict(self, pairs):
+        return self.encoder.predict(
+            pairs,
+            batch_size=self.batch_size,
+            show_progress_bar=False,
+        )
 
     def metadata(self):
         return {

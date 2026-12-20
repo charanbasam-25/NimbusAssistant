@@ -1,4 +1,4 @@
-"""Benchmark Wix's direct dense answer path and grade released answers locally."""
+"""Benchmark Wix direct answer profiles and grade released answers locally."""
 
 import argparse
 import json
@@ -21,6 +21,7 @@ from nimbus_api.dense import (
     select_answer_evidence,
 )
 from nimbus_api.guardrails import check_input
+from nimbus_api.hybrid import hybrid_candidates
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
 from nimbus_api.retrieval import top_k_documents
@@ -59,7 +60,7 @@ def private_append(path):
     )
 
 
-def answer_case(case, *, model, credential, settings):
+def answer_case(case, *, model, credential, settings, profile="v1-direct-frozen"):
     query = mask_pii(case.question).text
     row = {
         "question_id": case.row_id,
@@ -75,8 +76,27 @@ def answer_case(case, *, model, credential, settings):
         return {**row, "status": "blocked", "detail": gate.reason}
     started = perf_counter()
     with psycopg.connect(database_url()) as db:
-        candidates = dense_candidates(db, query, PERSONA, TENANT)
-    selected = select_answer_evidence(candidates, settings.retrieval.top_k)
+        if profile == "direct-tuned":
+            retrieval = settings.retrieval
+            candidates = hybrid_candidates(
+                db,
+                query,
+                PERSONA,
+                TENANT,
+                retrieval.weights,
+                depth=retrieval.hybrid_candidate_depth,
+            )
+            selected = select_answer_evidence(
+                candidates,
+                retrieval.top_k,
+                selection=retrieval.answer_selection,
+            )
+        else:
+            candidates = dense_candidates(db, query, PERSONA, TENANT)
+            selected = select_answer_evidence(candidates, 5)
+    retrieval_ms = round((perf_counter() - started) * 1000, 1)
+    if profile == "direct-tuned":
+        row["retrieval_ms"] = retrieval_ms
     row["candidate_ids"] = [
         item["source_path"] for item in top_k_documents(candidates, 20)
     ]
@@ -84,7 +104,14 @@ def answer_case(case, *, model, credential, settings):
     llm = ChatLLM(model, "https://api.openai.com/v1", credential)
     try:
         raw = generate_answer(
-            llm, query, selected, PERSONA, prompt=settings.prompts.answer
+            llm,
+            query,
+            selected,
+            PERSONA,
+            prompt=settings.prompts.answer,
+            max_tokens=settings.retrieval.answer_max_tokens
+            if profile == "direct-tuned"
+            else None,
         )
     except RuntimeError as error:
         return {
@@ -121,7 +148,7 @@ def answer_case(case, *, model, credential, settings):
     }
 
 
-def judge_case(row, model):
+def judge_case(row, model, base_url=LOCAL_URL, timeout=120):
     verdict = {
         "question_id": row["question_id"],
         "judge_label": "not_applicable",
@@ -130,7 +157,12 @@ def judge_case(row, model):
     if row["status"] != "answered":
         return verdict
     llm = ChatLLM(
-        model, LOCAL_URL, "", max_tokens=768, response_format={"type": "json_object"}
+        model,
+        base_url,
+        "",
+        timeout=timeout,
+        max_tokens=768,
+        response_format={"type": "json_object"},
     )
     payload = {
         "question": row["query"],
@@ -183,8 +215,9 @@ def public_case(row, verdict):
             "usage",
         )
     }
-    if "latency_ms" in row:
-        result["latency_ms"] = row["latency_ms"]
+    for key in ("latency_ms", "retrieval_ms"):
+        if key in row:
+            result[key] = row[key]
     return {
         **result,
         **score(row["candidate_ids"], gold),
@@ -246,8 +279,8 @@ def collect(path, items, process, workers=1):
     return [saved[key] for key, _ in items]
 
 
-def local_judge_spec(model):
-    tags = read_ollama("http://127.0.0.1:11434/api/tags", 10)["models"]
+def local_judge_spec(model, base_url=LOCAL_URL):
+    tags = read_ollama(base_url.removesuffix("/v1") + "/api/tags", 10)["models"]
     for record in tags:
         if record["name"] == model:
             return {
@@ -267,11 +300,35 @@ def main():
     )
     parser.add_argument("--answer-model", default=ANSWER_MODEL)
     parser.add_argument("--judge-model", default=JUDGE_MODEL)
+    parser.add_argument("--judge-port", choices=(11434, 11435), default=11434, type=int)
+    parser.add_argument("--judge-workers", type=int, choices=range(1, 5), default=1)
+    parser.add_argument(
+        "--profile",
+        choices=["v1-direct-frozen", "direct-tuned"],
+        default="v1-direct-frozen",
+    )
     parser.add_argument("--workers", type=int, default=4, choices=range(1, 9))
     parser.add_argument("--limit", type=int, choices=range(1, 201), metavar="1–200")
     parser.add_argument("--stage", choices=["answer", "judge", "both"], default="both")
-    parser.add_argument("--run-dir", type=Path, default=ROOT / "evals/traces/wix-m19")
+    parser.add_argument("--run-dir", type=Path)
     args = parser.parse_args()
+    legacy_dir = ROOT / "evals/traces/wix-m19"
+    if args.profile == "direct-tuned" and args.limit is not None:
+        parser.error(
+            "The final direct-tuned profile requires the full frozen expert set"
+        )
+    args.run_dir = args.run_dir or (
+        legacy_dir
+        if args.profile == "v1-direct-frozen"
+        else ROOT / "evals/traces/wix-m117"
+    )
+    if (
+        args.profile == "direct-tuned"
+        and args.run_dir.resolve() == legacy_dir.resolve()
+    ):
+        parser.error("Use a separate checkpoint for direct-tuned")
+    judge_url = f"http://127.0.0.1:{args.judge_port}/v1"
+    settings = load_tenant_config(TENANT)
     _, filename, tier, entry, cases = load_cases(ROOT, "expert")
     cases = cases[: args.limit]
     args.run_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -285,8 +342,22 @@ def main():
         "persona": PERSONA,
         "answer_model": args.answer_model,
         "embedding_model": embedder,
-        "judge": local_judge_spec(args.judge_model),
+        "judge": local_judge_spec(args.judge_model, judge_url),
     }
+    if args.profile == "direct-tuned":
+        if settings.retrieval.answer_mode != "hybrid":
+            raise ValueError(
+                "The frozen direct-tuned profile requires hybrid Wix answers"
+            )
+        manifest.update(
+            {
+                "profile": args.profile,
+                "retrieval_settings": settings.retrieval.model_dump(),
+                "prompt": settings.prompts.answer,
+                "answer_workers": args.workers,
+                "judge_workers": args.judge_workers,
+            }
+        )
     metadata = args.run_dir / "run.json"
     if (
         metadata.exists()
@@ -296,8 +367,6 @@ def main():
     metadata.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     trace_path = args.run_dir / "answers.jsonl"
     items = [(case.row_id, case) for case in cases]
-    settings = load_tenant_config(TENANT)
-    # This is the historical dense baseline, independent of the active serving ranker.
     if args.stage in {"both", "answer"}:
         with psycopg.connect(database_url()) as db:
             wix_coverage(
@@ -320,6 +389,7 @@ def main():
                 model=args.answer_model,
                 credential=credential,
                 settings=settings,
+                profile=args.profile,
             ),
             args.workers,
         )
@@ -334,9 +404,15 @@ def main():
         verdicts = collect(
             args.run_dir / "judge.jsonl",
             [(row["question_id"], row) for row in answers],
-            partial(judge_case, model=args.judge_model),
+            partial(
+                judge_case,
+                model=args.judge_model,
+                base_url=judge_url,
+                timeout=360 if args.profile == "direct-tuned" else 120,
+            ),
+            args.judge_workers,
         )
-        if local_judge_spec(args.judge_model) != manifest["judge"]:
+        if local_judge_spec(args.judge_model, judge_url) != manifest["judge"]:
             raise ValueError("Local judge model changed during the run")
         rows = [
             public_case(row, verdict)

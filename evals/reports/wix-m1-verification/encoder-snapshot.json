@@ -1,0 +1,19 @@
+{
+  "wix_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "full_corpus": true,
+  "control": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "challenger": {
+    "model": "BAAI/bge-small-en-v1.5",
+    "revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+    "dimensions": 384
+  },
+  "pool_articles": 6220,
+  "pool_passages": 9434,
+  "passages_above_challenger_context": 2917,
+  "challenger_max_length": 512,
+  "challenger_cpu_build_ms": 802357.7210840001
+}

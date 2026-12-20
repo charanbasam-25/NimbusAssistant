@@ -1,0 +1,514 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "embedding": {
+    "model": "bge-m3:567m",
+    "digest": "7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab",
+    "dimensions": 1024
+  },
+  "selection_seed": 19,
+  "finalists": [
+    "dense-40",
+    "chunk-40",
+    "article-score-60",
+    "article-40-conditional"
+  ],
+  "development": {
+    "dense-20": {
+      "recall_at_5": 0.955,
+      "recall_at_20": 0.98,
+      "mrr": 0.8950615079365078,
+      "ndcg_at_10": 0.9157244327401155,
+      "union_recall": 0.98,
+      "context_recall_7_distinct": 0.965,
+      "lexical_used": 0.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.955
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "dense-40": {
+      "recall_at_5": 0.955,
+      "recall_at_20": 0.98,
+      "mrr": 0.8950615079365078,
+      "ndcg_at_10": 0.9157244327401155,
+      "union_recall": 0.985,
+      "context_recall_7_distinct": 0.965,
+      "lexical_used": 0.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.955
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "bm25-20": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.98,
+      "mrr": 0.9007045454545455,
+      "ndcg_at_10": 0.9190555216850598,
+      "union_recall": 0.98,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "bm25-40": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.98,
+      "mrr": 0.9007045454545455,
+      "ndcg_at_10": 0.9190555216850598,
+      "union_recall": 0.985,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "chunk-20": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.985,
+      "mrr": 0.9260989010989011,
+      "ndcg_at_10": 0.9393009558615135,
+      "union_recall": 0.985,
+      "context_recall_7_distinct": 0.98,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "chunk-40": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.99,
+      "mrr": 0.9263809523809523,
+      "ndcg_at_10": 0.9393009558615135,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.98,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-20": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.985,
+      "mrr": 0.9250155677655678,
+      "ndcg_at_10": 0.9386100987074939,
+      "union_recall": 0.985,
+      "context_recall_7_distinct": 0.98,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.99,
+      "mrr": 0.9251894399460189,
+      "ndcg_at_10": 0.9385207564247559,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40-k20": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.99,
+      "mrr": 0.9243187134502924,
+      "ndcg_at_10": 0.9377939332512898,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40-dense75": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.985,
+      "mrr": 0.913547619047619,
+      "ndcg_at_10": 0.9297977184334801,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40-dense75-k20": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.985,
+      "mrr": 0.9129250700280112,
+      "ndcg_at_10": 0.9293621884198171,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40-conditional": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.985,
+      "mrr": 0.913547619047619,
+      "ndcg_at_10": 0.9297977184334801,
+      "union_recall": 0.985,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 0.28,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-score-60": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.985,
+      "mrr": 0.9272916666666667,
+      "ndcg_at_10": 0.9417116135787755,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.98,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-score-75": {
+      "recall_at_5": 0.97,
+      "recall_at_20": 0.985,
+      "mrr": 0.9208809523809524,
+      "ndcg_at_10": 0.9366075667525132,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.97
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-score-90": {
+      "recall_at_5": 0.965,
+      "recall_at_20": 0.98,
+      "mrr": 0.9068472222222222,
+      "ndcg_at_10": 0.9247767301379087,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.965,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.965
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-keep-dense-2": {
+      "recall_at_5": 0.975,
+      "recall_at_20": 0.99,
+      "mrr": 0.9000644399460189,
+      "ndcg_at_10": 0.9195408729852932,
+      "union_recall": 0.99,
+      "context_recall_7_distinct": 0.975,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.975
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    }
+  },
+  "simulated": {
+    "dense-40": {
+      "recall_at_5": 0.5933333333333334,
+      "recall_at_20": 0.8441666666666667,
+      "mrr": 0.48258740951600854,
+      "ndcg_at_10": 0.5231593642945822,
+      "union_recall": 0.9208333333333333,
+      "context_recall_7_distinct": 0.6558333333333333,
+      "lexical_used": 0.0,
+      "single": {
+        "questions": 173,
+        "recall_at_5": 0.6184971098265896
+      },
+      "multi": {
+        "questions": 27,
+        "recall_at_5": 0.43209876543209874
+      }
+    },
+    "chunk-40": {
+      "recall_at_5": 0.6008333333333333,
+      "recall_at_20": 0.8666666666666667,
+      "mrr": 0.47685664050002285,
+      "ndcg_at_10": 0.5279222749722359,
+      "union_recall": 0.9508333333333333,
+      "context_recall_7_distinct": 0.7,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 173,
+        "recall_at_5": 0.6184971098265896
+      },
+      "multi": {
+        "questions": 27,
+        "recall_at_5": 0.4876543209876543
+      }
+    },
+    "article-score-60": {
+      "recall_at_5": 0.6391666666666667,
+      "recall_at_20": 0.8583333333333333,
+      "mrr": 0.5045251772221586,
+      "ndcg_at_10": 0.5454861086165035,
+      "union_recall": 0.9508333333333333,
+      "context_recall_7_distinct": 0.6875,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 173,
+        "recall_at_5": 0.6589595375722543
+      },
+      "multi": {
+        "questions": 27,
+        "recall_at_5": 0.5123456790123457
+      }
+    },
+    "article-40-conditional": {
+      "recall_at_5": 0.6133333333333334,
+      "recall_at_20": 0.8908333333333333,
+      "mrr": 0.5009393497584287,
+      "ndcg_at_10": 0.5551461324675419,
+      "union_recall": 0.9508333333333333,
+      "context_recall_7_distinct": 0.7191666666666667,
+      "lexical_used": 0.84,
+      "single": {
+        "questions": 173,
+        "recall_at_5": 0.6358381502890174
+      },
+      "multi": {
+        "questions": 27,
+        "recall_at_5": 0.4691358024691358
+      }
+    }
+  },
+  "simulated_paired": {
+    "article-score-60": {
+      "dense-40": {
+        "delta": 0.04583333333333333,
+        "ci95": [
+          0.0075,
+          0.08333333333333334
+        ],
+        "improved": 17,
+        "worsened": 6
+      },
+      "chunk-40": {
+        "delta": 0.03833333333333334,
+        "ci95": [
+          -0.008333333333333333,
+          0.0875
+        ],
+        "improved": 19,
+        "worsened": 11
+      }
+    },
+    "article-40-conditional": {
+      "dense-40": {
+        "delta": 0.02,
+        "ci95": [
+          -0.02,
+          0.06
+        ],
+        "improved": 15,
+        "worsened": 10
+      },
+      "chunk-40": {
+        "delta": 0.0125,
+        "ci95": [
+          -0.03,
+          0.055
+        ],
+        "improved": 12,
+        "worsened": 10
+      }
+    }
+  },
+  "fresh_synthetic": {
+    "dense-40": {
+      "recall_at_5": 0.99,
+      "recall_at_20": 0.995,
+      "mrr": 0.951,
+      "ndcg_at_10": 0.9604769537822746,
+      "union_recall": 0.995,
+      "context_recall_7_distinct": 0.99,
+      "lexical_used": 0.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.99
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "chunk-40": {
+      "recall_at_5": 0.995,
+      "recall_at_20": 1.0,
+      "mrr": 0.9296904761904762,
+      "ndcg_at_10": 0.945903580411928,
+      "union_recall": 1.0,
+      "context_recall_7_distinct": 0.995,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.995
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-score-60": {
+      "recall_at_5": 0.995,
+      "recall_at_20": 1.0,
+      "mrr": 0.9575,
+      "ndcg_at_10": 0.9666973385139592,
+      "union_recall": 1.0,
+      "context_recall_7_distinct": 0.995,
+      "lexical_used": 1.0,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.995
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    },
+    "article-40-conditional": {
+      "recall_at_5": 0.99,
+      "recall_at_20": 1.0,
+      "mrr": 0.946047619047619,
+      "ndcg_at_10": 0.9581745686938308,
+      "union_recall": 1.0,
+      "context_recall_7_distinct": 0.995,
+      "lexical_used": 0.27,
+      "single": {
+        "questions": 200,
+        "recall_at_5": 0.99
+      },
+      "multi": {
+        "questions": 0,
+        "recall_at_5": null
+      }
+    }
+  },
+  "fresh_synthetic_paired": {
+    "article-score-60": {
+      "dense-40": {
+        "delta": 0.005,
+        "ci95": [
+          0.0,
+          0.015
+        ],
+        "improved": 1,
+        "worsened": 0
+      },
+      "chunk-40": {
+        "delta": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "improved": 0,
+        "worsened": 0
+      }
+    },
+    "article-40-conditional": {
+      "dense-40": {
+        "delta": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ],
+        "improved": 0,
+        "worsened": 0
+      },
+      "chunk-40": {
+        "delta": -0.005,
+        "ci95": [
+          -0.015,
+          0.0
+        ],
+        "improved": 0,
+        "worsened": 1
+      }
+    }
+  }
+}
