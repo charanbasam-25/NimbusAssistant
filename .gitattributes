@@ -1,0 +1,4 @@
+*.jsonl -diff
+uv.lock -diff
+apps/api/uv.lock -diff
+evals/reports/**/*.json -diff

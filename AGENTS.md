@@ -11,13 +11,16 @@
 - Keep v2 work in the v2 checkout on `codex/nimbus-v2`. Treat `main` and the capstone checkout as read-only.
 - Carry the active milestone through implementation, verification, handoff, and publication. Handle routine decisions and recoverable failures during the work. Ask only about a blocker that needs the user's input or a material scope change.
 - Keep the handoff to the current outcome, next step, and any blocker. Link the detailed evidence once.
-- During a milestone, update docs only at the end of a session. Rewrite the
-  `HANDOFF.md` Next step in five lines or fewer and commit the eval report.
-  Update `PROJECT_LOG.md`, `OPEN_ISSUES.md`, `TASKS.md`, and plan docs only
-  when closing the milestone, unless the user asks for an update.
 - Add one dated project-log entry per milestone. Use at most three short bullets for what changed, any material mistake and fix, and the verification result. If nothing went wrong, skip that bullet. Keep raw output and routine attempts out of the log.
 - Commit and push verified v2 work as it completes, or group related changes into one batch. Stage only files that belong to the task. Follow any explicit request to hold a commit or push.
 - Keep routine summaries focused on results and blockers. Include model suggestions or capstone reference checks only when requested or directly relevant.
+- During a milestone, update docs only at the end of a session: rewrite
+  the HANDOFF "Next step" in five lines or fewer and commit the eval
+  report. Update PROJECT_LOG, OPEN_ISSUES, TASKS and plan docs only when
+  closing the milestone, unless asked.
+- Before committing, check `git status --short` and `git diff --stat`
+  only. Don't print full diffs of reports, lockfiles, or JSONL. Don't
+  rerun tests before a commit if they already passed in this session.
 
 ## Limit tool output
 
