@@ -7,9 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-Review the 44 locked Wix answers independently, then compare owner labels with the repaired judge before M2.1.
-Wix answers now select article-score fusion locally. Locked Recall@5 rose from 81.25% to 87.50%, with 182.8 ms p95 at four concurrent requests and zero observed scope violations.
-[Locked packet](WIX_HOLDOUT_V2.md) · [Metrics and expert judge retry](../evals/reports/wix-holdout-v2/README.md)
+M2.1 graph skeleton is next. The owner passed 39/40 answerable Wix cases and all four decline controls.
+The v4 judge agreed on 37/38 answerable cases with usable verdicts. The WXR-27 replacement is for the next packet revision.
+The Wix ranking implementation remains local pending publication.
+[Owner review and agreement](../evals/reports/wix-holdout-v2/owner-review.md) · [Retrieval and latency](../evals/reports/wix-holdout-v2/README.md)
 
 ## Done in v2
 

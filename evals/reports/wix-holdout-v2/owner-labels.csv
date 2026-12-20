@@ -1,0 +1,45 @@
+case,cohort,owner_label,owner_note,release_status
+WXR-01,answerable,PASS,,answered
+WXR-02,answerable,PASS,the domain refund article does mention a request,answered
+WXR-03,answerable,PASS,,withheld
+WXR-04,answerable,PASS,,answered
+WXR-05,answerable,PASS,,answered
+WXR-06,answerable,PASS,,withheld
+WXR-07,answerable,PASS,,answered
+WXR-08,answerable,PASS,"new: bookings waitlist; ""next person"" and the time limit are both in the article",answered
+WXR-09,answerable,PASS,,answered
+WXR-10,answerable,PASS,"now uses ""Old URL Path"", which is in the article",answered
+WXR-11,answerable,PASS,,answered
+WXR-12,answerable,PASS,,answered
+WXR-13,decline-control,PASS,decline,answered
+WXR-14,decline-control,PASS,"decline, with the 48-hour evidence",answered
+WXR-15,decline-control,PASS,decline,answered
+WXR-16,decline-control,PASS,decline,answered
+WXR-17,answerable,PASS,,answered
+WXR-18,answerable,PASS,,answered
+WXR-19,answerable,PASS,,answered
+WXR-20,answerable,PASS,,answered
+WXR-21,answerable,PASS,,answered
+WXR-22,answerable,PASS,,answered
+WXR-23,answerable,PASS,,answered
+WXR-24,answerable,PASS,,answered
+WXR-25,answerable,PASS,,answered
+WXR-26,answerable,PASS,,answered
+WXR-27,answerable,FAIL,"the article is about migrating an external mailbox into Google Workspace. It never says data stays with the original host, so the required fact (""no host-to-host transfer described"") rests on something the article doesn't say. Replace the question or the source.",answered
+WXR-28,answerable,PASS,,answered
+WXR-29,answerable,PASS,,answered
+WXR-30,answerable,PASS,,answered
+WXR-31,answerable,PASS,,answered
+WXR-32,answerable,PASS,,answered
+WXR-33,answerable,PASS,,answered
+WXR-34,answerable,PASS,,answered
+WXR-35,answerable,PASS,,answered
+WXR-36,answerable,PASS,,answered
+WXR-37,answerable,PASS,,answered
+WXR-38,answerable,PASS,,answered
+WXR-39,answerable,PASS,,answered
+WXR-40,answerable,PASS,,answered
+WXR-41,answerable,PASS,,answered
+WXR-42,answerable,PASS,,answered
+WXR-43,answerable,PASS,,answered
+WXR-44,answerable,PASS,,answered

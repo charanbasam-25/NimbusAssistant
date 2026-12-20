@@ -48,5 +48,5 @@ usable verdicts (43 pass, 0 fail, 0
 still invalid). The published original expert run remains the reference
 snapshot. [Per-case retry results](expert-judge-retry.jsonl)
 
-Independent labels for the 44 delivered answers are pending. Evaluate judge
-agreement only after receiving those labels.
+[Owner labels and independent judge agreement](owner-review.md) cover the 40
+answerable cases and four decline controls.
