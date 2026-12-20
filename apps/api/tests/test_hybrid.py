@@ -84,3 +84,49 @@ def test_answer_path_uses_configured_hybrid_weights_and_top_k(monkeypatch):
     assert main.answer_passages(db, "topic", "R1", "wix", SimpleNamespace(retrieval=settings)) == [
         hit("a")
     ]
+
+
+def test_title_overlap_breaks_only_a_primary_score_tie():
+    dense = [{**hit("a"), "title": "Overview"}, {**hit("z"), "title": "Booking Setup"}]
+    lexical = [{**hit("z"), "title": "Booking Setup"}, {**hit("a"), "title": "Overview"}]
+    equal = RetrievalWeights(dense=0.5, bm25=0.5)
+    assert hybrid.rank_answer_articles("booking", dense, lexical, equal, mode="hybrid")[0] == [
+        "a.md",
+        "z.md",
+    ]
+    assert hybrid.rank_answer_articles("booking", dense, lexical, equal, mode="hybrid-title-tie")[
+        0
+    ] == ["z.md", "a.md"]
+    stronger = RetrievalWeights(dense=0.8, bm25=0.2)
+    assert hybrid.rank_answer_articles(
+        "booking", dense, lexical, stronger, mode="hybrid-title-tie"
+    )[0] == ["a.md", "z.md"]
+
+
+@pytest.mark.parametrize(
+    "mode", ["hybrid-article-score", "hybrid-title-tie", "hybrid-article-score-title-tie"]
+)
+def test_answer_modes_use_tenant_scoped_inputs(monkeypatch, mode):
+    config = load_tenant_config("wix")
+    settings = type(config.retrieval).model_validate(
+        dict(config.retrieval.model_dump(), answer_mode=mode, top_k=1)
+    )
+    db = object()
+
+    def inputs(connection, query, persona, tenant_id, weights, *, depth, prefer_postings):
+        assert prefer_postings
+        assert (connection, query, persona, tenant_id, weights, depth) == (
+            db,
+            "booking",
+            "R2",
+            "wix",
+            settings.weights,
+            settings.hybrid_candidate_depth,
+        )
+        return [hit("winner")], []
+
+    monkeypatch.setattr(main, "hybrid_inputs", inputs)
+    result = main.answer_passages(
+        db, "booking", "R2", "wix", config.model_copy(update={"retrieval": settings})
+    )
+    assert [row["chunk_id"] for row in result] == ["winner"]

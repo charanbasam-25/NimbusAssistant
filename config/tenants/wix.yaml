@@ -1,6 +1,6 @@
 retrieval:
   search_mode: hybrid
-  answer_mode: hybrid
+  answer_mode: hybrid-article-score
   hybrid_candidate_depth: 40
   top_k: 5
   answer_max_tokens: 768

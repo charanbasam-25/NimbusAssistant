@@ -17,6 +17,7 @@ from nimbus_api.answers import citation_references, generate_answer, public_answ
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.dense import dense_candidates, model_spec
 from nimbus_api.guardrails import check_input
+from nimbus_api.hybrid import promote_article_heads as reorder_article_heads
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
 from run_retrieval_v2 import ROOT, WIX, checked_file, load_cases, wix_coverage
@@ -100,17 +101,6 @@ def prepare(cases, references, revision, expected, settings, challenger=None):
                 "prompt": settings.prompts.answer,
             }
     return prepared
-
-
-def reorder_article_heads(fused, article_order, top_k):
-    from nimbus_api.retrieval import top_k_documents
-
-    representatives = {
-        hit["source_path"]: hit for hit in top_k_documents(fused, len(fused))
-    }
-    heads = [representatives[id_] for id_ in article_order[:top_k]]
-    head_ids = {hit["chunk_id"] for hit in heads}
-    return heads + [hit for hit in fused if hit["chunk_id"] not in head_ids]
 
 
 def retrieval_options(db, query, settings, challenger, allowed):

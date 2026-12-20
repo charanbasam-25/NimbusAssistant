@@ -169,3 +169,61 @@ def test_signed_scope_is_preserved_before_and_after_revocation(
             assert bm25_postings.refresh()
             assert results(client, "wix", "R1") == {"wix-public"}
             assert results(client, "nimbus-cloud", "R1") == {"cloud-public"}
+
+
+def test_article_score_answers_obey_signed_scopes(scoped_database, monkeypatch):
+    from nimbus_api import hybrid
+    from nimbus_api.config import load_tenant_config
+    from nimbus_api.llm import ChatLLM, FakeLLM
+
+    private, public = generate_keypair()
+    keys = TokenSettings(private_key_pem=private, public_key_pem=public)
+    monkeypatch.setattr(main, "get_token_settings", lambda: keys)
+    # These fixtures exercise real BM25 without a full vector corpus.
+    monkeypatch.setattr(hybrid, "dense_candidates", lambda *a, **k: [])
+    monkeypatch.delenv("WIX_BM25_POSTINGS_ENABLED")
+    config = load_tenant_config("wix")
+    ranker = config.retrieval.model_copy(update={"answer_mode": "hybrid-article-score"})
+    monkeypatch.setattr(
+        main,
+        "load_tenant_config",
+        lambda _: config.model_copy(update={"retrieval": ranker}),
+    )
+    overrides = main.app.dependency_overrides
+    monkeypatch.setitem(overrides, main.check_answer_budget, lambda: "signed_in")
+    monkeypatch.setitem(
+        overrides, ChatLLM.from_env, lambda: FakeLLM("Orchard guidance [1].")
+    )
+    with (
+        psycopg.connect(scoped_database) as writer,
+        psycopg.connect(scoped_database) as reader,
+    ):
+        restricted = add_document(
+            writer, "wix-r1", "orchard", audience="internal", region="R1"
+        )
+        add_document(writer, "wix-public", "orchard")
+        add_document(writer, "cloud-public", "orchard", tenant="nimbus-cloud")
+        writer.commit()
+        assert bm25_postings.refresh()
+        monkeypatch.setitem(overrides, main.get_db_connection, lambda: reader)
+
+        def results(client, tenant, region):
+            token = issue_token(keys, uuid4(), "user", region, tenant_id=tenant)
+            response = client.post(
+                "/v1/answers",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"query": "orchard"},
+            )
+            assert response.status_code == 200, response.text
+            return {row["source_path"] for row in response.json()["sources"]}
+
+        with TestClient(main.app) as client:
+            assert results(client, "wix", "R1") == {"wix-r1", "wix-public"}
+            assert results(client, "wix", "R2") == {"wix-public"}
+            assert results(client, "nimbus-cloud", "R1") == {"cloud-public"}
+            writer.execute(
+                "UPDATE documents SET region = 'R2' WHERE id = %s", (restricted,)
+            )
+            writer.commit()
+            assert results(client, "wix", "R1") == {"wix-public"}
+            assert results(client, "wix", "R2") == {"wix-r1", "wix-public"}

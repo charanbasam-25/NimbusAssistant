@@ -52,7 +52,12 @@ from nimbus_api.dense import (
 )
 from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.guardrails import check_input
-from nimbus_api.hybrid import hybrid_candidates
+from nimbus_api.hybrid import (
+    hybrid_candidates,
+    hybrid_inputs,
+    promote_article_heads,
+    rank_answer_articles,
+)
 from nimbus_api.llm import ChatLLM
 from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
@@ -372,6 +377,17 @@ def answer_passages(connection, query, persona, tenant_id, config):
                 settings.weights,
                 depth=settings.hybrid_candidate_depth,
             )
+            return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
+        if mode in {"hybrid-article-score", "hybrid-title-tie", "hybrid-article-score-title-tie"}:
+            dense_hits, lexical = hybrid_inputs(
+                connection, query, persona, tenant_id, settings.weights,
+                depth=settings.hybrid_candidate_depth, prefer_postings=True,
+            )
+            order, fused = rank_answer_articles(
+                query, dense_hits, lexical, settings.weights, mode=mode,
+            )
+            heads = settings.top_k + 2 if settings.answer_selection == "7-distinct" else settings.top_k
+            hits = promote_article_heads(fused, order, heads)
             return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         else:
             ranker = search_bm25 if mode == "bm25" else search_chunks

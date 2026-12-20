@@ -345,10 +345,9 @@ def main():
         "judge": local_judge_spec(args.judge_model, judge_url),
     }
     if args.profile == "direct-tuned":
-        if settings.retrieval.answer_mode != "hybrid":
-            raise ValueError(
-                "The frozen direct-tuned profile requires hybrid Wix answers"
-            )
+        # Reproduce the archived ranker independently of the Wix serving default.
+        retrieval = settings.retrieval.model_copy(update={"answer_mode": "hybrid"})
+        settings = settings.model_copy(update={"retrieval": retrieval})
         manifest.update(
             {
                 "profile": args.profile,

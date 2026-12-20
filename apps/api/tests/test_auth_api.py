@@ -662,11 +662,12 @@ def test_tenant_budget_reaches_chat_transport_and_citation_repair(
 
     monkeypatch.setattr(transport, "urlopen", provider)
 
-    def fused(db, query, persona, tenant_id, weights, *, depth):
+    def fused_inputs(db, query, persona, tenant_id, weights, *, depth, prefer_postings):
         assert (tenant_id, depth, weights.dense, weights.bm25) == ("wix", 40, 0.5, 0.5)
-        return passages
+        assert prefer_postings
+        return passages, []
 
-    monkeypatch.setattr(main, "hybrid_candidates", fused)
+    monkeypatch.setattr(main, "hybrid_inputs", fused_inputs)
     monkeypatch.setattr(main, "search_answer_evidence", retrieve)
     monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())

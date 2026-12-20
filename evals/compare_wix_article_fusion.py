@@ -18,7 +18,7 @@ from compare_wix_answers import SEED as ANSWER_SAMPLE_SEED
 from compare_wix_selection import percentile, sql_search
 from nimbus_api.config import RetrievalWeights, database_url
 from nimbus_api.dense import embed, model_spec
-from nimbus_api.hybrid import weighted_rrf
+from nimbus_api.hybrid import article_scores, weighted_rrf
 from nimbus_api.pii import mask_pii
 from nimbus_api.retrieval import search_bm25, top_k_documents
 from profile_wix_bm25 import precomputed_candidates, stage
@@ -84,17 +84,7 @@ def article_rrf(dense, lexical, *, rank_constant, dense_weight):
 
 def article_score_fusion(dense, lexical, *, dense_weight):
     """Preserve score gaps by normalizing each retriever within the query."""
-    scores = {}
-    for hits, weight in ((dense, dense_weight), (lexical, 1 - dense_weight)):
-        unique = top_k_documents(hits, len(hits))
-        if not unique:
-            continue
-        low, high = unique[-1]["score"], unique[0]["score"]
-        spread = high - low
-        for hit in unique:
-            strength = (hit["score"] - low) / spread if spread > 0 else 1.0
-            key = hit["source_path"]
-            scores[key] = scores.get(key, 0.0) + weight * strength
+    scores = article_scores(dense, lexical, dense_weight=dense_weight)
     return sorted(scores, key=lambda key: (-scores[key], key))
 
 

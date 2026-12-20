@@ -114,9 +114,13 @@ def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, An
     return documents
 
 
-def search_bm25(connection, query, persona, limit=20, *, tenant_id=DEFAULT_TENANT):
+def search_bm25(
+    connection, query, persona, limit=20, *, tenant_id=DEFAULT_TENANT, prefer_postings=False
+):
     """Rank indexed matches using statistics from the same visible corpus."""
-    if tenant_id == bm25_postings.TENANT and os.getenv("WIX_BM25_POSTINGS_ENABLED") == "1":
+    if tenant_id == bm25_postings.TENANT and (
+        prefer_postings or os.getenv("WIX_BM25_POSTINGS_ENABLED") == "1"
+    ):
         hits = bm25_postings.lookup(connection, query, persona, limit)
         if hits is not None:
             return hits
