@@ -7,8 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-Before M2.1, complete [fresh Wix human review](WIX_FRESH_REVIEW.md) to
-decide whether to promote score fusion.
+M2.1 graph skeleton is next. Current chunk-level hybrid remains the Wix
+serving ranker. The fresh review tied at 14/14 per ranker using shared
+owner labels for A and B. WXR-08 and WXR-10 were excluded.
+[Review results and labels](../evals/reports/wix-fresh-human-review.md)
 
 The BM25 freshness gate passed. Migration 0013 adds scoped refresh with a
 live fallback. Separate-connection writes, signed tenant isolation, and

@@ -3,9 +3,9 @@ The December 11, 2026 rubric review used commit 0dc048d. Tick a fix
 when it is published and link its evidence.
 Open
 The React capstone review has no open checklist items.
-- [ ] Verify score fusion on the fresh Wix human-review set before M2.1. [Review packet](WIX_FRESH_REVIEW.md)
 - [ ] Run the separate `/nimbus-review` review when available.
 Resolved
+- [x] Scored the fresh Wix review using the owner's shared A/B labels. Both rankers passed 14/14 and current hybrid remains the serving ranker. [Review results](../evals/reports/wix-fresh-human-review.md)
 - [x] Passed the BM25 freshness gate with versioned refresh, live fallback, signed isolation, and warm latency verification. [Evidence](../evals/reports/wix-bm25-refresh.md)
 - [x] Tested postings freshness and public Wix scope. Rebuilds restored score parity, and the static snapshot failed freshness after mutations. [Evidence](WIX_RETRIEVAL_PLAN.md#postings-freshness-and-access-verification)
 - [x] Finished the M1.17 expert replay and paired grading. [Results](../evals/reports/wix-m1-verification/README.md)

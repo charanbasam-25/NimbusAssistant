@@ -1271,3 +1271,7 @@ review in the report. No labels were changed.
 
 - Added scoped postings publication and live fallback after Wix corpus writes. Verified a concurrent-write abort and signed tenant/region isolation. Passed 22 focused and 394 total tests.
 - Matched live BM25’s fused top five in all 96 paired comparisons. Warm retrieval p95 was 150.5 ms at one request and 168.0 ms at four. [Evidence and opt-in setup](../evals/reports/wix-bm25-refresh.md)
+
+### 2026-12-20 — Fresh Wix human review
+
+- Applied shared owner A/B labels to 14 pairs. Both rankers passed 14/14, so current hybrid remains the serving ranker and M2.1 is next. [Review results and labels](../evals/reports/wix-fresh-human-review.md)
