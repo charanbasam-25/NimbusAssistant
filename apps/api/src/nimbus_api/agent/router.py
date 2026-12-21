@@ -45,8 +45,6 @@ class RouterDecision(BaseModel):
             raise ValueError("Clarification question cannot be empty")
         if self.needs_clarification != bool(question and question.strip()):
             raise ValueError("Clarification flag and question disagree")
-        if self.intent == "out_of_scope" and self.needs_clarification:
-            raise ValueError("Out-of-scope requests cannot need clarification")
         if question is not None and len(question) > 240:
             raise ValueError("Clarification question is too long")
         if not check_input(self.standalone_query).allowed:
@@ -114,7 +112,7 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
         )
     payload = {"current_query": masked, "recent_turns": recent}
     normalized_query = " ".join(masked.lower().split())
-    if (
+    if not re.search(r"\b(?:export|delete)\b", normalized_query) and (
         re.search(r"\bmy tickets\b", normalized_query)
         or re.search(r"\bstatus of my ticket\b", normalized_query)
         or re.search(r"\bticket\s+#\d+\b", normalized_query)
@@ -146,8 +144,8 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
                 llm.response_format = ROUTER_RESPONSE_FORMAT
             raw_decision = llm.chat(messages, max_tokens=256)
         decision = RouterDecision.model_validate_json(raw_decision)
-    except (ValueError, TypeError, TimeoutError, ConnectionError, OSError, RuntimeError) as error:
-        logger.warning("Router fallback to how_to: %s", error)
+    except (ValueError, TimeoutError, ConnectionError, OSError) as error:
+        logger.warning("Router fallback to how_to: %s", type(error).__name__)
         return RouterDecision(
             intent="how_to",
             needs_clarification=False,
@@ -162,9 +160,17 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
             )
         else:
             decision = decision.model_copy(update={"clarification_question": question})
+    if decision.intent == "out_of_scope" and decision.needs_clarification:
+        decision = decision.model_copy(
+            update={"needs_clarification": False, "clarification_question": None}
+        )
     # Rewriting is allowed only for a follow-up. A standalone first turn stays exact.
     if not recent and decision.standalone_query != masked:
         decision = decision.model_copy(update={"standalone_query": masked})
+    elif recent:
+        decision = decision.model_copy(
+            update={"standalone_query": mask_pii(decision.standalone_query).text}
+        )
     return decision
 
 

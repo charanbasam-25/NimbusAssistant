@@ -86,14 +86,14 @@ def test_router_falls_back_for_invalid_model_decisions(model_reply):
     assert decision.standalone_query == "How do I publish a site?"
 
 
-def test_out_of_scope_cannot_need_clarification():
-    with pytest.raises(ValueError, match="cannot need clarification"):
-        RouterDecision(
-            intent="out_of_scope",
-            needs_clarification=True,
-            clarification_question="What do you mean?",
-            standalone_query="Tell me a joke",
-        )
+def test_out_of_scope_clarification_is_dropped_without_fallback():
+    decision = route_query(
+        FakeLLM(reply(intent="out_of_scope", clarify=True, question="What do you mean?")),
+        "Tell me a joke",
+    )
+    assert decision.intent == "out_of_scope"
+    assert decision.needs_clarification is False
+    assert decision.clarification_question is None
 
 
 def test_router_falls_back_when_model_times_out():
@@ -104,6 +104,52 @@ def test_router_falls_back_when_model_times_out():
     decision = route_query(TimedOut(), "How do I publish a site?")
     assert decision.intent == "how_to"
     assert decision.standalone_query == "How do I publish a site?"
+
+
+def test_followup_standalone_query_is_masked():
+    decision = route_query(
+        FakeLLM(reply(query="Please email owner@example.test")),
+        "What about this?",
+        [{"role": "user", "content": "How do I publish a site?"}],
+    )
+    assert decision.standalone_query == "Please email [EMAIL]"
+
+
+def test_fallback_logs_only_error_class(caplog):
+    class Fails:
+        def chat(self, messages, **kwargs):
+            raise TimeoutError("secret host and token")
+
+    route_query(Fails(), "How do I publish a site?")
+    assert "TimeoutError" in caplog.text
+    assert "secret host and token" not in caplog.text
+
+
+def test_router_does_not_fallback_for_runtime_or_type_errors_and_skips_ticket_mutations():
+    class Broken:
+        def chat(self, messages, **kwargs):
+            raise RuntimeError("broken")
+
+    with pytest.raises(RuntimeError):
+        route_query(Broken(), "How do I publish a site?")
+
+    class TypeBroken:
+        def chat(self, messages, **kwargs):
+            raise TypeError("application bug")
+
+    with pytest.raises(TypeError, match="application bug"):
+        route_query(TypeBroken(), "How do I publish a site?")
+
+    class Recording:
+        def chat(self, messages, **kwargs):
+            self.called = True
+            return reply()
+
+    for query in ("How can I export my tickets?", "How can I delete my tickets?"):
+        llm = Recording()
+        decision = route_query(llm, query)
+        assert llm.called
+        assert decision.intent == "how_to"
 
 
 def test_router_masks_or_drops_clarification_question():
