@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from uuid import UUID
 
+from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from nimbus_api.access import PERSONA_ACCESS, Persona
 from nimbus_api.config import TenantConfig
 from nimbus_api.hybrid import rank_answer_candidates
 from nimbus_api import tickets
+from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
 
@@ -225,6 +228,58 @@ def _ticket_item(row):
             "topic": row.get("topic_id"), "created": row.get("created_at"), "updated": row.get("updated_at")}
 
 
+def tool_error(error, context, *, fallback="tool unavailable"):
+    if isinstance(error, HTTPException) and isinstance(error.detail, str):
+        if error.status_code == 404 and error.detail == "Unknown ticket topic":
+            if _ticket_enabled(context) is None:
+                try:
+                    _, topics = tickets.catalog(context.tenant_id)
+                    return ToolResult(False, data={"valid_topic_ids": list(topics)}, error=error.detail)
+                except Exception:
+                    pass
+        return ToolResult(False, error=mask_pii(error.detail).text[:300])
+    logger.warning("Tool failed: %s", type(error).__name__)
+    return ToolResult(False, error=fallback)
+
+
+def fill_catalog_options(topic, fields, message, tenant_id):
+    """Use exact catalog spellings and recover unambiguous options named by the user."""
+    fields = fields.copy()
+    for rule in tickets.editable_fields(topic, tenant_id):
+        if rule["type"] != "select":
+            continue
+        name, options = rule["name"], rule["options"]
+        value = fields.get(name, "").strip().casefold()
+        canonical = next((option for option in options if option.casefold() == value), None)
+        if canonical and canonical.casefold() != "other":
+            fields[name] = canonical
+            continue
+        matches = []
+        for option in options:
+            if option.casefold() == "other":
+                continue
+            for match in re.finditer(rf"(?<!\w){re.escape(option)}(?!\w)", message, re.I):
+                prefix = message[max(0, match.start() - 30):match.start()]
+                if not re.search(r"\b(?:not|no|never|don't|without)\b[^.!?\n]*$", prefix, re.I):
+                    matches.append(option)
+                    break
+        if len(matches) == 1:
+            fields[name] = matches[0]
+        elif canonical:
+            fields[name] = canonical
+    return fields
+
+
+def draft_question(topic, missing, tenant_id):
+    question = tickets.next_question({"frozen": False, "follow_ups": 0}, missing)
+    if question:
+        rule = next(rule for rule in tickets.editable_fields(topic, tenant_id)
+                    if rule["name"] == question["field"])
+        if rule["type"] == "select":
+            question["text"] = f"Which fits best: {', '.join(rule['options'])}?"
+    return question
+
+
 def lookup_catalog(args: LookupCatalogArgs, context: ToolContext) -> ToolResult:
     unavailable = _ticket_enabled(context)
     if unavailable:
@@ -238,8 +293,7 @@ def lookup_catalog(args: LookupCatalogArgs, context: ToolContext) -> ToolResult:
         topic = tickets.get_topic(args.topic_id, context.tenant_id)
         return ToolResult(ok=True, data={"topic_id": args.topic_id, "label": topic["label"], "notice": topic.get("notice"), "fields": tickets.editable_fields(topic, context.tenant_id)})
     except Exception as error:
-        logger.warning("lookup_catalog failed: %s", type(error).__name__)
-        return ToolResult(ok=False, error="catalog unavailable")
+        return tool_error(error, context, fallback="catalog unavailable")
 
 
 def get_my_tickets(args: GetMyTicketsArgs, context: ToolContext) -> ToolResult:
@@ -298,10 +352,9 @@ def draft_ticket(args: DraftTicketArgs, context: ToolContext) -> ToolResult:
         topic = tickets.get_topic(args.topic_id, context.tenant_id)
         _, missing = tickets.validated_fields(topic, draft["fields"], tenant_id=context.tenant_id)
         return ToolResult(ok=True, data={"draft_id": str(draft["id"]), "revision": draft["revision"], "missing_fields": missing,
-            "next_question": tickets.next_question({"frozen": False, "follow_ups": 0}, missing)})
+            "next_question": draft_question(topic, missing, context.tenant_id)})
     except Exception as error:
-        logger.warning("draft_ticket failed: %s", type(error).__name__)
-        return ToolResult(ok=False, error="draft unavailable")
+        return tool_error(error, context, fallback="draft unavailable")
 
 _TOOLS = {
     "search_kb": (SearchKbArgs, search_kb),
@@ -337,4 +390,7 @@ def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) ->
     except (ValueError, TypeError) as error:
         logger.warning("run_tool argument validation failed: %s", type(error).__name__)
         return ToolResult(ok=False, error="invalid arguments")
-    return function(args, context)
+    try:
+        return function(args, context)
+    except Exception as error:
+        return tool_error(error, context)

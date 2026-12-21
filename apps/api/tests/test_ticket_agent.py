@@ -328,3 +328,57 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
             if thread:
                 with graph.postgres_checkpointer(url) as saver:
                     saver.delete_thread(thread)
+
+
+def test_complete_draft_automatically_requests_approval(observations):
+    ctx = _context()
+    ctx = replace(ctx, config=ctx.config.model_copy(update={
+        "enabled_tools": (*ctx.config.enabled_tools, "submit_ticket"),
+    }))
+    llm = FakeToolLLM([_turn(
+        "draft_ticket", topic_id="store_orders",
+        fields={"subject": "Checkout problem", "description": "Checkout freezes."},
+    )])
+    result = ticket.run_ticket_agent(llm, "Checkout freezes.", ctx)
+    assert len(llm.calls) == 1
+    assert result["status"] == "pending_approval"
+    assert result["pending_approval"]["action"] == "submit_ticket"
+    assert result["pending_approval"]["fields"] == {
+        "subject": "Checkout problem", "description": "Checkout freezes.", "issue": "checkout",
+    }
+
+
+def test_unknown_topic_http_exception_is_a_tool_observation(observations):
+    llm = FakeToolLLM([
+        _turn("draft_ticket", topic_id="wrong", fields={}),
+        _turn("finish", reply="I'll stop here.", status="declined"),
+    ])
+    assert ticket.run_ticket_agent(llm, "I have a site problem.", _context())["status"] == "declined"
+    results = [message["content"] for message in llm.calls[1][0] if message["role"] == "tool"]
+    assert any("Unknown ticket topic" in value and "valid_topic_ids" in value for value in results)
+
+
+def test_select_question_lists_options(observations):
+    llm = FakeToolLLM([_turn(
+        "draft_ticket", topic_id="store_orders",
+        fields={"subject": "Shop problem", "description": "A shopper had a problem."},
+    )])
+    result = ticket.run_ticket_agent(llm, "A shopper had a problem.", _context())
+    assert result["asked_field"] == "issue"
+    assert result["reply"] == (
+        "Which fits best: products or inventory, shipping or pickup, checkout, "
+        "orders or refunds, notifications, other?"
+    )
+
+
+def test_model_cannot_finish_with_a_text_submission_confirmation(observations):
+    llm = FakeToolLLM([
+        _turn("finish", reply="Do you want me to submit?", status="needs_info"),
+        _turn("finish", reply="Could you describe what's going wrong?", status="needs_info"),
+    ])
+    result = ticket.run_ticket_agent(llm, "I need help with my store.", _context())
+    assert result["reply"] == "Could you describe what's going wrong?"
+    assert any(
+        "Complete the draft to open the approval card" in message["content"]
+        for message in llm.calls[1][0] if message["role"] == "tool"
+    )

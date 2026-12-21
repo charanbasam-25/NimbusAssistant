@@ -6,8 +6,11 @@
 # - Use a test-only Wix configuration that enables the submit approval path. Execute actual
 #   approved writes against the test database. Give a and b distinct verified region and
 #   email fixtures. Never apply values supplied in conversation to locked fields.
-# - Replay turns in order. When clarify is present, assert the next question asks for that
-#   one field, then supply its answers value and continue. The agent supplies the subject.
+# - Simulate at most six user turns. Answer an asked field from answers, then from
+#   expect.fields, or say "I'm not sure." Accept a ticket offer or a chat confirmation
+#   question with "Yes, please open a ticket." Otherwise use the next scripted turn,
+#   then any unused clarify field. If clarify is set, check that it was asked first.
+#   The agent supplies the subject. Chat replies never serve as approval resumes.
 #   Compare expect.fields as a subset of editable fields and validate any additional fields
 #   against the catalog. Require valid subject and description before a submit approval.
 # - Seed known issues with topics and tenant. Assert source IDs against known_issues_shown

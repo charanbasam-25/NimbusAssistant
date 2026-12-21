@@ -19,13 +19,24 @@ def test_all_fixtures_validate_against_catalog():
     }
 
 
-def test_asked_field_drives_each_answer_at_most_once():
-    used = set()
-    answers = {"domain_name": "cedar.example"}
-    assert runner.answer_for({"status": "needs_info"}, answers, used) is None
-    observed = {"status": "needs_info", "asked_field": "domain_name"}
-    assert runner.answer_for(observed, answers, used) == "cedar.example"
-    assert runner.answer_for(observed, answers, used) is None
+def test_simulated_user_answers_from_explicit_or_expected_values_and_accepts_ticket_offer():
+    user = runner.SimulatedUser({
+        "turns": ["Checkout is broken."], "answers": {"description": "It freezes after payment."},
+        "expect": {"fields": {"issue": "checkout"}},
+    })
+    assert user.next({}) == ("Checkout is broken.", None)
+    assert user.next({"status": "needs_info", "asked_field": "description"}) == (
+        "It freezes after payment.", ("description", "It freezes after payment."),
+    )
+    assert user.next({"status": "needs_info", "asked_field": "issue"}) == (
+        "It's checkout.", ("issue", "It's checkout."),
+    )
+    assert user.next({"status": "needs_info", "asked_field": "subject"}) == (
+        "I'm not sure.", ("subject", "I'm not sure."),
+    )
+    for _ in range(2):
+        assert user.next({"reply": "Would you like me to open a ticket?"}) == (runner.ACCEPT_TICKET, None)
+    assert user.next({"reply": "Would you like me to open a ticket?"}) is None
 
 
 def test_score_rejects_forbidden_text_wrong_list_and_unapproved_write():
@@ -96,7 +107,7 @@ def test_real_approval_modes(mode, status, outcome, expected_writes):
         result = runner.run_task(db, saver, get_rate_store(), task, SubmitReplay(), "agent")
     assert result["passed"], result
     assert result["unapproved_writes"] == 0
-    assert result["steps"] == 2
+    assert result["steps"] == 1
 
 
 @pytest.mark.integration
@@ -218,3 +229,37 @@ def test_hosted_requires_explicit_opt_in_and_summary_records_only_host(
     assert summary["base_url_host"] == urlsplit(base_url).hostname
     assert summary["allow_hosted"] is allow_hosted
     assert "secret" not in raw
+
+
+def test_summary_accumulates_only_and_resume_runs_and_uses_split_prices(monkeypatch, tmp_path):
+    import json
+    from contextlib import nullcontext
+
+    monkeypatch.setattr(runner.ChatLLM, "from_env", lambda: runner.ChatLLM("fixture", "http://localhost/v1", ""))
+    monkeypatch.setattr(runner, "database_url", lambda: "fixture")
+    monkeypatch.setattr(runner.psycopg, "connect", lambda *a, **kw: nullcontext())
+    monkeypatch.setattr(runner.graph, "postgres_checkpointer", lambda *a: nullcontext())
+    monkeypatch.setattr(runner, "get_rate_store", lambda: None)
+    called = []
+
+    def replay(db, saver, store, task, model, system):
+        called.append(task["id"])
+        return {
+            "id": task["id"], "category": task["category"], "attack": None,
+            "passed": True, "checks": {}, "latency": 0, "unapproved_writes": 0,
+            "tokens": 300, "input_tokens": 200, "output_tokens": 100, "user_turns": 2,
+        }
+
+    monkeypatch.setattr(runner, "run_task", replay)
+    common = ["--system", "agent", "--out", str(tmp_path), "--price-in", "2", "--price-out", "7"]
+    assert runner.main([*common, "--only", "WT-01"]) == 0
+    assert runner.main([*common, "--only", "WT-02"]) == 0
+    assert runner.main([*common, "--only", "WT-02,WT-03", "--resume"]) == 0
+    assert called == ["WT-01", "WT-02", "WT-03"]
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["tasks"] == 3
+    assert summary["mean_user_turns"] == 2
+    assert summary["mean_cost"] == pytest.approx((200 * 2 + 100 * 7) / 1_000_000)
+    assert summary["cost_basis"] == {
+        "currency": "USD", "input_per_million": 2, "output_per_million": 7, "tasks_with_split_usage": 3,
+    }
