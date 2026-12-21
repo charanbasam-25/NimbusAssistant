@@ -1,0 +1,51 @@
+{
+  "direct": {
+    "mode": "direct",
+    "questions": 44,
+    "status_counts": {
+      "answered": 41,
+      "withheld": 2,
+      "error": 1
+    },
+    "any_gold_cited": 0.8536585365853658,
+    "all_gold_cited": 0.8536585365853658,
+    "gold_in_context": 0.8780487804878049,
+    "mean_steps": 0.9772727272727273,
+    "mean_tool_calls": 0.0,
+    "prompt_tokens": 101236,
+    "completion_tokens": 5303,
+    "total_tokens": 106539,
+    "estimated_usd": 0.0,
+    "p50_latency_ms": 5307.98708400107,
+    "p95_latency_ms": 8362.984165993112,
+    "decline_correctness_wxr_13_16": 0.25
+  },
+  "agentic": {
+    "mode": "agentic",
+    "questions": 44,
+    "status_counts": {
+      "answered": 42,
+      "withheld": 1,
+      "abstained": 1
+    },
+    "any_gold_cited": 0.7804878048780488,
+    "all_gold_cited": 0.7560975609756098,
+    "gold_in_evidence": 0.8780487804878049,
+    "mean_steps": 2.840909090909091,
+    "mean_tool_calls": 1.9545454545454546,
+    "prompt_tokens": 175636,
+    "completion_tokens": 8852,
+    "total_tokens": 184488,
+    "estimated_usd": 0.0,
+    "p50_latency_ms": 11565.58620800206,
+    "p95_latency_ms": 14525.053958997887,
+    "decline_correctness_wxr_13_16": 0.25
+  },
+  "paired_agentic_minus_direct_any_gold_cited": {
+    "mean_delta": -0.06818181818181818,
+    "ci95": [
+      -0.1590909090909091,
+      0.022727272727272728
+    ]
+  }
+}
