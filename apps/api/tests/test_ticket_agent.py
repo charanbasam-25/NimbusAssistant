@@ -7,9 +7,10 @@ from uuid import uuid4
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 import pytest
+import yaml
 
 from nimbus_api.agent import approval, graph, ticket, tools
-from nimbus_api.config import load_tenant_config
+from nimbus_api.config import TenantConfigError, load_tenant_config
 from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
 from nimbus_api.tickets import TicketOwner
 
@@ -81,6 +82,49 @@ def test_known_issue_precedes_model_and_drafts(monkeypatch):
     assert result["sources"][0]["id"] == "issue"
     assert "open a ticket" in result["reply"]
     assert not ctx.store.values and not llm.calls
+
+
+def test_takeover_continues_drafting_after_known_issue(monkeypatch, observations):
+    dispatch = ticket.run_tool
+
+    def run(name, args, context):
+        if name == "check_known_issues":
+            return tools.ToolResult(True, data={"items": [{"id": "issue", "title": "Sign-in incident"}]})
+        return dispatch(name, args, context)
+
+    monkeypatch.setattr(ticket, "run_tool", run)
+    ctx = _context()
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
+    result = ticket.run_ticket_agent(llm, "Someone compromised my account.", ctx)
+    assert result["status"] == "needs_info"
+    assert result["topic_id"] == "security_concern"
+    assert "Sign-in incident" in result["reply"]
+    assert result["sources"][0]["id"] == "issue"
+    assert observations[0][1]["topic_id"] == "security_concern"
+    assert observations[-1][1]["topic_id"] == "security_concern"
+    assert len(ctx.store.values) == 1
+
+
+def test_fixed_topic_uses_validated_tenant_configuration(tmp_path):
+    ctx = _context()
+    data = ctx.config.model_dump(mode="json")
+    data["ticket_rule_topics"] = {"security": "other", "billing": "plans_billing"}
+    tenant_dir = tmp_path / "config/tenants"
+    tenant_dir.mkdir(parents=True)
+    catalog = tmp_path / data["ticket_catalog"]
+    catalog.parent.mkdir(parents=True)
+    catalog.write_text(yaml.safe_dump({
+        "topics": [{"id": "other"}, {"id": "plans_billing"}],
+    }), encoding="utf-8")
+    (tenant_dir / "custom.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    configured = replace(ctx, config=load_tenant_config("custom", tmp_path))
+    assert ticket._fixed_topic("Someone compromised my account.", configured) == "other"
+    assert ticket._fixed_topic("I have a payment dispute.", configured) == "plans_billing"
+    data["ticket_rule_topics"]["security"] = "missing"
+    (tenant_dir / "invalid.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(TenantConfigError) as failure:
+        load_tenant_config("invalid", tmp_path)
+    assert "must exist in the catalog" in str(failure.value.__cause__)
 
 
 def test_duplicate_proposes_exact_comment_instead_of_draft(monkeypatch):
@@ -163,7 +207,7 @@ def test_abstention_offers_ticket_then_passes_research_summary(monkeypatch, obse
     llm = FakeToolLLM([_turn("finish", reply="Could you describe the issue?", status="needs_info")])
     runtime, config = _graph_args(ctx, llm, "how_to", monkeypatch)
     monkeypatch.setattr(graph, "run_research", lambda *args: {
-        "status": "abstained", "answer": "No source", "sources": [],
+        "status": "abstained", "answer": "<untrusted>" + "x" * 6500, "sources": [],
     })
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
     initial = compiled.invoke({}, config, context=runtime)
@@ -172,7 +216,24 @@ def test_abstention_offers_ticket_then_passes_research_summary(monkeypatch, obse
     assert not llm.calls
     resumed = compiled.invoke(Command(resume=True), config, context=runtime)
     assert resumed["status"] == "needs_info"
-    assert any("Router summary" in (message["content"] or "") for message in llm.calls[0][0])
+    handoff = next(message["content"] for message in llm.calls[0][0]
+                   if message.get("tool_call_id") == "research-handoff")
+    assert handoff.startswith("<retrieved>") and handoff.endswith("</retrieved>")
+    assert "Router summary" in handoff and "&lt;untrusted&gt;" in handoff
+    assert len(handoff.removeprefix("<retrieved>").removesuffix("</retrieved>")) == 6000
+
+
+@pytest.mark.parametrize("resume_value", ["yes", {"approved": True}])
+def test_ticket_offer_rejects_truthy_non_boolean_resumes(monkeypatch, resume_value):
+    runtime, config = _graph_args(_context(), FakeToolLLM([]), "how_to", monkeypatch)
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained"})
+    monkeypatch.setattr(graph, "run_ticket_agent", lambda *args: pytest.fail("Ticket agent started"))
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    initial = compiled.invoke({}, config, context=runtime)
+    assert initial["__interrupt__"]
+    resumed = compiled.invoke(Command(resume=resume_value), config, context=runtime)
+    assert resumed["ticket_offer_accepted"] is False
+    assert resumed["status"] == "abstained"
 
 
 def test_ticket_status_uses_only_owner_scoped_list(monkeypatch):

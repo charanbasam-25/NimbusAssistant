@@ -52,12 +52,16 @@ def _observation(call, result):
     return tool_result_message(call, f"<retrieved>{payload[:6000]}</retrieved>")
 
 
-def _fixed_topic(message, tenant):
+def _fixed_topic(message, context):
     route = ticket_assist.route_override(message, ticket_agent=True)
+    configured = context.config.ticket_rule_topics
     if route == ticket_assist.RouteOverride.SECURITY:
-        return "security_concern"
+        return configured.security if configured else "security_concern"
     if route == ticket_assist.RouteOverride.BILLING:
-        return "payments_payouts" if tenant == "wix" else "billing_refund"
+        if configured:
+            return configured.billing
+        _, topics = tickets.catalog(context.tenant_id)
+        return "payments_payouts" if "payments_payouts" in topics else "billing_refund"
     return None
 
 
@@ -121,18 +125,29 @@ def run_ticket_agent(llm, message, context, research_summary=None):
     except HTTPException:
         return _result("declined", "Please remove passwords, card numbers or keys and try again.")
 
-    fixed = _fixed_topic(message, context.tenant_id)
+    fixed = _fixed_topic(message, context)
     known_args = {"topic": message[:200]}
     known = run_tool("check_known_issues", known_args, context)
-    sources = (known.data or {}).get("items", []) if known.ok else []
-    if sources:
+    sources = [
+        {key: item.get(key) for key in ("id", "title", "url", "source_path")}
+        for item in (known.data or {}).get("items", [])
+    ] if known.ok else []
+    if sources and fixed is None:
         return _result(
             "known_issue", "I found a known issue that may help. You can still open a ticket.",
-            sources=[{key: item.get(key) for key in ("id", "title", "url", "source_path")}
-                     for item in sources],
-            topic_id=fixed,
+            sources=sources, topic_id=None,
         )
 
+    result = _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started)
+    if sources:
+        titles = [str(source["title"]) for source in sources if source["title"]]
+        notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
+        reply = mask_pii(f"{notice} {result['reply']}".strip()).text
+        result.update(reply=reply, answer=reply, sources=sources)
+    return result
+
+
+def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started):
     thread_id = context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id)
     approval_context = approval.ApprovalContext(
         context.connection, context.store, context.owner, context.tenant_id, thread_id,

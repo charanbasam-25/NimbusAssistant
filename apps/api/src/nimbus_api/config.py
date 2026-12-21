@@ -62,11 +62,17 @@ class PromptSettings(ConfigModel):
     answer: AnswerPrompt
 
 
+class TicketRuleTopics(ConfigModel):
+    security: str = Field(min_length=1, max_length=64)
+    billing: str = Field(min_length=1, max_length=64)
+
+
 class TenantConfig(ConfigModel):
     product_name: str
     retrieval: RetrievalSettings
     prompts: PromptSettings
     ticket_catalog: str | None
+    ticket_rule_topics: TicketRuleTopics | None = None
     enabled_tools: tuple[TenantTool, ...] = Field(strict=False)
 
     @model_validator(mode="after")
@@ -106,9 +112,18 @@ def load_tenant_config(tenant_id: str, root: Path = REPOSITORY_ROOT) -> TenantCo
     path = root / "config/tenants" / f"{tenant_id}.yaml"
     try:
         settings = TenantConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
-        if settings.ticket_catalog is not None:
+        catalog_path = (
             ticket_catalog_path(settings.ticket_catalog, root)
-    except (OSError, ValueError, yaml.YAMLError) as error:
+            if settings.ticket_catalog is not None else None
+        )
+        if settings.ticket_rule_topics is not None:
+            if catalog_path is None:
+                raise ValueError("Ticket rule topics require a catalog")
+            catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
+            topic_ids = {topic["id"] for topic in catalog["topics"]}
+            if not {settings.ticket_rule_topics.security, settings.ticket_rule_topics.billing} <= topic_ids:
+                raise ValueError("Ticket rule topics must exist in the catalog")
+    except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as error:
         raise TenantConfigError(f"Invalid or missing config for tenant {tenant_id}") from error
     return settings
 

@@ -12,6 +12,9 @@ retrieval:
 prompts:
   answer: grounded-public
 ticket_catalog: data/tickets/topics-wix.yaml
+ticket_rule_topics:
+  security: security_concern
+  billing: payments_payouts
 enabled_tools:
   - retrieve
   - ticket_catalog
