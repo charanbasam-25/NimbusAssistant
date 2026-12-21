@@ -1,6 +1,7 @@
 """Replay five direct answers through the graph against the pre-graph pipeline."""
 
 import pytest
+from types import SimpleNamespace
 from fastapi import HTTPException
 
 from nimbus_api import main
@@ -119,3 +120,59 @@ def test_postgres_checkpointer_sets_up_before_use(monkeypatch):
         assert isinstance(saver, Saver)
         calls.append("use")
     assert calls == ["open", "setup", "use", "close"]
+
+
+def _agent_context(claims=None, llm=None):
+    return graph.AnswerContext(
+        raw_query="How do I do this?", claims=claims, connection="request-db",
+        llm=llm or FakeLLM("unused"), validate_query=main.check_query,
+        resolve_config=lambda tenant: load_tenant_config(tenant),
+        retrieve=lambda *args: [], generate=lambda *args: {},
+    )
+
+
+@pytest.mark.parametrize("intent,expected", [
+    ("out_of_scope", "I can only help with questions about this product."),
+    ("ticket_status", "Please open My Tickets to see your ticket status."),
+    ("create_ticket", "Please use the ticket form at /tickets/new."),
+    ("feature_request", "Please use the ticket form at /tickets/new."),
+])
+def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent=intent, clarification_question=None, standalone_query="unused"))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["result"]["answer"] == expected
+    assert result["intent"] == intent
+
+
+def test_agentic_clarification_returns_question(monkeypatch):
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=True, intent="how_to", clarification_question="Which page?", standalone_query="unused"))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["result"]["answer"] == "Which page?"
+    assert result["intent"] == "needs_clarification"
+
+
+def test_agentic_research_result_and_gate_scope(monkeypatch):
+    claims = {"region": "R2", "tenant_id": "nimbus-cloud"}
+    observed = []
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="router query"))
+
+    def research(llm, query, tool_context):
+        observed.append((query, tool_context.connection, tool_context.tenant_id, tool_context.persona))
+        return {"status": "answered", "answer": "Evidence answer", "sources": [], "answer_found": True, "reason": None}
+
+    monkeypatch.setattr(graph, "run_research", research)
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context(claims))
+    assert result["result"]["answer"] == "Evidence answer"
+    assert result["status"] == "answered"
+    assert observed == [("How do I do this?", "request-db", "nimbus-cloud", "R2")]
+
+
+def test_agentic_troubleshoot_reaches_research(monkeypatch):
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="troubleshoot", clarification_question=None, standalone_query="unused"))
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "", "sources": [], "answer_found": False, "reason": None})
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["status"] == "abstained"

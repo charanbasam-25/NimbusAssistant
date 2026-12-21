@@ -13,6 +13,9 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.agent.router import route_query
+from nimbus_api.agent.research import run_research
+from nimbus_api.agent.tools import ToolContext
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
 
@@ -25,6 +28,8 @@ class AnswerState(TypedDict, total=False):
     tenant_id: str
     passages: list[dict[str, Any]]
     result: dict[str, Any]
+    intent: str
+    status: str
 
 
 @dataclass(frozen=True)
@@ -95,7 +100,69 @@ def build_direct_graph(*, checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
+def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    decision = route_query(runtime.context.llm, state["query"])
+    intent = "needs_clarification" if decision.needs_clarification else decision.intent
+    result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
+    return {"intent": intent, "result": result}
+
+
+def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    context = runtime.context
+    config = context.resolve_config(state["tenant_id"])
+    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
+    result = run_research(context.llm, state["query"], tool_context)
+    return {"result": result, "status": result["status"]}
+
+
+def _fixed_reply(answer: str, status: str = "answered"):
+    def node(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+        result = {"status": status, "answer": answer, "sources": [], "answer_found": True, "reason": None}
+        return {"result": result, "status": status}
+    return node
+
+
+def _clarification(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    answer = (state.get("result") or {}).get("clarification_question", "Could you clarify your question?")
+    result = {"status": "answered", "answer": answer, "sources": [], "answer_found": False, "reason": None}
+    return {"result": result, "status": "answered"}
+
+
+def _ticket_form(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    return _fixed_reply("Please use the ticket form at /tickets/new.")(state, runtime)
+
+
+def _intent_target(state: AnswerState) -> str:
+    intent = state.get("intent")
+    if intent in {"how_to", "troubleshoot"}:
+        return "research"
+    return intent if intent in {"out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification"} else "out_of_scope"
+
+
+def build_agentic_graph(*, checkpointer=None):
+    graph = StateGraph(AnswerState, context_schema=AnswerContext)
+    graph.add_node("gate", gate)
+    graph.add_node("router", agentic_router)
+    graph.add_node("research", agentic_research)
+    graph.add_node("out_of_scope", _fixed_reply("I can only help with questions about this product.", "withheld"))
+    graph.add_node("ticket_status", _fixed_reply("Please open My Tickets to see your ticket status."))
+    graph.add_node("create_ticket", _ticket_form)
+    graph.add_node("feature_request", _ticket_form)
+    graph.add_node("needs_clarification", _clarification)
+    graph.add_edge(START, "gate")
+    graph.add_edge("gate", "router")
+    graph.add_conditional_edges("router", _intent_target, {
+        "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
+        "create_ticket": "create_ticket", "feature_request": "feature_request",
+        "needs_clarification": "needs_clarification",
+    })
+    for name in ("research", "out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification"):
+        graph.add_edge(name, END)
+    return graph.compile(checkpointer=checkpointer)
+
+
 DIRECT_GRAPH = build_direct_graph()
+AGENTIC_GRAPH = build_agentic_graph()
 
 
 @contextmanager
