@@ -34,8 +34,8 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert "submit_ticket" in nimbus.enabled_tools
     assert wix.prompts.answer == "grounded-public"
     assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid-article-score", 40)
-    assert wix.ticket_catalog is None
-    assert wix.enabled_tools == ("retrieve",)
+    assert wix.ticket_catalog == "data/tickets/topics-wix.yaml"
+    assert wix.enabled_tools == ("retrieve", "ticket_catalog")
 
 
 @pytest.mark.parametrize(
@@ -148,7 +148,7 @@ def test_signed_tenant_config_controls_search_answer_and_ticket_tools(monkeypatc
         answer = client.post("/v1/answers", json=query, headers=headers("wix"))
         assert answer.status_code == 200
         assert answer.json()["prompt_version"] == "wix-grounded-v1"
-        assert client.get("/tickets/topics").status_code == 403
+        assert client.get("/tickets/topics").status_code == 200
         assert (
             client.post(
                 "/tickets/assist", json={"message": "I need help with billing."}

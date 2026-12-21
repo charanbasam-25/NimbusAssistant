@@ -1,0 +1,113 @@
+catalog_version: topics-wix-v1
+# Assistant-authored, pending owner review. Same schema as data/tickets/topics.yaml.
+base_fields:
+- {name: subject, type: text, required: true, max_length: 120}
+- {name: description, type: textarea, required: true, max_length: 2000}
+locked_fields: [region, email]
+topics:
+- id: plans_billing
+  label: Plans and billing
+  description: Premium or Studio plans, charges, invoices, refunds, cancellations
+  category: billing
+  queue: billing
+  queue_per_region: true
+  notice: Don't paste card numbers.
+  fields:
+  - {name: plan_type, type: select, required: false, options: [Premium, Studio, Business, other]}
+  - {name: request, type: select, required: true, options: [refund, unexpected charge, cancel, upgrade or downgrade, invoice, other]}
+  - {name: invoice_number, type: text, required: false, max_length: 40}
+- id: domains
+  label: Domains
+  description: Connecting, transferring, DNS records, subdomains, renewals
+  category: domain
+  queue: domains
+  fields:
+  - {name: domain_name, type: text, required: true, max_length: 253}
+  - {name: issue, type: select, required: true, options: [connect, transfer, DNS records, subdomain, renewal or expiry, other]}
+- id: business_email
+  label: Business email (Google Workspace)
+  description: Mailbox setup, users, sending or receiving, renewal
+  category: email
+  queue: email
+  notice: Don't paste passwords or verification codes.
+  fields:
+  - {name: mailbox_domain, type: text, required: false, max_length: 253}
+  - {name: issue, type: select, required: true, options: [setup, sign-in, sending or receiving, users, renewal or cancellation, other]}
+- id: editor_publishing
+  label: Editor and publishing
+  description: Site design, layout, mobile view, publishing, site history
+  category: editor
+  queue: editor
+  fields:
+  - {name: editor, type: select, required: false, options: [Wix Editor, Studio Editor, Editor X, ADI, not sure]}
+  - {name: issue, type: select, required: true, options: [publishing, layout or design, mobile view, site history or restore, page settings, other]}
+  - {name: page_name, type: text, required: false, max_length: 120}
+- id: store_orders
+  label: Store and orders
+  description: Wix Stores products, inventory, shipping, checkout, orders
+  category: commerce
+  queue: commerce
+  fields:
+  - {name: order_number, type: text, required: false, max_length: 40}
+  - {name: issue, type: select, required: true, options: [products or inventory, shipping or pickup, checkout, orders or refunds, notifications, other]}
+- id: payments_payouts
+  label: Payments and payouts
+  description: Wix Payments, payment providers, payouts, chargebacks
+  category: payments
+  queue: payments
+  queue_per_region: true
+  notice: Don't paste card numbers or account credentials.
+  fields:
+  - {name: provider, type: select, required: false, options: [Wix Payments, PayPal, Stripe, other]}
+  - {name: issue, type: select, required: true, options: [setup or verification, payouts, chargeback, customer refund, provider connection, other]}
+- id: bookings
+  label: Bookings
+  description: Wix Bookings services, schedules, staff, client bookings, policies
+  category: bookings
+  queue: bookings
+  fields:
+  - {name: issue, type: select, required: true, options: [services or schedule, staff, client booking or cancellation, booking payments or policies, calendar sync, other]}
+- id: account_access
+  label: Account, members and access
+  description: Signing in to Wix, site transfer, collaborators, Members Area, roles and permissions
+  category: access
+  queue: account
+  notice: Don't paste passwords or verification codes.
+  fields:
+  - {name: who, type: select, required: true, options: [my Wix account, my site's members]}
+  - {name: issue, type: select, required: true, options: [can't sign in, site transfer, collaborators or roles, member sign-up or approval, member roles or permissions, member emails, other]}
+- id: site_apps
+  label: Site apps and content
+  description: CMS, Blog, Events, Forum, Restaurants, Hotels, Video, Pricing Plans, Forms
+  category: apps
+  queue: apps
+  fields:
+  - {name: app, type: select, required: true, options: [CMS, Blog, Events, Forum, Restaurants, Hotels, Video, Pricing Plans, Forms, Online Programs, other]}
+  - {name: issue, type: select, required: false, options: [setup, content or data, settings, notifications, other]}
+- id: marketing_seo
+  label: Marketing and SEO
+  description: Email marketing, SEO and Google Search Console, ads, analytics
+  category: marketing
+  queue: marketing
+  fields:
+  - {name: issue, type: select, required: true, options: [email campaigns, SEO or indexing, redirects, ads, analytics, other]}
+- id: security_concern
+  label: Security concern
+  description: Suspected account compromise, phishing, unauthorized changes
+  category: security
+  queue: security
+  notice: Don't paste passwords, keys or card numbers.
+  fields:
+  - {name: affected_area, type: select, required: false, options: [account, site, payments, domain, other]}
+- id: feature_request
+  label: Feature request
+  description: Ideas and missing features
+  category: feature
+  queue: product
+  fields: []
+- id: other
+  label: Other
+  description: Anything else
+  category: other
+  queue: general
+  fields: []
