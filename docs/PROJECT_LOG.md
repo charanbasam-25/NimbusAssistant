@@ -1290,3 +1290,8 @@ review in the report. No labels were changed.
 
 - Added typed intent/clarification output, a prompt, and per-case runner. Kept expert article-type alignment separate from 30 assistant-manual intent labels.
 - Manual intent was 28/30; clarification was 20/30; local Qwen p95 was 4.72 s. The manual cases are not owner-reviewed, and the article-type score is only a weak proxy. 404 non-integration tests passed. [Results and case failures](../evals/reports/m2-3-router-2026-12-21/README.md)
+
+### 2026-12-21 — M2 agent evaluation and closeout
+
+- Compared direct, retrieve-first, cascade, and guarded expert replay across holdout, simulated, and expert cohorts. Cascade + guard scored 87.8%, 64.0%, and 72%, respectively. [Results and limitations](../evals/reports/m2-7-report.md)
+- Kept direct as the Wix default; cascade + guard remains behind a flag and standalone agent serving stays off. M2.6 moves to M4 because clarify/resume needs thread memory.

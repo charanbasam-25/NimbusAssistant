@@ -74,6 +74,16 @@ The direct answer pipeline released **97/200** answers. Of the 103 withheld,
 v4 faithfulness judge passed 87 of 95 usable grades on released answers.
 [Full baseline, failure analysis, and per-question evidence](evals/reports/m1-baseline.md)
 
+## v2 agent results (M2)
+
+| Cohort | Direct | Cascade + guard | Cost / p50–p95 |
+|---|---:|---:|---:|
+| Holdout v2 (44) | 85.4% | 87.8% | $0.055 / 4.4–7.6 s |
+| Simulated (200) | 62.0% | 64.0% | $0.263 / 6.1–10.6 s |
+| Expert (200) | 66% replay | 72% | $0.266 / 6.9–11.1 s |
+
+Decision: direct stays the Wix default; cascade with grounding guard stays behind a flag, and standalone agent serving stays off. [M2 report](evals/reports/m2-7-report.md)
+
 ## Run locally
 
 Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)

@@ -192,59 +192,59 @@ any session.
     - One table compares both baselines on retrieval, answers, cost and latency.
     - /nimbus-review has been run.
     - Complete the [Wix retrieval improvement gate](WIX_RETRIEVAL_PLAN.md) before M2.1.
-M2 · Router and research agent
+## M2 · Router and research agent
 - [x] M2.1 Graph skeleton
-  - Goal:
+  - **Goal**:
     - Add langgraph and the Postgres checkpointer.
     - Add agent/graph.py, with the state TypedDict and a gate node that wraps the existing checks.
     - Add the MODE=direct|agentic flag.
-  - Files: apps/api/src/nimbus_api/agent/.
-  - Done: Direct mode through the graph returns the same answer as v1 on 5 replayed cases.
+  - **Files**: apps/api/src/nimbus_api/agent/.
+  - **Done**: Direct mode through the graph returns the same answer as v1 on 5 replayed cases.
 - [x] M2.2 Tool-calling LLM adapter
-  - Goal:
+  - **Goal**:
     - Extend ChatLLM with tools and tool_calls parsing, for both Ollama and OpenAI.
     - Add a fake LLM with scripted tool calls.
     - Add record/replay cassettes.
-  - Files: llm.py, tests/.
-  - Done: Unit tests pass for parsing, malformed JSON and replay.
+  - **Files**: llm.py, tests/.
+  - **Done**: Unit tests pass for parsing, malformed JSON and replay.
 - [x] M2.3 Router node
-  - Goal:
+  - **Goal**:
     - Add a typed router output: intent, needs_clarification, clarification_question, standalone_query.
     - Put the prompt in prompts/router.v1.md.
     - Build the router eval labels from gold article_type, plus 30 hand labels for status, ticket and out_of_scope.
-  - Files: agent/router.py, evals/datasets/wix/router/.
-  - Done: The router accuracy report is in evals/reports/.
-- [ ] M2.4 Research tools
-  - Goal:
+  - **Files**: agent/router.py, evals/datasets/wix/router/.
+  - **Done**: The router accuracy report is in evals/reports/.
+- [x] M2.4 Research tools
+  - **Goal**:
     - Add search_kb, read_article and check_known_issues.
     - Arguments are Pydantic models.
     - Scope is injected from state.
     - Errors come back as observations.
-  - Files: agent/tools.py.
-  - Done: Tests pass, including that tool arguments can't override scope or tenant.
-- [ ] M2.5 Research agent loop
-  - Goal:
+  - **Files**: agent/tools.py.
+  - **Done**: Tests pass, including that tool arguments can't override scope or tenant.
+- [x] M2.5 Research agent loop
+  - **Goal**:
     - A ReAct node, 6 steps or fewer, with budgets.
     - A finish citation guard: IDs must be in evidence.
     - Retrieved text is wrapped as untrusted.
-  - Files: agent/research.py.
-  - Done: These replay tests pass:
+  - **Files**: agent/research.py.
+  - **Done**: These replay tests pass:
     - A multi-doc question triggers 2 or more searches.
     - Going over budget gives answer_found=false.
     - An injected doc is ignored.
-- [ ] M2.6 Clarify and resume
-  - Goal:
+- [→] M2.6 Clarify and resume (moved to M4; requires thread memory)
+  - **Goal**:
     - ask_user through interrupt().
     - A resume endpoint keyed by thread_id.
-  - Files: agent/, main.py.
-  - Done: An integration test asks, resumes and answers.
-- [ ] M2.7 Agent vs baseline eval
-  - Goal:
+  - **Files**: agent/, main.py.
+  - **Done**: An integration test asks, resumes and answers.
+- [x] M2.7 Agent vs baseline eval
+  - **Goal**:
     - Compare agentic and direct modes on the 200 expert questions (hosted), and on a 40-question subset with the local 7B.
     - Measure: gold-ID recall in evidence, judge score, answer_found, steps, latency, and tokens/$.
-  - Files: evals/run_agent_v2.py, evals/reports/m2-research-agent.md, README.md.
-  - Done: The report and README section exist, with trajectory stats.
-M3 · Ticket agent and approval (MVP)
+  - **Files**: evals/run_agent_v2.py, evals/reports/m2-research-agent.md, README.md.
+  - **Done**: [Report](../evals/reports/m2-7-report.md) and README summary record results and the serving decision.
+## M3 · Ticket agent and approval (MVP)
 - [ ] M3.0 Wix ticket catalog
   - Goal:
     - Write data/tickets/topics-wix.yaml (topics-wix-v1, same schema as v1).
@@ -295,8 +295,13 @@ M3 · Ticket agent and approval (MVP)
     - The report shows 0 unapproved writes.
     - The README section is written.
     - MVP is done. Run /nimbus-review and tag v2-mvp.
-Later (break down when reached)
-- M4: checkpointer memory, user facts with "forget me", the multi-turn set, tenant 2 isolation, and the cross-tenant leak audit.
+## M4 · Memory, routing, and faithfulness
+- [ ] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory).
+- [ ] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks.
+- [ ] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set.
+- [ ] M4.3 Decline intents and routing behavior for unsupported/account-specific requests.
+- [ ] M4.4 Checkpointer memory, user facts with "forget me", the multi-turn set, tenant 2 isolation, and cross-tenant leak audit.
+## Later (break down when reached)
 - M5: SSE event types, the step timeline UI, tool and approval cards, and Phoenix tracing.
 - M6: the CI eval gate, a hosted demo, a recruiter-facing README section, and a 3-minute video.
 - Stretch: an ingestion queue with DLQ and delta sync, an MCP server and client, and an agent memory loop.

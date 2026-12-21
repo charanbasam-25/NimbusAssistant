@@ -7,9 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M2.4 research tools are next. M2.3 added a typed router and froze 200 weak article-type proxies plus 30 assistant-manual intent cases.
-Manual intent was 28/30; clarification was 20/30. The 7B local model p95 was 4.72 s, so agentic serving remains disabled.
-The full non-integration suite passed: 404 tests. [M2.3 evidence](../evals/reports/m2-3-router-2026-12-21/README.md)
+M3.0 Wix ticket catalog is next. Derive the catalog from KB sections and expert gold articles, then report coverage and obtain owner review.
+M2 results and the serving decision are recorded in the [M2.7 report](../evals/reports/m2-7-report.md).
 
 ## Done in v2
 
