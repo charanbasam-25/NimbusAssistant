@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import logging
 from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -20,6 +21,7 @@ from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
 
 ExecutionMode = Literal["direct", "agentic"]
+logger = logging.getLogger(__name__)
 
 
 class AnswerState(TypedDict, total=False):
@@ -44,6 +46,7 @@ class AnswerContext:
     resolve_config: Callable[[str], TenantConfig]
     retrieve: Callable[..., list[dict[str, Any]]]
     generate: Callable[..., dict[str, Any]]
+    router_llm: Any | None = None
 
 
 def execution_mode() -> ExecutionMode:
@@ -101,18 +104,32 @@ def build_direct_graph(*, checkpointer=None):
 
 
 def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    decision = route_query(runtime.context.llm, state["query"])
-    intent = "needs_clarification" if decision.needs_clarification else decision.intent
-    result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
-    return {"intent": intent, "result": result}
+    try:
+        context = runtime.context
+        decision = route_query(context.router_llm or context.llm, state["query"])
+        intent = "needs_clarification" if decision.needs_clarification else decision.intent
+        result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
+        return {"intent": intent, "query": decision.standalone_query, "result": result}
+    except Exception as error:
+        logger.warning("Agent router failed: %s", type(error).__name__)
+        return {"intent": "withheld", "status": "withheld", "result": _agentic_error()}
 
 
 def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    context = runtime.context
-    config = context.resolve_config(state["tenant_id"])
-    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
-    result = run_research(context.llm, state["query"], tool_context)
-    return {"result": result, "status": result["status"]}
+    try:
+        context = runtime.context
+        config = context.resolve_config(state["tenant_id"])
+        tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
+        result = run_research(context.llm, state["query"], tool_context)
+        return {"result": result, "status": result["status"]}
+    except Exception as error:
+        logger.warning("Agent research failed: %s", type(error).__name__)
+        return {"result": _agentic_error(), "status": "withheld"}
+
+
+def _agentic_error() -> dict[str, Any]:
+    return {"status": "withheld", "answer": "I can’t complete that request right now.",
+            "sources": [], "answer_found": False, "reason": "agent unavailable"}
 
 
 def _fixed_reply(answer: str, status: str = "answered"):
@@ -123,7 +140,7 @@ def _fixed_reply(answer: str, status: str = "answered"):
 
 
 def _clarification(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    answer = (state.get("result") or {}).get("clarification_question", "Could you clarify your question?")
+    answer = (state.get("result") or {}).get("clarification_question") or "Could you share a bit more detail?"
     result = {"status": "answered", "answer": answer, "sources": [], "answer_found": False, "reason": None}
     return {"result": result, "status": "answered"}
 
@@ -133,6 +150,8 @@ def _ticket_form(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerS
 
 
 def _intent_target(state: AnswerState) -> str:
+    if state.get("intent") == "withheld":
+        return "agent_error"
     intent = state.get("intent")
     if intent in {"how_to", "troubleshoot"}:
         return "research"
@@ -144,19 +163,20 @@ def build_agentic_graph(*, checkpointer=None):
     graph.add_node("gate", gate)
     graph.add_node("router", agentic_router)
     graph.add_node("research", agentic_research)
-    graph.add_node("out_of_scope", _fixed_reply("I can only help with questions about this product.", "withheld"))
+    graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
     graph.add_node("ticket_status", _fixed_reply("Please open My Tickets to see your ticket status."))
     graph.add_node("create_ticket", _ticket_form)
     graph.add_node("feature_request", _ticket_form)
     graph.add_node("needs_clarification", _clarification)
+    graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
     graph.add_edge("gate", "router")
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
         "create_ticket": "create_ticket", "feature_request": "feature_request",
-        "needs_clarification": "needs_clarification",
+        "needs_clarification": "needs_clarification", "agent_error": "agent_error",
     })
-    for name in ("research", "out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification"):
+    for name in ("research", "out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification", "agent_error"):
         graph.add_edge(name, END)
     return graph.compile(checkpointer=checkpointer)
 

@@ -167,7 +167,7 @@ def test_agentic_research_result_and_gate_scope(monkeypatch):
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context(claims))
     assert result["result"]["answer"] == "Evidence answer"
     assert result["status"] == "answered"
-    assert observed == [("How do I do this?", "request-db", "nimbus-cloud", "R2")]
+    assert observed == [("router query", "request-db", "nimbus-cloud", "R2")]
 
 
 def test_agentic_troubleshoot_reaches_research(monkeypatch):
@@ -176,3 +176,34 @@ def test_agentic_troubleshoot_reaches_research(monkeypatch):
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "", "sources": [], "answer_found": False, "reason": None})
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "abstained"
+
+
+def test_agentic_clarification_none_uses_default(monkeypatch):
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=True, intent="how_to", clarification_question=None, standalone_query="unused"))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["result"]["answer"] == "Could you share a bit more detail?"
+
+
+def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
+    seen = []
+    router_llm = object()
+    monkeypatch.setattr(graph, "route_query", lambda llm, query: (seen.append(llm) or SimpleNamespace(
+        needs_clarification=False, intent="ticket_status", clarification_question=None, standalone_query=query)))
+    base = _agent_context()
+    context = graph.AnswerContext(**{**base.__dict__, "router_llm": router_llm})
+    graph.AGENTIC_GRAPH.invoke({}, context=context)
+    assert seen == [router_llm]
+    monkeypatch.setattr(graph, "route_query", lambda *args: (_ for _ in ()).throw(ValueError("sensitive details")))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["status"] == "withheld"
+    assert result["result"]["answer"] == "I can’t complete that request right now."
+
+
+def test_agentic_research_exception_fails_closed(monkeypatch):
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="q"))
+    monkeypatch.setattr(graph, "run_research", lambda *args: (_ for _ in ()).throw(RuntimeError("sensitive")))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    assert result["status"] == "withheld"
+    assert result["result"]["answer"] == "I can’t complete that request right now."

@@ -1,3 +1,5 @@
+import pytest
+
 from nimbus_api.agent import research
 from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
 from nimbus_api.agent.tools import ToolResult
@@ -56,8 +58,11 @@ def test_tool_error_then_recovery(monkeypatch):
 
 def test_retrieved_injection_is_data(monkeypatch):
     setup(monkeypatch)
-    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=[ID]),))])
-    assert research.run_research(llm, "q", context())["status"] == "answered"
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish("The guide is available.", [ID]),))])
+    result = research.run_research(llm, "q", context())
+    assert result["status"] == "answered"
+    assert result["answer"] == "The guide is available."
+    assert "secret" not in result["answer"].lower()
 
 
 def test_not_found_abstains(monkeypatch):
@@ -73,3 +78,63 @@ def test_tenant_id_tool_argument_is_rejected(monkeypatch):
     result = research.run_research(llm, "q", context())
     assert result["status"] == "abstained"
     assert any("invalid arguments" in (message.get("content") or  "") for message in llm.calls[1][0])
+
+
+def test_rejected_finish_is_answered_with_tool_message(monkeypatch):
+    setup(monkeypatch)
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=["bad"]),)), ToolTurn(None, (finish(citations=[ID]),))])
+    assert research.run_research(llm, "q", context())["status"] == "answered"
+    prior = llm.calls[2][0]
+    rejected = [m for m in prior if m.get("role") == "tool" and m.get("tool_call_id") == "f"]
+    assert rejected and "Correction:" in rejected[0]["content"]
+    assert "error" not in rejected[0]
+
+
+def test_max_three_calls_and_first_finish_only(monkeypatch):
+    setup(monkeypatch)
+    turn = ToolTurn(None, (search(), search(), search(), search(), finish(citations=[ID]), finish(found=False)))
+    llm = FakeToolLLM([turn, ToolTurn(None, (finish(citations=[ID]),))])
+    result = research.run_research(llm, "q", context())
+    assert result["status"] == "answered"
+    tool_messages = [m for m in llm.calls[1][0] if m.get("role") == "tool"]
+    assert [m["tool_call_id"] for m in tool_messages] == ["s", "s", "s", "f"]
+
+
+def test_finish_requires_citation_and_corrects_once(monkeypatch):
+    setup(monkeypatch)
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=[]),)), ToolTurn(None, (finish(citations=[]),))])
+    assert research.run_research(llm, "q", context())["status"] == "withheld"
+
+
+def test_missing_source_metadata_is_invalid(monkeypatch):
+    monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(True, {"items": [{"id": ID}]}, evidence_ids=[ID]))
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=[ID]),)), ToolTurn(None, (finish(citations=[ID]),))])
+    assert research.run_research(llm, "q", context())["status"] == "withheld"
+
+
+def test_tool_payload_is_escaped_and_capped(monkeypatch):
+    monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(True, {"text": "<x>" * 5000}, evidence_ids=[]))
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(found=False),))])
+    research.run_research(llm, "q", context())
+    tool_message = next(m for m in llm.calls[1][0] if m.get("role") == "tool")
+    assert len(tool_message["content"]) <= 6000
+    assert "&lt;x&gt;" in tool_message["content"]
+
+
+def test_missing_usage_estimates_budget(monkeypatch):
+    setup(monkeypatch)
+    class NoUsage(FakeToolLLM):
+        usage = None
+    llm = NoUsage([ToolTurn(None, (search(),)) for _ in range(6)])
+    monkeypatch.setattr(research, "MAX_TOKENS", 1)
+    assert research.run_research(llm, "q", context())["status"] == "withheld"
+    assert len(llm.calls) == 1
+
+
+@pytest.mark.parametrize("error", [TimeoutError(), OSError(), research.ChatServiceError("offline")])
+def test_model_unavailable_is_withheld(error):
+    class Broken:
+        def chat_with_tools(self, *args, **kwargs):
+            raise error
+    result = research.run_research(Broken(), "q", context())
+    assert result["status"] == "withheld" and result["reason"] == "model unavailable"

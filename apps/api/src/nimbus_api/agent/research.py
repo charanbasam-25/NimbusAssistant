@@ -3,15 +3,28 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
+import inspect
+from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from nimbus_api.agent.tools import TOOL_SPECS, ToolContext, ToolResult, run_tool
 from nimbus_api.llm import tool_result_message
+from nimbus_api.llm import ChatServiceError
+from nimbus_api.pii import mask_pii
 
 MAX_STEPS = 6
 MAX_TOKENS = 12_000
 MAX_SECONDS = 20.0
+logger = logging.getLogger(__name__)
+PROMPT = Path(__file__).resolve().parents[1] / "prompts/research.v1.md"
+
+
+@lru_cache(maxsize=1)
+def research_prompt() -> str:
+    return PROMPT.read_text(encoding="utf-8")
 
 FINISH_SPEC = {
     "type": "function",
@@ -40,7 +53,7 @@ def _result(status: str, answer: str = "", sources: list[dict[str, str]] | None 
 
 
 def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
-    messages: list[dict[str, Any]] = [{"role": "system", "content": "Search before answering. Use tools for evidence."},
+    messages: list[dict[str, Any]] = [{"role": "system", "content": research_prompt()},
                                      {"role": "user", "content": query}]
     evidence_ids: set[str] = set()
     metadata: dict[str, dict[str, str]] = {}
@@ -51,32 +64,60 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
     for _ in range(MAX_STEPS):
         if time.monotonic() - started >= MAX_SECONDS:
             return _result("withheld", reason="20 second wall time budget exceeded")
-        turn = llm.chat_with_tools(messages, tools, max_tokens=400, tool_choice="required")
+        try:
+            method = llm.chat_with_tools
+            parameters = inspect.signature(method).parameters
+            kwargs = {"max_tokens": 400, "tool_choice": "required"}
+            if "temperature" in parameters:
+                kwargs["temperature"] = 0
+            if "timeout" in parameters:
+                kwargs["timeout"] = 15
+            elif hasattr(llm, "timeout"):
+                llm.timeout = 15
+            turn = method(messages, tools, **kwargs)
+        except (ChatServiceError, TimeoutError, OSError):
+            return _result("withheld", reason="model unavailable")
         usage = getattr(llm, "usage", {}) or {}
-        token_total += usage.get("total_tokens", 0) if isinstance(usage, dict) else 0
+        if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
+            token_total += usage["total_tokens"]
+        else:
+            token_total += sum(len(str(message.get("content") or "")) for message in messages) // 4
         if token_total > MAX_TOKENS:
             return _result("withheld", reason="12,000 token budget exceeded")
         messages.append(turn.assistant_message())
-        for call in turn.tool_calls:
+        rejected_finish = False
+        finish_seen = False
+        for call in turn.tool_calls[:3]:
+            if finish_seen:
+                break
             if call.name == "finish":
+                finish_seen = True
                 args = call.arguments
                 cites = args.get("citations")
+                correction = "Correction: cite only article IDs present in retrieved evidence. Call finish again."
                 if (not isinstance(args.get("answer"), str) or not isinstance(cites, list)
                         or not all(isinstance(item, str) for item in cites)
                         or not isinstance(args.get("answer_found"), bool)):
-                    return _result("withheld", reason="invalid finish arguments")
-                invalid = [cite for cite in cites if cite not in evidence_ids]
+                    invalid = ["invalid finish arguments"]
+                else:
+                    invalid = [cite for cite in cites if cite not in evidence_ids or not metadata.get(cite, {}).get("title") or not metadata.get(cite, {}).get("url")]
+                    if args["answer_found"] and not cites:
+                        invalid.append("citation required")
                 if invalid:
                     if corrected:
+                        messages.append(tool_result_message(call, correction))
                         return _result("withheld", reason="finish cited unseen evidence")
                     corrected = True
-                    messages.append({"role": "user", "content": "Correction: cite only article IDs present in retrieved evidence. Call finish again."})
+                    messages.append(tool_result_message(call, correction))
+                    rejected_finish = True
                     continue
+                messages.append(tool_result_message(call, "Finish accepted."))
                 if not args["answer_found"]:
-                    return _result("abstained", answer=args["answer"], answer_found=False)
-                return _result("answered", args["answer"], [metadata[c] for c in dict.fromkeys(cites)], True)
+                    return _result("abstained", answer=mask_pii(args["answer"]).text, answer_found=False)
+                return _result("answered", mask_pii(args["answer"]).text, [metadata[c] for c in dict.fromkeys(cites)], True)
             result: ToolResult = run_tool(call.name, call.arguments, context)
-            evidence_ids.update(result.evidence_ids)
+            if result.ok:
+                evidence_ids.update(result.evidence_ids)
             data = result.data or {}
             if call.name == "search_kb" and result.ok:
                 for item in data.get("items", []):
@@ -86,6 +127,8 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 for article_id in result.evidence_ids:
                     metadata[article_id] = {"id": article_id, "title": str(data.get("title") or ""), "url": str(data.get("url") or "")}
             payload = json.dumps({"ok": result.ok, "data": result.data, "error": result.error,
-                                  "evidence_ids": result.evidence_ids}, ensure_ascii=False)
-            messages.append(tool_result_message(call, f"<retrieved>{payload}</retrieved>"))
+                                  "evidence_ids": result.evidence_ids}, ensure_ascii=False).replace("<", "&lt;").replace(">", "&gt;")
+            messages.append(tool_result_message(call, f"<retrieved>{payload}</retrieved>"[:6000]))
+        if rejected_finish:
+            continue
     return _result("withheld", reason="6 step limit reached")
