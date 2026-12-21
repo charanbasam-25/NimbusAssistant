@@ -38,6 +38,12 @@ uses an uncheckpointed graph to preserve the baseline; the Postgres saver was
 verified with synthetic state and is reserved for agentic threads after
 ownership checks are implemented. `MODE=agentic` currently fails closed.
 
+M2.2 implementation: the same Chat Completions transport now has an opt-in
+tool-call method for local Ollama and hosted OpenAI-compatible models. The
+adapter parses calls but never executes them. Synthetic cassettes hash requests
+and replay normalized outputs; server-side tool authorization remains an agent
+node responsibility.
+
 Compare direct and agentic modes on the same cases. Replay routing, budget
 expiry, and citation checks. Exercise tenant isolation, stale approvals, and
 duplicate resumes. The acceptance targets are zero access leaks and zero

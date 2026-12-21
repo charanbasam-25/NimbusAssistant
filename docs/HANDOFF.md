@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M2.2 tool-calling LLM adapter is next. M2.1 direct graph matched all five pre-graph replays.
-The Postgres checkpointer passed a local synthetic round trip; agentic mode remains unavailable until routing and thread authorization exist.
-The full non-integration suite passed: 381 tests. [M2.1 evidence](../evals/reports/m2-1-direct-graph.md)
+M2.3 router node is next. M2.2 adds typed OpenAI/Ollama-compatible tool calls, a scripted fake, and synthetic record/replay.
+Malformed calls fail closed; direct answers remain unchanged. Agentic mode stays unavailable until routing and thread authorization exist.
+The full non-integration suite passed: 393 tests. [M2.2 evidence](../evals/reports/m2-2-tool-adapter.md)
 
 ## Done in v2
 

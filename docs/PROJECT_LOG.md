@@ -1280,3 +1280,8 @@ review in the report. No labels were changed.
 
 - Added LangGraph, a Postgres checkpointer factory, and a fail-closed direct/agentic mode switch. Kept the raw query and request services outside checkpoint state.
 - Five direct replays matched the pre-graph answers; 381 non-integration tests and a local synthetic Postgres checkpoint round trip passed. [Per-case evidence](../evals/reports/m2-1-direct-graph.md)
+
+### 2026-12-21 — M2.2 tool-calling adapter
+
+- Added typed tool-call parsing for the shared OpenAI-compatible endpoint, a scripted fake, and hashed-request synthetic cassettes. Kept the direct text contract unchanged.
+- Malformed calls failed closed; 393 non-integration tests and Ruff checks passed. [Offline fixture evidence](../evals/reports/m2-2-tool-adapter.md)

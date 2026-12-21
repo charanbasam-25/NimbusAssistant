@@ -3,8 +3,87 @@
 import json
 import os
 from dataclasses import dataclass, field
+from typing import Any, Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+    def as_api_call(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "type": "function",
+            "function": {"name": self.name, "arguments": json.dumps(self.arguments)},
+        }
+
+
+@dataclass(frozen=True)
+class ToolTurn:
+    content: str | None
+    tool_calls: tuple[ToolCall, ...]
+    finish_reason: str | None = None
+
+    def assistant_message(self) -> dict[str, Any]:
+        message: dict[str, Any] = {"role": "assistant", "content": self.content}
+        if self.tool_calls:
+            message["tool_calls"] = [call.as_api_call() for call in self.tool_calls]
+        return message
+
+
+def tool_result_message(call: ToolCall, result: str) -> dict[str, str]:
+    return {"role": "tool", "tool_call_id": call.id, "content": result}
+
+
+def parse_tool_turn(message: dict[str, Any], finish_reason: str | None = None) -> ToolTurn:
+    """Normalize OpenAI-compatible and Ollama argument shapes; never run tools here."""
+    if not isinstance(message, dict):
+        raise TypeError("Tool completion has no assistant message")
+    content = message.get("content")
+    if content is not None and not isinstance(content, str):
+        raise ValueError("Tool completion content must be text or null")
+    raw_calls = message.get("tool_calls", [])
+    if raw_calls is None:
+        raw_calls = []
+    if not isinstance(raw_calls, list):
+        raise TypeError("Tool calls must be a list")
+    calls = []
+    seen_ids = set()
+    for index, raw in enumerate(raw_calls):
+        if not isinstance(raw, dict) or raw.get("type", "function") != "function":
+            raise ValueError("Unsupported tool call")
+        function = raw.get("function")
+        if not isinstance(function, dict):
+            raise TypeError("Tool call has no function")
+        name = function.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Tool call has no function name")
+        call_id = raw.get("id")
+        if call_id is None:
+            call_id = f"call_{index}"
+        if not isinstance(call_id, str) or not call_id.strip() or call_id in seen_ids:
+            raise ValueError("Tool call ID is invalid or duplicated")
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError as error:
+                raise ValueError("Tool arguments are malformed JSON") from error
+        if not isinstance(arguments, dict):
+            raise TypeError("Tool arguments must be a JSON object")
+        seen_ids.add(call_id)
+        calls.append(ToolCall(call_id, name, arguments))
+    if finish_reason == "length":
+        raise ValueError("Tool completion was truncated")
+    if finish_reason == "tool_calls" and not calls:
+        raise ValueError("Tool-call finish reason has no calls")
+    if not calls and (content is None or not content.strip()):
+        raise ValueError("Tool completion has no content or calls")
+    return ToolTurn(content, tuple(calls), finish_reason)
 
 
 @dataclass
@@ -30,7 +109,14 @@ class ChatLLM:
             key,
         )
 
-    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
+    def _complete(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        max_tokens: int | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        tool_choice: Literal["auto", "none", "required"] = "auto",
+    ) -> dict[str, Any]:
         self.usage = {}
         self.finish_reason = None
         headers = {"Content-Type": "application/json"}
@@ -44,6 +130,9 @@ class ChatLLM:
         }
         if self.response_format is not None:
             payload["response_format"] = self.response_format
+        if tools is not None:
+            payload["tools"] = tools
+            payload["tool_choice"] = tool_choice
         request = Request(
             self.base_url.rstrip("/") + "/chat/completions",
             data=json.dumps(payload).encode(),
@@ -53,7 +142,7 @@ class ChatLLM:
             with urlopen(request, timeout=self.timeout) as response:
                 completion = json.load(response)
                 choice = completion["choices"][0]
-                answer = choice["message"]["content"]
+                message = choice["message"]
                 self.finish_reason = choice.get("finish_reason")
                 usage = completion.get("usage")
                 if not isinstance(usage, dict):
@@ -67,15 +156,61 @@ class ChatLLM:
                 cached = details.get("cached_tokens") if isinstance(details, dict) else None
                 if isinstance(cached, int):
                     self.usage["cached_prompt_tokens"] = cached
+                if not isinstance(message, dict):
+                    raise TypeError("Chat service returned an invalid assistant message")
         except HTTPError as error:
             raise RuntimeError(f"Chat service returned HTTP {error.code}") from error
         except (URLError, TimeoutError) as error:
             raise RuntimeError("Chat service unavailable or timed out") from error
         except (ValueError, KeyError, IndexError, TypeError) as error:
             raise RuntimeError("Chat service returned an invalid completion") from error
+        return message
+
+    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
+        message = self._complete(messages, max_tokens=max_tokens)
+        answer = message.get("content")
         if not isinstance(answer, str) or not answer.strip():
             raise RuntimeError("Chat service returned an empty answer")
         return answer.strip()
+
+    def chat_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        max_tokens: int | None = None,
+        tool_choice: Literal["auto", "none", "required"] = "auto",
+    ) -> ToolTurn:
+        if not tools:
+            raise ValueError("Tool definitions are required")
+        message = self._complete(
+            messages, max_tokens=max_tokens, tools=tools, tool_choice=tool_choice
+        )
+        try:
+            return parse_tool_turn(message, self.finish_reason)
+        except (TypeError, ValueError) as error:
+            raise RuntimeError("Chat service returned an invalid tool completion") from error
+
+
+@dataclass
+class FakeToolLLM:
+    """Script deterministic agent turns without a model or external service."""
+
+    turns: list[ToolTurn]
+    calls: list[tuple[list[dict[str, Any]], list[dict[str, Any]]]] = field(default_factory=list)
+
+    def chat_with_tools(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        *,
+        max_tokens: int | None = None,
+        tool_choice: Literal["auto", "none", "required"] = "auto",
+    ) -> ToolTurn:
+        if not self.turns:
+            raise RuntimeError("Fake tool script is exhausted")
+        self.calls.append((messages, tools))
+        return self.turns.pop(0)
 
 
 @dataclass

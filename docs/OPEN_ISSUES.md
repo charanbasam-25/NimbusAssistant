@@ -5,6 +5,8 @@ Open
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 Resolved
+- [x] V2 M2.2. Added typed tool-call parsing and a synthetic record/replay
+  cassette; 393 non-integration tests passed. [Evidence](../evals/reports/m2-2-tool-adapter.md)
 - [x] V2 M2.1. Direct graph matched five pre-graph answers; local Postgres
   checkpoint round trip and 381 non-integration tests passed.
   [Evidence](../evals/reports/m2-1-direct-graph.md)

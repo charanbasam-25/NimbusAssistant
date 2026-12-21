@@ -119,7 +119,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Add the `MODE=direct|agentic` flag.
   - **Files:** `apps/api/src/nimbus_api/agent/`.
   - **Done:** Direct mode through the graph returns the same answer as v1 on 5 replayed cases.
-- [ ] **M2.2 Tool-calling LLM adapter**
+- [x] **M2.2 Tool-calling LLM adapter**
   - **Goal:**
     - Extend `ChatLLM` with `tools` and `tool_calls` parsing, for both Ollama and OpenAI.
     - Add a fake LLM with scripted tool calls.

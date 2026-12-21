@@ -1,0 +1,2 @@
+{"reply": {"content": null, "finish_reason": "tool_calls", "tool_calls": [{"arguments": {"query": "CMS"}, "id": "c1", "name": "search_kb"}]}, "request_sha256": "23bf34551aa64bde1876a00b019f67f6c32b382a0b03eeab73698de95e1ccac3", "version": 1}
+{"reply": {"content": "Found the guide.", "finish_reason": "stop", "tool_calls": []}, "request_sha256": "682aa6d55b4ff7779e20deb7102e30863b36432c7cd41a33ed74f96dba186a7b", "version": 1}
