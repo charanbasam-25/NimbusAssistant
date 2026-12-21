@@ -25,7 +25,7 @@ from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
-from nimbus_api.agent.graph import DIRECT_GRAPH, AnswerContext, execution_mode
+from nimbus_api.agent.graph import CASCADE_GRAPH, DIRECT_GRAPH, AnswerContext, execution_mode
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
@@ -343,7 +343,7 @@ def answer(
     started = perf_counter()
     result = None
     try:
-        require_direct_mode()
+        mode = answer_mode()
         context = AnswerContext(
             raw_query=request.query,
             claims=claims,
@@ -354,19 +354,24 @@ def answer(
             retrieve=answer_passages,
             generate=checked_answer,
         )
-        result = DIRECT_GRAPH.invoke({}, context=context)["result"]
+        result = (CASCADE_GRAPH if mode == "cascade" else DIRECT_GRAPH).invoke({}, context=context)["result"]
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
 
 
-def require_direct_mode() -> None:
+def answer_mode() -> str:
     try:
         mode = execution_mode()
     except ValueError as error:
         raise HTTPException(status_code=503, detail="Answer mode is misconfigured") from error
-    if mode != "direct":
+    if mode == "agentic":
         raise HTTPException(status_code=503, detail="Agentic answers are not available yet")
+    return mode
+
+
+def require_direct_mode() -> None:
+    answer_mode()
 
 
 def answer_passages(connection, query, persona, tenant_id, config):

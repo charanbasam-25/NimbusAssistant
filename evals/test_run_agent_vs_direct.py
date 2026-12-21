@@ -36,6 +36,40 @@ def test_summary_math_and_costs():
     assert summary["p50_latency_ms"] == 10
 
 
+def test_summary_records_fallback_count_and_rate():
+    summary = runner.summarize([{"id": "a", "status": "answered", "fallback": True},
+                               {"id": "b", "status": "answered", "fallback": False}], "cascade")
+    assert summary["fallback_count"] == 1
+    assert summary["fallback_rate"] == 0.5
+
+
+def test_cascade_fallback_is_recorded_in_row(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.agent import graph
+    from nimbus_api.llm import FakeLLM
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(main, "checked_answer", lambda *args: {"status": "abstained", "answer": "", "sources": []})
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "withheld", "answer": "", "sources": []})
+    row = runner.execute_case(runner.Case("cascade", "question", (), False), "cascade",
+                              connection=object(), llm=FakeLLM("unused"))
+    assert row["fallback"] is True
+
+
+def test_validation_http_exception_is_declined(monkeypatch):
+    from nimbus_api import main
+    from fastapi import HTTPException
+    monkeypatch.setattr(main, "check_query", lambda query: (_ for _ in ()).throw(HTTPException(status_code=422)))
+    row = runner.execute_case(runner.Case("x", "bad", (), False), "direct", connection=object())
+    assert row["status"] == "declined"
+
+
+def test_cli_price_defaults():
+    import inspect
+    source = inspect.getsource(runner.main_cli)
+    assert '"--input-usd-per-m", type=float, default=0.40' in source
+    assert '"--output-usd-per-m", type=float, default=1.60' in source
+
+
 def test_bootstrap_is_reproducible():
     values = [0.0, 1.0, -1.0, 0.0]
     assert runner.bootstrap_ci(values) == runner.bootstrap_ci(values)

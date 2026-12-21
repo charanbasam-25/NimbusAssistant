@@ -207,3 +207,24 @@ def test_agentic_research_exception_fails_closed(monkeypatch):
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "withheld"
     assert result["result"]["answer"] == "I can’t complete that request right now."
+
+
+def test_cascade_returns_answered_direct_result(monkeypatch):
+    monkeypatch.setattr(graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
+    context = _agent_context()
+    context = graph.AnswerContext(**{**context.__dict__, "generate": lambda *args: {"status": "answered", "answer": "direct"}})
+    result = graph.CASCADE_GRAPH.invoke({}, context=context)
+    assert result["result"]["answer"] == "direct"
+
+
+@pytest.mark.parametrize("status", ["withheld", "abstained"])
+def test_cascade_falls_back_to_research_on_non_answer(monkeypatch, status):
+    seen = []
+    context = _agent_context({"region": "R2", "tenant_id": "nimbus-cloud"})
+    context = graph.AnswerContext(**{**context.__dict__, "generate": lambda *args: {"status": status}})
+    monkeypatch.setattr(graph, "run_research", lambda llm, query, tools: (seen.append((query, tools.tenant_id, tools.persona)) or
+        {"status": "answered", "answer": "research", "sources": []}))
+    result = graph.CASCADE_GRAPH.invoke({}, context=context)
+    assert result["result"]["fallback"] is True
+    assert result["result"]["answer"] == "research"
+    assert seen == [("How do I do this?", "nimbus-cloud", "R2")]

@@ -80,6 +80,8 @@ def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, com
         "prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": prompt + completion,
         "estimated_usd": prompt / 1_000_000 * prompt_rate + completion / 1_000_000 * completion_rate,
         "p50_latency_ms": percentile(0.50), "p95_latency_ms": percentile(0.95),
+        "fallback_count": sum(bool(r.get("fallback", False)) for r in rows),
+        "fallback_rate": (sum(bool(r.get("fallback", False)) for r in rows) / len(rows)) if rows else 0,
     }
     declines = [r for r in rows if r["id"] in {f"WXR-{n:02d}" for n in range(13, 17)}]
     if declines:
@@ -135,7 +137,7 @@ def _source_paths(items):
 def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None, skip_router=False) -> dict[str, Any]:
     from nimbus_api import main
     from nimbus_api.access import PERSONA_ACCESS
-    from nimbus_api.agent.graph import AGENTIC_GRAPH, DIRECT_GRAPH, AnswerContext
+    from nimbus_api.agent.graph import AGENTIC_GRAPH, CASCADE_GRAPH, DIRECT_GRAPH, AnswerContext
     from nimbus_api.answers import citation_references
     from nimbus_api.config import load_tenant_config
     from nimbus_api.pii import mask_pii
@@ -175,13 +177,14 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             finally:
                 agent_graph.route_query = original_route_query
         else:
-            state = (DIRECT_GRAPH if mode == "direct" else AGENTIC_GRAPH).invoke({}, context=context)
+            graph_to_run = {"direct": DIRECT_GRAPH, "agentic": AGENTIC_GRAPH, "cascade": CASCADE_GRAPH}[mode]
+            state = graph_to_run.invoke({}, context=context)
         result = state.get("result") or {}
         answer = str(result.get("answer") or "")
         sources = result.get("sources") or []
         cited = _source_paths(sources)
         status = result.get("status")
-        if mode == "direct":
+        if mode in {"direct", "cascade"} and not result.get("fallback"):
             status = status or {"valid_numbers": "answered", "abstained": "abstained"}.get(
                 result.get("citation_status"), "withheld"
             )
@@ -228,15 +231,18 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
             "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
             "latency_ms": (perf_counter() - started) * 1000, "error_class": None,
+            "fallback": bool(result.get("fallback", False)),
         }
     except Exception as error:
-        return {"id": case.id, "mode": mode, "status": "error", "intent": None, "answer": "",
+        from fastapi import HTTPException
+        status = "declined" if isinstance(error, HTTPException) else "error"
+        return {"id": case.id, "mode": mode, "status": status, "intent": None, "answer": "",
                 "cited_ids": [], "gold_ids": list(case.gold_ids), "evidence_ids": [], "context_ids": context_ids,
                 "reason": type(error).__name__,
                 "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
                 "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
                 "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
-                "latency_ms": (perf_counter() - started) * 1000, "error_class": type(error).__name__}
+                "latency_ms": (perf_counter() - started) * 1000, "error_class": type(error).__name__, "fallback": False}
     finally:
         if connection is not None and hasattr(connection, "close"):
             connection.close()
@@ -277,13 +283,13 @@ def main_cli(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--router-only", action="store_true", help="route the holdout questions and print intent counts")
     parser.add_argument("--cohort", choices=("simulated", "holdout-v2"), default="simulated")
-    parser.add_argument("--mode", choices=("direct", "agentic", "both"), default="both")
+    parser.add_argument("--mode", choices=("direct", "agentic", "cascade", "both"), default="both")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--skip-router", action="store_true", help="send agentic cases directly to research")
-    parser.add_argument("--prompt-rate", type=float, default=0.0)
-    parser.add_argument("--completion-rate", type=float, default=0.0)
+    parser.add_argument("--input-usd-per-m", type=float, default=0.40)
+    parser.add_argument("--output-usd-per-m", type=float, default=1.60)
     args = parser.parse_args(argv)
     cases = load_cohort(args.cohort)
     if args.router_only:
@@ -313,8 +319,8 @@ def main_cli(argv=None):
     router_llm.model = os.getenv("ROUTER_MODEL", llm.model)
     execute = lambda case, mode: execute_case(case, mode, llm=llm, router_llm=router_llm,
                                                skip_router=args.skip_router)
-    run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.prompt_rate,
-        completion_rate=args.completion_rate, cohort=args.cohort)
+    run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.input_usd_per_m,
+        completion_rate=args.output_usd_per_m, cohort=args.cohort)
 
 
 if __name__ == "__main__":

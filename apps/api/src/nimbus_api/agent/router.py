@@ -152,6 +152,8 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *,
                 llm.response_format = ROUTER_RESPONSE_FORMAT
             raw_decision = llm.chat(messages, max_tokens=256)
         raw_payload = json.loads(raw_decision)
+        if isinstance(raw_payload, dict):
+            raw_payload.setdefault("needs_clarification", False)
         if isinstance(raw_payload, dict) and raw_payload.get("clarification_question") in (None, ""):
             raw_payload["clarification_question"] = None
             raw_payload["needs_clarification"] = False

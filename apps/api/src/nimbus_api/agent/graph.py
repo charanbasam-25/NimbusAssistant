@@ -20,7 +20,7 @@ from nimbus_api.agent.tools import ToolContext
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
 
-ExecutionMode = Literal["direct", "agentic"]
+ExecutionMode = Literal["direct", "agentic", "cascade"]
 logger = logging.getLogger(__name__)
 
 
@@ -51,8 +51,8 @@ class AnswerContext:
 
 def execution_mode() -> ExecutionMode:
     value = os.getenv("MODE", "direct")
-    if value not in {"direct", "agentic"}:
-        raise ValueError("MODE must be direct or agentic")
+    if value not in {"direct", "agentic", "cascade"}:
+        raise ValueError("MODE must be direct, agentic, or cascade")
     return cast(ExecutionMode, value)
 
 
@@ -186,8 +186,32 @@ def build_agentic_graph(*, checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
+def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    context = runtime.context
+    config = context.resolve_config(state["tenant_id"])
+    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
+    result = run_research(context.llm, state["query"], tool_context)
+    return {"result": {**result, "fallback": True}, "status": result["status"]}
+
+
+def build_cascade_graph(*, checkpointer=None):
+    graph = StateGraph(AnswerState, context_schema=AnswerContext)
+    graph.add_node("gate", gate)
+    graph.add_node("retrieve", retrieve)
+    graph.add_node("respond", respond)
+    graph.add_node("research", _cascade_research)
+    graph.add_edge(START, "gate")
+    graph.add_edge("gate", "retrieve")
+    graph.add_edge("retrieve", "respond")
+    graph.add_conditional_edges("respond", lambda state: "end" if state.get("result", {}).get("status") == "answered" else "research",
+                                {"end": END, "research": "research"})
+    graph.add_edge("research", END)
+    return graph.compile(checkpointer=checkpointer)
+
+
 DIRECT_GRAPH = build_direct_graph()
 AGENTIC_GRAPH = build_agentic_graph()
+CASCADE_GRAPH = build_cascade_graph()
 
 
 @contextmanager

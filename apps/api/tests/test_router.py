@@ -83,6 +83,12 @@ def test_empty_clarification_from_model_is_coerced_to_none():
     assert decision.clarification_question is None
 
 
+def test_missing_needs_clarification_defaults_false():
+    raw = '{"intent":"how_to","clarification_question":null,"standalone_query":"How do I connect my domain to Wix?"}'
+    decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
+    assert decision.needs_clarification is False
+
+
 def test_missing_question_clears_inconsistent_clarification_flag():
     raw = '{"intent":"how_to","needs_clarification":true,"clarification_question":null,"standalone_query":"How do I connect my domain to Wix?"}'
     decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
