@@ -15,6 +15,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
+from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
@@ -112,11 +113,14 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
         )
     payload = {"current_query": masked, "recent_turns": recent}
     normalized_query = " ".join(masked.lower().split())
-    if not re.search(r"\b(?:export|delete)\b", normalized_query) and (
-        re.search(r"\bmy tickets\b", normalized_query)
-        or re.search(r"\bstatus of my ticket\b", normalized_query)
-        or re.search(r"\bticket\s+#\d+\b", normalized_query)
-    ):
+    ticket_status_patterns = (
+        r"\bstatus of my tickets?\b",
+        r"\bcheck my tickets?\b",
+        r"\bmy ticket status\b",
+        r"\bwhat tickets do i have\b",
+        r"\bticket\s+#\d+\s+status\b",
+    )
+    if any(re.search(pattern, normalized_query) for pattern in ticket_status_patterns):
         return RouterDecision(
             intent="ticket_status",
             needs_clarification=False,
@@ -144,7 +148,7 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
                 llm.response_format = ROUTER_RESPONSE_FORMAT
             raw_decision = llm.chat(messages, max_tokens=256)
         decision = RouterDecision.model_validate_json(raw_decision)
-    except (ValueError, TimeoutError, ConnectionError, OSError) as error:
+    except (ChatServiceError, ValueError, TimeoutError, ConnectionError, OSError) as error:
         logger.warning("Router fallback to how_to: %s", type(error).__name__)
         return RouterDecision(
             intent="how_to",

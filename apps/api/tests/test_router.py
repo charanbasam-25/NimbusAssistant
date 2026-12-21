@@ -10,7 +10,7 @@ from nimbus_api.agent.router import (
     build_router_graph,
     route_query,
 )
-from nimbus_api.llm import FakeLLM
+from nimbus_api.llm import ChatServiceError, FakeLLM
 
 
 def reply(intent="how_to", *, query="How do I publish a site?", clarify=False, question=None):
@@ -106,6 +106,16 @@ def test_router_falls_back_when_model_times_out():
     assert decision.standalone_query == "How do I publish a site?"
 
 
+def test_chat_service_error_uses_router_fallback():
+    class FailedService:
+        def chat(self, messages, **kwargs):
+            raise ChatServiceError("service is unavailable")
+
+    decision = route_query(FailedService(), "How do I publish a site?")
+    assert decision.intent == "how_to"
+    assert decision.standalone_query == "How do I publish a site?"
+
+
 def test_followup_standalone_query_is_masked():
     decision = route_query(
         FakeLLM(reply(query="Please email owner@example.test")),
@@ -166,15 +176,35 @@ def test_router_masks_or_drops_clarification_question():
     assert dropped.clarification_question is None
 
 
-def test_ticket_status_phrases_skip_model_call():
+def test_ticket_status_allow_list_and_mutation_negatives():
     class Unexpected:
         def chat(self, messages, **kwargs):
             pytest.fail("ticket status phrase reached model")
 
-    for query in ("Show my tickets", "What is the status of my ticket?", "ticket #4821"):
+    for query in (
+        "status of my ticket",
+        "status of my tickets",
+        "check my ticket",
+        "check my tickets",
+        "my ticket status",
+        "what tickets do i have",
+        "ticket #4821 status",
+    ):
         decision = route_query(Unexpected(), query)
         assert decision.intent == "ticket_status"
         assert decision.standalone_query == query
+
+    class Recording:
+        called = False
+
+        def chat(self, messages, **kwargs):
+            self.called = True
+            return reply()
+
+    for query in ("close my ticket", "cancel my ticket", "reopen my ticket"):
+        llm = Recording()
+        route_query(llm, query)
+        assert llm.called
 
 
 def test_router_rejects_unsafe_input_and_role_before_model_call():

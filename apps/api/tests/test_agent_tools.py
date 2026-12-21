@@ -1,6 +1,7 @@
 """Agent research tool validation, result shaping, and access boundaries."""
 
 from uuid import uuid4
+from contextlib import contextmanager
 
 import psycopg
 import pytest
@@ -24,11 +25,18 @@ class FakeConnection:
         self.rows = rows or []
         self.error = error
         self.query = None
+        self.calls = 0
+
+    @contextmanager
+    def transaction(self):
+        yield self
 
     def execute(self, query, params):
+        self.calls += 1
         self.query = query
         if self.error:
-            raise self.error
+            error, self.error = self.error, None
+            raise error
         return self
 
     def fetchall(self):
@@ -65,11 +73,13 @@ def test_run_tool_rejects_unknown_name_and_bad_json():
 
 def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch):
     wanted, other = uuid4(), uuid4()
-    monkeypatch.setattr(
-        tools,
-        "_ranked_candidates",
-        lambda query, ctx: [hit(other, "wrong"), hit(wanted, "w" * 400)],
-    )
+    observed_depth = []
+
+    def fake_rank(*args):
+        observed_depth.append(args[-1])
+        return [hit(other, "wrong"), hit(wanted, "w" * 400)]
+
+    monkeypatch.setattr(tools, "rank_answer_candidates", fake_rank)
     db = FakeConnection([(str(wanted), "known_issue"), (str(other), "article")])
     result = tools.run_tool(
         "search_kb", {"query": "booking", "article_type": "known_issue", "limit": 1}, context(db)
@@ -86,14 +96,28 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
         }
     ]
     assert result.evidence_ids == [str(wanted)]
+    assert observed_depth == [100]
 
 
 def test_search_kb_database_error_is_generic(monkeypatch):
-    monkeypatch.setattr(tools, "_ranked_candidates", lambda query, ctx: [hit(uuid4())])
+    monkeypatch.setattr(tools, "rank_answer_candidates", lambda *args: [hit(uuid4())])
     result = tools.search_kb(tools.SearchKbArgs(query="booking"), context(FakeConnection(error=RuntimeError("secret"))))
     assert result.ok is False
     assert result.error == "search unavailable"
     assert "secret" not in result.error
+
+
+def test_tool_database_error_does_not_break_next_tool_call(monkeypatch):
+    article_id = uuid4()
+    db = FakeConnection(
+        [("A", "https://example.test", "article", 0, "content")], error=RuntimeError("db down")
+    )
+    monkeypatch.setattr(tools, "rank_answer_candidates", lambda *args: [hit(uuid4())])
+    ctx = context(db)
+    first = tools.search_kb(tools.SearchKbArgs(query="booking"), ctx)
+    second = tools.read_article(tools.ReadArticleArgs(article_id=article_id), ctx)
+    assert first.error == "search unavailable"
+    assert second.ok
 
 
 def test_read_article_caps_text_and_applies_tenant_persona_scope():
@@ -127,6 +151,12 @@ def test_check_known_issues_delegates_with_type_filter(monkeypatch):
     assert result.ok
     assert seen[0].article_type == "known_issue"
     assert seen[0].query == "booking"
+
+
+def test_tool_specs_require_every_property():
+    for spec in tools.TOOL_SPECS:
+        parameters = spec["function"]["parameters"]
+        assert set(parameters["required"]) == set(parameters["properties"])
 
 
 @pytest.mark.integration

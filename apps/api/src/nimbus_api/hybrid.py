@@ -3,8 +3,8 @@
 import re
 
 from nimbus_api.config import RetrievalWeights
-from nimbus_api.dense import CANDIDATE_LIMIT, dense_candidates
-from nimbus_api.retrieval import search_bm25, top_k_documents
+from nimbus_api.dense import CANDIDATE_LIMIT, dense_candidates, select_answer_evidence
+from nimbus_api.retrieval import search_bm25, top_k_documents, search_chunks
 
 RRF_CONSTANT = 60
 
@@ -111,3 +111,34 @@ def promote_article_heads(fused, article_order, top_k):
     heads = [representatives[path] for path in article_order[:top_k]]
     head_ids = {hit["chunk_id"] for hit in heads}
     return heads + [hit for hit in fused if hit["chunk_id"] not in head_ids]
+
+
+def rank_answer_candidates(connection, query, persona, tenant_id, settings, depth):
+    """Return ranked answer passages using the tenant's configured answer mode."""
+    mode = settings.answer_mode
+    if mode == "dense":
+        return dense_candidates(connection, query, persona, tenant_id, limit=depth)
+    if mode == "hybrid":
+        return hybrid_candidates(
+            connection, query, persona, tenant_id, settings.weights, depth=depth
+        )
+    if mode in {"hybrid-article-score", "hybrid-title-tie", "hybrid-article-score-title-tie"}:
+        dense_hits, lexical = hybrid_inputs(
+            connection,
+            query,
+            persona,
+            tenant_id,
+            settings.weights,
+            depth=depth,
+            prefer_postings=True,
+        )
+        order, fused = rank_answer_articles(query, dense_hits, lexical, settings.weights, mode=mode)
+        heads = (
+            settings.top_k + 2 if settings.answer_selection == "7-distinct" else settings.top_k
+        )
+        return promote_article_heads(fused, order, heads)
+    ranker = search_bm25 if mode == "bm25" else search_chunks
+    limit = depth if mode == "bm25" else min(depth, CANDIDATE_LIMIT)
+    return top_k_documents(
+        ranker(connection, query, persona, limit=limit, tenant_id=tenant_id), depth
+    )

@@ -8,6 +8,10 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+class ChatServiceError(RuntimeError):
+    """The configured chat service failed to return a usable completion."""
+
+
 @dataclass(frozen=True)
 class ToolCall:
     id: str
@@ -159,18 +163,18 @@ class ChatLLM:
                 if not isinstance(message, dict):
                     raise TypeError("Chat service returned an invalid assistant message")
         except HTTPError as error:
-            raise RuntimeError(f"Chat service returned HTTP {error.code}") from error
+            raise ChatServiceError(f"Chat service returned HTTP {error.code}") from error
         except (URLError, TimeoutError) as error:
-            raise RuntimeError("Chat service unavailable or timed out") from error
+            raise ChatServiceError("Chat service unavailable or timed out") from error
         except (ValueError, KeyError, IndexError, TypeError) as error:
-            raise RuntimeError("Chat service returned an invalid completion") from error
+            raise ChatServiceError("Chat service returned an invalid completion") from error
         return message
 
     def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
         message = self._complete(messages, max_tokens=max_tokens)
         answer = message.get("content")
         if not isinstance(answer, str) or not answer.strip():
-            raise RuntimeError("Chat service returned an empty answer")
+            raise ChatServiceError("Chat service returned an empty answer")
         return answer.strip()
 
     def chat_with_tools(
@@ -189,7 +193,7 @@ class ChatLLM:
         try:
             return parse_tool_turn(message, self.finish_reason)
         except (TypeError, ValueError) as error:
-            raise RuntimeError("Chat service returned an invalid tool completion") from error
+            raise ChatServiceError("Chat service returned an invalid tool completion") from error
 
 
 @dataclass
