@@ -216,6 +216,8 @@ def _ticket_enabled(context: ToolContext, *, draft=False):
 
 
 def _ticket_item(row):
+    if not hasattr(row, "get"):
+        row = dict(zip(("id", "subject", "status", "topic_id", "created_at", "updated_at"), row))
     return {"id": str(row.get("id")), "subject": row.get("subject"), "status": row.get("status"),
             "topic": row.get("topic_id"), "created": row.get("created_at"), "updated": row.get("updated_at")}
 
@@ -269,7 +271,8 @@ def query_my_tickets(args: QueryMyTicketsArgs, context: ToolContext) -> ToolResu
         clauses.append("(subject ILIKE %s OR body ILIKE %s)")
         params.extend([f"%{args.text}%", f"%{args.text}%"])
     params.append(args.limit)
-    sql = ("SELECT id::text, subject, status, topic_id, created_at, updated_at FROM tickets WHERE "
+    sql = ("SELECT id::text, subject, status, topic_id, created_at, "
+           "COALESCE(submitted_at, created_at) AS updated_at FROM tickets WHERE "
            + " AND ".join(clauses) + " ORDER BY created_at DESC, id DESC LIMIT %s")
     try:
         with context.connection.transaction():
