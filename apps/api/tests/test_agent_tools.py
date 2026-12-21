@@ -9,14 +9,17 @@ from psycopg.types.json import Jsonb
 
 from nimbus_api.agent import tools
 from nimbus_api.config import database_url, load_tenant_config
+from nimbus_api.tickets import TicketOwner
 
 
-def context(connection=None, *, tenant="nimbus-cloud", persona="guest"):
+def context(connection=None, *, tenant="nimbus-cloud", persona="guest", owner=None, store=None):
     return tools.ToolContext(
         connection if connection is not None else FakeConnection(),
         tenant,
         persona,
         load_tenant_config("nimbus-cloud"),
+        owner,
+        store,
     )
 
 
@@ -161,6 +164,71 @@ def test_tool_specs_require_every_property():
     for spec in tools.TOOL_SPECS:
         parameters = spec["function"]["parameters"]
         assert set(parameters["required"]) == set(parameters["properties"])
+
+
+def test_ticket_tool_args_reject_identity_scope_fields_and_specs_are_separate():
+    for model in (tools.LookupCatalogArgs, tools.GetMyTicketsArgs, tools.QueryMyTicketsArgs, tools.DraftTicketArgs):
+        with pytest.raises(ValueError):
+            model.model_validate({"owner_user_id": "x"})
+        with pytest.raises(ValueError):
+            model.model_validate({"tenant_id": "x"})
+    assert not ({spec["function"]["name"] for spec in tools.TOOL_SPECS} &
+                {spec["function"]["name"] for spec in tools.TICKET_TOOL_SPECS})
+
+
+def test_guest_ticket_tools_require_sign_in():
+    ctx = context(tenant="wix")
+    for name, args in (("lookup_catalog", {}), ("get_my_tickets", {}),
+                       ("query_my_tickets", {}), ("draft_ticket", {"topic_id": "other"})):
+        result = tools.run_tool(name, args, ctx)
+        assert result.ok is False and result.error == "sign in required"
+
+
+def test_wix_catalog_lookup_and_caps():
+    owner = TicketOwner(uuid4(), "R1", "test@example.com", "wix")
+    ctx = tools.ToolContext(FakeConnection(), "wix", "guest", load_tenant_config("wix"), owner)
+    result = tools.run_tool("lookup_catalog", {}, ctx)
+    assert result.ok and len(result.data["topics"]) == 13
+    form = tools.run_tool("lookup_catalog", {"topic_id": "plans_billing"}, ctx)
+    assert form.ok and len(form.data["fields"]) <= 5
+    assert tools.GetMyTicketsArgs(limit=20).limit == 20
+
+
+def test_query_my_tickets_forces_owner_tenant_and_read_only():
+    class ReadOnlyConnection(FakeConnection):
+        def __init__(self):
+            super().__init__([{"id": "a", "subject": "S", "status": "open", "topic_id": "other"}])
+            self.statements = []
+
+        def execute(self, query, params=()):
+            self.statements.append((str(query), params))
+            return super().execute(query, params)
+
+    connection = ReadOnlyConnection()
+    owner = TicketOwner(uuid4(), "R1", "test@example.com", "wix")
+    ctx = tools.ToolContext(connection, "wix", "guest", load_tenant_config("wix"), owner)
+    result = tools.query_my_tickets(tools.QueryMyTicketsArgs(text="hello", limit=2), ctx)
+    assert result.ok and result.data["items"][0]["topic"] == "other"
+    assert "SET TRANSACTION READ ONLY" in connection.statements[0][0]
+    sql, params = connection.statements[1]
+    assert "owner_user_id = %s" in sql and "tenant_id = %s" in sql
+    assert params[:2] == (owner.user_id, "wix")
+    assert "hello" not in sql and "%hello%" in params
+
+
+def test_ticket_draft_is_private_and_never_submits():
+    class Store:
+        def __init__(self): self.values = {}
+        def set(self, key, value, **kwargs): self.values[key] = value; return True
+
+    store = Store()
+    owner = TicketOwner(uuid4(), "R1", "test@example.com", "wix")
+    ctx = tools.ToolContext(FakeConnection(), "wix", "guest", load_tenant_config("wix"), owner, store)
+    before = ctx.connection.calls
+    result = tools.run_tool("draft_ticket", {"topic_id": "plans_billing", "fields": {}}, ctx)
+    assert result.ok and result.data["draft_id"] and result.data["revision"]
+    assert "subject" in result.data["missing_fields"]
+    assert store.values and ctx.connection.calls == before
 
 
 @pytest.mark.integration

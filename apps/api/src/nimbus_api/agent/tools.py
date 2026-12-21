@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from nimbus_api.access import PERSONA_ACCESS, Persona
 from nimbus_api.config import TenantConfig
 from nimbus_api.hybrid import rank_answer_candidates
+from nimbus_api import tickets
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +35,36 @@ class CheckKnownIssuesArgs(ToolArgs):
     topic: str = Field(min_length=1, max_length=200)
 
 
+class LookupCatalogArgs(ToolArgs):
+    topic_id: str | None = Field(default=None, max_length=64)
+
+
+class GetMyTicketsArgs(ToolArgs):
+    status: Literal["draft", "submitted", "open", "closed"] | None = None
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+class QueryMyTicketsArgs(ToolArgs):
+    status: Literal["draft", "submitted", "open", "closed"] | None = None
+    topic_id: str | None = Field(default=None, max_length=64)
+    since_days: int | None = Field(default=None, ge=1, le=365)
+    text: str | None = Field(default=None, max_length=100)
+    limit: int = Field(default=10, ge=1, le=20)
+
+
+class DraftTicketArgs(ToolArgs):
+    topic_id: str = Field(min_length=1, max_length=64)
+    fields: dict[str, str] = Field(default_factory=dict)
+
+
 @dataclass(frozen=True)
 class ToolContext:
     connection: Any
     tenant_id: str
     persona: Persona
     config: TenantConfig
+    owner: tickets.TicketOwner | None = None
+    store: Any | None = None
 
 
 @dataclass(frozen=True)
@@ -171,15 +196,124 @@ TOOL_SPECS = [
     _tool_spec("check_known_issues", "Find known issues for a topic.", CheckKnownIssuesArgs),
 ]
 
+TICKET_TOOL_SPECS = [
+    _tool_spec("lookup_catalog", "View ticket topics or a topic form.", LookupCatalogArgs),
+    _tool_spec("get_my_tickets", "List your submitted tickets.", GetMyTicketsArgs),
+    _tool_spec("query_my_tickets", "Search your tickets.", QueryMyTicketsArgs),
+    _tool_spec("draft_ticket", "Create a private ticket draft for review.", DraftTicketArgs),
+]
+
+
+def _ticket_enabled(context: ToolContext, *, draft=False):
+    if context.owner is None:
+        return ToolResult(ok=False, error="sign in required")
+    required = {"ticket_catalog"}
+    if draft:
+        required.add("draft_ticket")
+    if context.config.ticket_catalog is None or not required.issubset(context.config.enabled_tools):
+        return ToolResult(ok=False, error="tool unavailable")
+    return None
+
+
+def _ticket_item(row):
+    return {"id": str(row.get("id")), "subject": row.get("subject"), "status": row.get("status"),
+            "topic": row.get("topic_id"), "created": row.get("created_at"), "updated": row.get("updated_at")}
+
+
+def lookup_catalog(args: LookupCatalogArgs, context: ToolContext) -> ToolResult:
+    unavailable = _ticket_enabled(context)
+    if unavailable:
+        return unavailable
+    try:
+        data, topics = tickets.catalog(context.tenant_id)
+        if args.topic_id is None:
+            return ToolResult(ok=True, data={"catalog_version": data["catalog_version"], "topics": [
+                {key: topic[key] for key in ("id", "label", "description")} for topic in topics.values()
+            ]})
+        topic = tickets.get_topic(args.topic_id, context.tenant_id)
+        return ToolResult(ok=True, data={"topic_id": args.topic_id, "label": topic["label"], "notice": topic.get("notice"), "fields": tickets.editable_fields(topic, context.tenant_id)})
+    except Exception as error:
+        logger.warning("lookup_catalog failed: %s", type(error).__name__)
+        return ToolResult(ok=False, error="catalog unavailable")
+
+
+def get_my_tickets(args: GetMyTicketsArgs, context: ToolContext) -> ToolResult:
+    unavailable = _ticket_enabled(context)
+    if unavailable:
+        return unavailable
+    try:
+        rows = tickets.my_tickets(context.connection, context.owner)
+        rows = [row for row in rows if args.status is None or row.get("status") == args.status]
+        return ToolResult(ok=True, data={"items": [_ticket_item(row) for row in rows[:args.limit]]})
+    except Exception as error:
+        logger.warning("get_my_tickets failed: %s", type(error).__name__)
+        return ToolResult(ok=False, error="tickets unavailable")
+
+
+def query_my_tickets(args: QueryMyTicketsArgs, context: ToolContext) -> ToolResult:
+    unavailable = _ticket_enabled(context)
+    if unavailable:
+        return unavailable
+    clauses = ["owner_user_id = %s", "tenant_id = %s"]
+    params: list[Any] = [context.owner.user_id, context.tenant_id]
+    if args.status is not None:
+        clauses.append("status = %s")
+        params.append(args.status)
+    if args.topic_id is not None:
+        clauses.append("topic_id = %s")
+        params.append(args.topic_id)
+    if args.since_days is not None:
+        clauses.append("created_at >= now() - (%s * interval '1 day')")
+        params.append(args.since_days)
+    if args.text is not None:
+        clauses.append("(subject ILIKE %s OR body ILIKE %s)")
+        params.extend([f"%{args.text}%", f"%{args.text}%"])
+    params.append(args.limit)
+    sql = ("SELECT id::text, subject, status, topic_id, created_at, updated_at FROM tickets WHERE "
+           + " AND ".join(clauses) + " ORDER BY created_at DESC, id DESC LIMIT %s")
+    try:
+        with context.connection.transaction():
+            context.connection.execute("SET TRANSACTION READ ONLY")
+            rows = context.connection.execute(sql, tuple(params)).fetchall()
+        return ToolResult(ok=True, data={"items": [_ticket_item(row) for row in rows]})
+    except Exception as error:
+        logger.warning("query_my_tickets failed: %s", type(error).__name__)
+        return ToolResult(ok=False, error="tickets unavailable")
+
+
+def draft_ticket(args: DraftTicketArgs, context: ToolContext) -> ToolResult:
+    unavailable = _ticket_enabled(context, draft=True)
+    if unavailable:
+        return unavailable
+    if context.store is None:
+        return ToolResult(ok=False, error="draft unavailable")
+    try:
+        draft = tickets.create_draft(context.store, context.owner, tickets.DraftInput(topic_id=args.topic_id, fields=args.fields))
+        topic = tickets.get_topic(args.topic_id, context.tenant_id)
+        _, missing = tickets.validated_fields(topic, draft["fields"], tenant_id=context.tenant_id)
+        return ToolResult(ok=True, data={"draft_id": str(draft["id"]), "revision": draft["revision"], "missing_fields": missing,
+            "next_question": tickets.next_question({"frozen": False, "follow_ups": 0}, missing)})
+    except Exception as error:
+        logger.warning("draft_ticket failed: %s", type(error).__name__)
+        return ToolResult(ok=False, error="draft unavailable")
+
 _TOOLS = {
     "search_kb": (SearchKbArgs, search_kb),
     "read_article": (ReadArticleArgs, read_article),
     "check_known_issues": (CheckKnownIssuesArgs, check_known_issues),
 }
 
+_TICKET_TOOLS = {
+    "lookup_catalog": (LookupCatalogArgs, lookup_catalog),
+    "get_my_tickets": (GetMyTicketsArgs, get_my_tickets),
+    "query_my_tickets": (QueryMyTicketsArgs, query_my_tickets),
+    "draft_ticket": (DraftTicketArgs, draft_ticket),
+}
+
 
 def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) -> ToolResult:
-    if name not in _TOOLS:
+    registry = _TOOLS | _TICKET_TOOLS
+    if name not in registry:
         return ToolResult(ok=False, error="unknown tool")
     if isinstance(raw_args, str):
         import json
@@ -191,7 +325,7 @@ def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) ->
             return ToolResult(ok=False, error="invalid JSON")
     if not isinstance(raw_args, dict):
         return ToolResult(ok=False, error="invalid arguments")
-    model, function = _TOOLS[name]
+    model, function = registry[name]
     try:
         args = model.model_validate(raw_args)
     except (ValueError, TypeError) as error:
