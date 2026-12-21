@@ -59,6 +59,10 @@ class AnswerContext:
     router_llm: Any | None = None
     ticket_owner: TicketOwner | None = None
     ticket_store: Any | None = None
+    ticket_status_filters: dict[str, Any] | None = None
+    known_issue_lookup: Callable[..., Any] | None = None
+    continue_after_known_issue: bool = False
+    approval_clock: Callable[..., Any] | None = None
 
 
 def execution_mode() -> ExecutionMode:
@@ -192,11 +196,16 @@ def _tool_context(state, context, config):
         context.connection, state["tenant_id"], state["persona"],
         context.resolve_config(state["tenant_id"]), _verified_owner(context), context.ticket_store,
         config.get("configurable", {}).get("thread_id"),
+        context.known_issue_lookup, context.continue_after_known_issue,
     )
 
 
 def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
-    observed = run_tool("get_my_tickets", {}, _tool_context(state, runtime.context, config))
+    filters = runtime.context.ticket_status_filters
+    observed = run_tool(
+        "query_my_tickets" if filters else "get_my_tickets",
+        filters or {}, _tool_context(state, runtime.context, config),
+    )
     if not observed.ok:
         return _fixed_reply(observed.error or "Tickets unavailable.", "withheld")(state, runtime)
     result = {"status": "answered", "answer": "Here are your recent tickets.",
@@ -204,15 +213,19 @@ def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: 
     return {"result": result, "status": "answered"}
 
 
-def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
-    result = run_ticket_agent(
+    result = handler(
         context.llm, context.raw_query, _tool_context(state, context, config), state.get("research_summary"),
     )
     output: AnswerState = {"result": result, "status": result["status"]}
     if result["status"] == "pending_approval":
         output["pending_approval"] = result["pending_approval"]
     return output
+
+
+def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    return _run_ticket_node(state, runtime, config, run_ticket_agent)
 
 
 def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
@@ -238,6 +251,7 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
     return approval.approval_node(
         state, Runtime(context=approval.ApprovalContext(
             context.connection, context.ticket_store, owner, owner.tenant_id, thread,
+            **({"clock": context.approval_clock} if context.approval_clock else {}),
         )),
     )
 
@@ -251,20 +265,31 @@ def _intent_target(state: AnswerState) -> str:
     return intent if intent in {"out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification"} else "out_of_scope"
 
 
-def build_agentic_graph(*, checkpointer=None):
+def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler=None):
     graph = StateGraph(AnswerState, context_schema=AnswerContext)
     graph.add_node("gate", gate)
     graph.add_node("router", agentic_router)
     graph.add_node("research", agentic_research)
     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
     graph.add_node("ticket_status", _ticket_status)
-    graph.add_node("ticket", _ticket)
+    if ticket_handler is None:
+        graph.add_node("ticket", _ticket)
+    else:
+        def ticket_node(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig):
+            return _run_ticket_node(state, runtime, config, ticket_handler)
+
+        graph.add_node("ticket", ticket_node)
     graph.add_node("offer_ticket", _offer_ticket)
     graph.add_node("approval", _approve_ticket)
     graph.add_node("needs_clarification", _clarification)
     graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
-    graph.add_edge("gate", "router")
+    if ticket_intent is None:
+        graph.add_edge("gate", "router")
+    elif ticket_intent in {"create_ticket", "feature_request", "ticket_status"}:
+        graph.add_edge("gate", "ticket_status" if ticket_intent == "ticket_status" else "ticket")
+    else:
+        raise ValueError(f"Invalid direct ticket intent: {ticket_intent}")
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
         "create_ticket": "ticket", "feature_request": "ticket",

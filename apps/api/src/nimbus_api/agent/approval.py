@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import logging
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 from uuid import UUID, uuid4
 
 from langgraph.types import interrupt
@@ -44,6 +44,7 @@ class ApprovalContext:
     owner: TicketOwner | None
     tenant_id: str
     thread_id: str
+    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
 
 
 def new_thread_id(tenant_id: str, user_id: UUID) -> str:
@@ -75,7 +76,7 @@ def request_approval(args: ApprovalArgs, context: ApprovalContext) -> ToolResult
     if context.tenant_id != context.owner.tenant_id:
         return ToolResult(ok=False, error="owner or tenant mismatch")
     try:
-        now = datetime.now(timezone.utc)
+        now = context.clock()
         if args.action == "submit_ticket":
             if args.draft_id is None or args.revision is None or args.ticket_id is not None or args.comment is not None:
                 return ToolResult(ok=False, error="invalid approval request")
@@ -192,7 +193,7 @@ def resume_approval(pending: dict[str, Any], payload: dict[str, Any], context: A
             or not context.thread_id.startswith(f"{context.tenant_id}:{context.owner.user_id}:")):
         return {"status": "rejected", "reason": "owner or tenant mismatch"}
     try:
-        if datetime.now(timezone.utc) >= datetime.fromisoformat(pending["expires_at"]):
+        if context.clock() >= datetime.fromisoformat(pending["expires_at"]):
             return {"status": "rejected", "reason": "approval expired"}
     except (KeyError, TypeError, ValueError):
         return {"status": "rejected", "reason": "approval expired"}
@@ -225,6 +226,8 @@ def resume_approval(pending: dict[str, Any], payload: dict[str, Any], context: A
         return {"status": "rejected", "reason": "invalid approval request"}
     try:
         return _perform_write(context, pending)
+    except tickets.TicketRoutingError as error:
+        return {"status": "rejected", "reason": error.detail}
     except Exception as error:
         logger.warning("approved ticket write failed: %s", type(error).__name__)
         return {"status": "rejected", "reason": "write failed"}

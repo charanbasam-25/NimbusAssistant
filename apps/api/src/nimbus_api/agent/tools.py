@@ -66,6 +66,8 @@ class ToolContext:
     owner: tickets.TicketOwner | None = None
     store: Any | None = None
     thread_id: str | None = None
+    known_issue_lookup: Any | None = None
+    continue_after_known_issue: bool = False
 
 
 @dataclass(frozen=True)

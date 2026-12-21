@@ -309,14 +309,14 @@ def test_ticket_flow_uses_signed_owner_and_region_and_only_submits_on_confirmati
             assert result.status_code == 200, result.text
             ticket = result.json()
             assert ticket["status"] == "submitted"
-            assert ticket["queue"] == "billing-R1"
+            assert ticket["queue"] == "billing_r1"
             assert ticket["fields"] == {"invoice_number": "INV-42"}
             assert confirm(review, owner).json()["id"] == ticket["id"]
             assert client.get(path, headers=auth(owner)).status_code == 404
             assert len(listed(owner)) == 1
             assert listed(peer) == []
             r2_draft = create(regional_peer, fields)
-            assert confirm(r2_draft, regional_peer).json()["queue"] == "billing-R2"
+            assert confirm(r2_draft, regional_peer).json()["queue"] == "billing_r2"
 
             llm = FakeLLM('{"topic_id":"billing_refund","fields":{}}')
             monkeypatch.setattr(main.ChatLLM, "from_env", lambda: llm)

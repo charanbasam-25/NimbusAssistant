@@ -39,6 +39,24 @@ return redis.call('SET', KEYS[1], ARGV[2], 'XX', 'KEEPTTL') and 1 or 0
 TICKET_COLUMNS = (
     "id, region, topic_id, queue, subject, category, body, fields, status, submitted_at"
 )
+ROUTING_VALUE = re.compile(r"[a-z0-9_]{1,40}")
+
+
+class TicketRoutingError(HTTPException):
+    def __init__(self, field):
+        super().__init__(status_code=422, detail=f"Invalid ticket {field} in the tenant catalog.")
+
+
+def catalog_routing(topic, region):
+    category, queue = topic.get("category"), topic.get("queue")
+    for name, value in (("category", category), ("queue", queue)):
+        if not isinstance(value, str) or not ROUTING_VALUE.fullmatch(value):
+            raise TicketRoutingError(name)
+    if topic.get("queue_per_region"):
+        queue = f"{queue}_{region.lower()}"
+        if not ROUTING_VALUE.fullmatch(queue):
+            raise TicketRoutingError("queue")
+    return category, queue
 
 
 class DraftInput(BaseModel):
@@ -284,12 +302,12 @@ def confirm_draft(connection, store, owner, draft_id, revision):
             status_code=409, detail="Ticket draft changed. Review it before confirming."
         )
     topic = get_topic(draft["topic_id"], owner.tenant_id)
+    category, queue = catalog_routing(topic, owner.region)
     fields, _ = validated_fields(topic, draft["fields"], complete=True, tenant_id=owner.tenant_id)
     if not draft["frozen"]:
         # A successful freeze prevents edits from racing a reviewed submission.
         draft["frozen"] = True
         replace_draft(store, owner, draft_id, raw, draft)
-    queue = f"{topic['queue']}-{owner.region}" if topic.get("queue_per_region") else topic["queue"]
     connection.execute(
         """
         INSERT INTO tickets (id, owner_user_id, region, subject, category, body,
@@ -301,7 +319,7 @@ def confirm_draft(connection, store, owner, draft_id, revision):
         (
             draft_id,
             fields.pop("subject"),
-            topic["category"],
+            category,
             fields.pop("description"),
             topic["id"],
             queue,

@@ -110,7 +110,8 @@ def _request_approval(raw, context, approval_context, fixed_topic, message):
         if duplicate:
             return ToolResult(True, data=duplicate), duplicate
     result = approval.request_approval(args, approval_context)
-    return result, _pending(result, fixed_topic) if result.ok else None
+    topic = topic if args.action == "submit_ticket" else fixed_topic
+    return result, _pending(result, topic) if result.ok else None
 
 
 def run_ticket_agent(llm, message, context, research_summary=None):
@@ -127,18 +128,22 @@ def run_ticket_agent(llm, message, context, research_summary=None):
 
     fixed = _fixed_topic(message, context)
     known_args = {"topic": message[:200]}
-    known = run_tool("check_known_issues", known_args, context)
+    known = (
+        context.known_issue_lookup(known_args["topic"], context)
+        if context.known_issue_lookup else run_tool("check_known_issues", known_args, context)
+    )
     sources = [
         {key: item.get(key) for key in ("id", "title", "url", "source_path")}
         for item in (known.data or {}).get("items", [])
     ] if known.ok else []
-    if sources and fixed is None:
+    if sources and fixed is None and not context.continue_after_known_issue:
         return _result(
             "known_issue", "I found a known issue that may help. You can still open a ticket.",
             sources=sources, topic_id=None,
         )
 
     result = _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started)
+    result["fixed_topic"] = fixed
     if sources:
         titles = [str(source["title"]) for source in sources if source["title"]]
         notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
@@ -238,6 +243,7 @@ def _handle_call(call, context, approval_context, fixed, message):
         result = run_tool(call.name, {**raw, "topic_id": topic}, context)
         question = (result.data or {}).get("next_question")
         if result.ok and question:
-            return result, _result("needs_info", question["text"], topic_id=topic, draft=result.data)
+            return result, _result("needs_info", question["text"], topic_id=topic,
+                                   asked_field=question["field"], draft=result.data)
         return result, None
     return run_tool(call.name, raw, context), None
