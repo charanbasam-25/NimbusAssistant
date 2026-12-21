@@ -6,6 +6,7 @@ import json
 import logging
 import time
 import inspect
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,8 @@ MAX_TOKENS = 12_000
 MAX_SECONDS = 30.0
 logger = logging.getLogger(__name__)
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/research.v1.md"
+ABSTAIN_TEXT = "I couldn't find this in the help center. You can contact support or open a ticket."
+QUOTE_ERROR = "Quotes must be copied word for word from the cited articles, or set answer_found=false."
 
 
 @lru_cache(maxsize=1)
@@ -38,8 +41,9 @@ FINISH_SPEC = {
                 "answer": {"type": "string"},
                 "citations": {"type": "array", "items": {"type": "string"}},
                 "answer_found": {"type": "boolean"},
+                "support_quotes": {"type": "array", "items": {"type": "string", "minLength": 20, "maxLength": 300}, "maxItems": 4},
             },
-            "required": ["answer", "citations", "answer_found"],
+            "required": ["answer", "citations", "answer_found", "support_quotes"],
             "additionalProperties": False,
         },
     },
@@ -54,7 +58,7 @@ def _result(status: str, answer: str = "", sources: list[dict[str, str]] | None 
     return {"status": status, "answer": answer, "sources": sources or [],
             "answer_found": answer_found, "reason": reason,
             "evidence_ids": evidence_ids or [], "evidence_sources": evidence_sources or [],
-            "cited_document_ids": cited_document_ids or []}
+            "cited_document_ids": cited_document_ids or [], "quotes_verified": 0}
 
 
 def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
@@ -62,6 +66,7 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                                      {"role": "user", "content": query}]
     evidence_ids: set[str] = set()
     metadata: dict[str, dict[str, str]] = {}
+    retrieved_text: dict[str, list[str]] = {}
     token_total = 0
     started = time.monotonic()
     corrected = False
@@ -79,6 +84,8 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                     "id": item["id"], "source_path": str(item.get("source_path") or ""),
                     "title": str(item.get("title") or ""), "url": str(item.get("url") or ""),
                 }
+                if isinstance(item.get("snippet"), str):
+                    retrieved_text.setdefault(item["id"], []).append(item["snippet"])
     initial_payload = json.dumps({"ok": initial_result.ok, "data": initial_result.data,
                                   "error": initial_result.error, "evidence_ids": initial_result.evidence_ids},
                                  ensure_ascii=False).replace("<", "&lt;").replace(">", "&gt;")
@@ -86,10 +93,12 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                      "tool_calls": [initial_call.as_api_call()]})
     messages.append(tool_result_message(initial_call, f"<retrieved>{initial_payload[:6000]}</retrieved>"))
 
-    def output(status, answer="", sources=None, answer_found=False, reason=None):
-        return _result(status, answer, sources, answer_found, reason,
-                       sorted(evidence_ids), [metadata[item] for item in sorted(evidence_ids) if item in metadata],
-                       [item["id"] for item in sources or [] if item.get("id")])
+    def output(status, answer="", sources=None, answer_found=False, reason=None, quotes_verified=0):
+        value = _result(status, answer, sources, answer_found, reason,
+                        sorted(evidence_ids), [metadata[item] for item in sorted(evidence_ids) if item in metadata],
+                        [item["id"] for item in sources or [] if item.get("id")])
+        value["quotes_verified"] = quotes_verified
+        return value
 
     for _ in range(MAX_STEPS - 1):
         if time.monotonic() - started >= MAX_SECONDS:
@@ -131,28 +140,36 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 correction = "Correction: cite only article IDs present in retrieved evidence. Call finish again."
                 if (not isinstance(args.get("answer"), str) or not isinstance(cites, list)
                         or not all(isinstance(item, str) for item in cites)
-                        or not isinstance(args.get("answer_found"), bool)):
+                        or not isinstance(args.get("answer_found"), bool)
+                        or not isinstance(args.get("support_quotes"), list)
+                        or len(args.get("support_quotes", [])) > 4
+                        or not all(isinstance(q, str) and 20 <= len(q) <= 300 for q in args.get("support_quotes", []))):
                     invalid = ["invalid finish arguments"]
                 else:
                     invalid = [cite for cite in cites if cite not in evidence_ids or not metadata.get(cite, {}).get("title") or not metadata.get(cite, {}).get("url")]
                     if args["answer_found"] and not cites:
                         invalid.append("citation required")
+                    norm = lambda value: re.sub(r"\s+", " ", value).strip().casefold()
+                    verified = [q for q in args["support_quotes"] if any(norm(q) in norm(text) for cite in cites for text in retrieved_text.get(cite, []))]
+                    if args["answer_found"] and not verified:
+                        invalid.append("unsupported quote")
                 if invalid:
                     if corrected:
-                        messages.append(tool_result_message(call, correction))
-                        terminal_result = _result("withheld", reason="finish cited unseen evidence")
+                        messages.append(tool_result_message(call, QUOTE_ERROR if "unsupported quote" in invalid else correction))
+                        terminal_result = _result("abstained", answer=ABSTAIN_TEXT, reason="unsupported")
                         continue
                     corrected = True
-                    messages.append(tool_result_message(call, correction))
+                    messages.append(tool_result_message(call, QUOTE_ERROR if "unsupported quote" in invalid else correction))
                     rejected_finish = True
                     continue
                 messages.append(tool_result_message(call, "Finish accepted."))
                 if not args["answer_found"]:
-                    terminal_result = _result("abstained", answer=mask_pii(args["answer"]).text, answer_found=False)
+                    terminal_result = _result("abstained", answer=ABSTAIN_TEXT, answer_found=False)
                 else:
                     terminal_result = _result("answered", mask_pii(args["answer"]).text,
                                               [{**metadata[c], "source_path": metadata[c].get("source_path", "")}
                                                for c in dict.fromkeys(cites)], True)
+                    terminal_result["quotes_verified"] = len(verified)
                 continue
             result: ToolResult = run_tool(call.name, call.arguments, context)
             if result.ok:
@@ -163,8 +180,12 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                     if isinstance(item, dict) and isinstance(item.get("id"), str):
                         metadata[item["id"]] = {"id": item["id"], "source_path": str(item.get("source_path") or ""),
                                                  "title": str(item.get("title") or ""), "url": str(item.get("url") or "")}
+                        if call.name == "search_kb" and isinstance(item.get("snippet"), str):
+                            retrieved_text.setdefault(item["id"], []).append(item["snippet"])
             if call.name == "read_article" and result.ok:
                 for article_id in result.evidence_ids:
+                    if isinstance(data.get("text"), str):
+                        retrieved_text.setdefault(article_id, []).append(data["text"])
                     metadata[article_id] = {"id": article_id, "source_path": str(data.get("source_path") or ""),
                                             "title": str(data.get("title") or ""), "url": str(data.get("url") or "")}
             if call.name == "read_article" and result.ok:
@@ -174,7 +195,7 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
             messages.append(tool_result_message(call, f"<retrieved>{payload[:6000]}</retrieved>"))
         if terminal_result is not None:
             return output(terminal_result["status"], terminal_result["answer"], terminal_result["sources"],
-                          terminal_result["answer_found"], terminal_result["reason"])
+            terminal_result["answer_found"], terminal_result["reason"], terminal_result.get("quotes_verified", 0))
         if rejected_finish:
             continue
     return output("withheld", reason="6 step limit reached")

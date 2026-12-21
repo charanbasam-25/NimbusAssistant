@@ -42,9 +42,11 @@ def verify_holdout(path: Path, lock_path: Path) -> list[Case]:
 def load_cohort(cohort: str, root: Path = ROOT) -> list[Case]:
     if cohort == "holdout-v2":
         return verify_holdout(root / "evals/fixtures/wix-holdout-v2.jsonl", root / "evals/fixtures/wix-holdout-v2.lock.json")
+    if cohort not in {"simulated", "expert"}:
+        raise ValueError(f"unknown cohort: {cohort}")
     from run_retrieval_v2 import load_cases
 
-    _, _, _, _, cases = load_cases(root, "simulated")
+    _, _, _, _, cases = load_cases(root, cohort)
     return [Case(item.row_id, item.question, item.gold_ids, item.answerable) for item in cases]
 
 
@@ -227,6 +229,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             "gold_ids": list(case.gold_ids), "evidence_ids": evidence, "context_ids": context_ids,
             "reason": reason,
             "cited_document_ids": result.get("cited_document_ids", []),
+            "quotes_verified": int(result.get("quotes_verified", 0)),
             "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
             "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
             "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
@@ -261,7 +264,7 @@ def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute
                 if case.id in finished:
                     continue
                 row = execute(case, mode)
-                row.setdefault("id", case.id); row.setdefault("mode", mode); row.setdefault("gold_ids", list(case.gold_ids))
+                row.setdefault("id", case.id); row.setdefault("mode", mode); row.setdefault("gold_ids", list(case.gold_ids)); row.setdefault("quotes_verified", 0)
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
                 stream.flush(); rows.append(row)
         summary = summarize(rows, mode, prompt_rate, completion_rate)
@@ -282,7 +285,8 @@ def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute
 def main_cli(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--router-only", action="store_true", help="route the holdout questions and print intent counts")
-    parser.add_argument("--cohort", choices=("simulated", "holdout-v2"), default="simulated")
+    parser.add_argument("--cohort", choices=("simulated", "expert", "holdout-v2"), default="simulated")
+    parser.add_argument("--ids", help="comma-separated case IDs to run")
     parser.add_argument("--mode", choices=("direct", "agentic", "cascade", "both"), default="both")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path)
@@ -292,6 +296,9 @@ def main_cli(argv=None):
     parser.add_argument("--output-usd-per-m", type=float, default=1.60)
     args = parser.parse_args(argv)
     cases = load_cohort(args.cohort)
+    if args.ids:
+        selected = set(args.ids.split(","))
+        cases = [case for case in cases if case.id in selected]
     if args.router_only:
         from collections import Counter
         from nimbus_api.agent.router import route_query

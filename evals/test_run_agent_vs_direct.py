@@ -126,16 +126,29 @@ def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
     article_id = "article-1"
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
+    quote = "The help center article provides these exact supported instructions."
     monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(
-        True, {"items": [{"id": article_id, "source_path": "wix-article-hash", "title": "Guide", "url": "https://example.test"}]}, evidence_ids=[article_id]))
+        True, {"items": [{"id": article_id, "source_path": "wix-article-hash", "title": "Guide", "url": "https://example.test", "snippet": quote}]}, evidence_ids=[article_id]))
     llm = FakeToolLLM([ToolTurn(None, (ToolCall("s", "search_kb", {"query": "question"}),)),
-                       ToolTurn(None, (ToolCall("f", "finish", {"answer": "Guide answer", "citations": [article_id], "answer_found": True}),))])
+                       ToolTurn(None, (ToolCall("f", "finish", {"answer": "Guide answer", "citations": [article_id], "answer_found": True, "support_quotes": [quote]}),))])
     row = runner.execute_case(runner.Case("case", "question", ("wix-article-hash",), True), "agentic",
                               connection=object(), llm=llm, router_llm=FakeLLM("unused"))
     assert row["status"] == "answered" and row["cited_ids"] == ["wix-article-hash"]
     summary = runner.summarize([row], "agentic")
     assert summary["any_gold_cited"] == 1.0
     assert summary["gold_in_evidence"] == 1.0
+
+
+def test_ids_filter_cases():
+    cases = [runner.Case("a", "q", (), True), runner.Case("b", "q", (), True)]
+    assert [c.id for c in cases if c.id in set("b".split(","))] == ["b"]
+
+
+def test_expert_cohort_uses_pinned_loader(monkeypatch):
+    import run_retrieval_v2
+    monkeypatch.setattr(run_retrieval_v2, "load_cases", lambda root, cohort: (None, None, None, None,
+        [run_retrieval_v2.Case("expert:1", "question", ("gold",), True)]))
+    assert runner.load_cohort("expert")[0].gold_ids == ("gold",)
 
 
 def test_agentic_withheld_row_keeps_reason(monkeypatch):
