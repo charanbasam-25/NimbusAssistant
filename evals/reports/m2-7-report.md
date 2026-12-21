@@ -2,6 +2,9 @@
 
 ## Holdout v2 (44; gpt-4.1-mini)
 
+Gold-cited percentages use the 41 answerable cases; the four declines (WXR-13–16)
+are excluded. Paired deltas use all 44 cases. Latency rows come from separate runs.
+
 | Mode | Score | Precision | Cost | p50/p95 | Paired delta vs direct |
 |---|---:|---:|---:|---:|---:|
 | Direct | 85.4% | 50% | $0.049 | 5.3/8.4 s | — |
@@ -10,6 +13,7 @@
 | Cascade | 87.8% | — | $0.055 | 4.4/7.6 s | — |
 
 Cascade used three fallbacks and had declines on 1/4 cases.
+The holdout agent averaged 2.84 steps, 1.95 tool calls, and 184k tokens.
 
 ## Simulated (200)
 
@@ -20,6 +24,8 @@ Cascade used three fallbacks and had declines on 1/4 cases.
 | Cascade | 64.0% | — | $0.263 | 6.1/10.6 s | — |
 
 Cascade used seven fallbacks.
+The simulated agent averaged 3.06 steps, 2.14 tool calls, and 997k tokens.
+Direct averaged 1 step and 0 tools on both cohorts.
 
 ## Expert (200; cascade + grounding guard)
 
@@ -36,5 +42,5 @@ remains wrong because the quote does not support the answer claim.
 ## Lessons and decision
 
 - Retrieval-first improved citation precision but lowered answer score and raised cost and latency.
-- Cascade was strongest on holdout and simulated sets; the grounding guard improved the expert replay, but quote support still needs claim-level review.
+- Cascade had the highest gold-cited rate on both sets, but the margin is about one question with no paired test, and audited fallback answers were unreliable.
 - Keep direct as the Wix default. Keep `MODE=cascade` plus grounding guard behind a flag; leave standalone agent serving off.

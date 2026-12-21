@@ -82,7 +82,7 @@ v4 faithfulness judge passed 87 of 95 usable grades on released answers.
 | Simulated (200) | 62.0% | 64.0% | $0.263 / 6.1–10.6 s |
 | Expert (200) | 66% replay | 72% | $0.266 / 6.9–11.1 s |
 
-Decision: direct stays the Wix default; cascade with grounding guard stays behind a flag, and standalone agent serving stays off. [M2 report](evals/reports/m2-7-report.md)
+Cascade had the highest gold-cited rate on both sets, but the margin is about one question with no paired test, and audited fallback answers were unreliable. Decision: direct stays the Wix default; cascade with grounding guard stays behind a flag, and standalone agent serving stays off. [M2 report](evals/reports/m2-7-report.md)
 
 ## Run locally
 

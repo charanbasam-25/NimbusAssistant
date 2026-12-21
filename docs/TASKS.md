@@ -221,7 +221,7 @@ any session.
     - Scope is injected from state.
     - Errors come back as observations.
   - **Files**: agent/tools.py.
-  - **Done**: Tests pass, including that tool arguments can't override scope or tenant.
+  - **Done**: [Evidence](../apps/api/tests/test_agent_tools.py) covers typed arguments, scope, tenant, and errors.
 - [x] M2.5 Research agent loop
   - **Goal**:
     - A ReAct node, 6 steps or fewer, with budgets.
@@ -231,8 +231,8 @@ any session.
   - **Done**: These replay tests pass:
     - A multi-doc question triggers 2 or more searches.
     - Going over budget gives answer_found=false.
-    - An injected doc is ignored.
-- [→] M2.6 Clarify and resume (moved to M4; requires thread memory)
+    - An injected doc is ignored. [Research and router tests](../apps/api/tests/test_research.py, ../apps/api/tests/test_router.py).
+- [-] M2.6 Clarify and resume (moved to M4; requires thread memory)
   - **Goal**:
     - ask_user through interrupt().
     - A resume endpoint keyed by thread_id.
@@ -242,7 +242,7 @@ any session.
   - **Goal**:
     - Compare agentic and direct modes on the 200 expert questions (hosted), and on a 40-question subset with the local 7B.
     - Measure: gold-ID recall in evidence, judge score, answer_found, steps, latency, and tokens/$.
-  - **Files**: evals/run_agent_v2.py, evals/reports/m2-research-agent.md, README.md.
+  - **Files**: evals/run_agent_vs_direct.py, evals/reports/m2-7-report.md.
   - **Done**: [Report](../evals/reports/m2-7-report.md) and README summary record results and the serving decision.
 ## M3 · Ticket agent and approval (MVP)
 - [ ] M3.0 Wix ticket catalog

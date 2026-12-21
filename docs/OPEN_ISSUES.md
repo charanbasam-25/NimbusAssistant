@@ -5,11 +5,11 @@ Open
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 - [ ] Confirm the assistant-labelled fallback audit outcomes with the owner, especially WXR-06 and the simulated case 70 repair.
+- [ ] V2 M2.6 moved to M4: clarify/resume requires thread memory.
 Resolved
 - [x] V2 M2.7. Compared direct, retrieve-first, cascade, and guarded expert replay; kept direct as Wix default and cascade + guard behind a flag. [Results and decision](../evals/reports/m2-7-report.md)
 - [x] V2 M2.5. Added bounded research agent loop and grounding quote guard. [M2 evaluation and limitations](../evals/reports/m2-7-report.md)
 - [x] V2 M2.4. Added scoped research tools with typed arguments and observation errors. [M2 evaluation](../evals/reports/m2-7-report.md)
-- [ ] V2 M2.6 moved to M4: clarify/resume requires thread memory.
 - [x] V2 M2.3. Added the typed router and frozen expert source-type proxies
   plus 30 assistant-manual cases. Manual intent was 28/30; the weak proxy was
   181/200. [Results and limits](../evals/reports/m2-3-router-2026-12-21/README.md)
