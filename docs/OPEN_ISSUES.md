@@ -5,6 +5,9 @@ Open
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 Resolved
+- [x] V2 M2.1. Direct graph matched five pre-graph answers; local Postgres
+  checkpoint round trip and 381 non-integration tests passed.
+  [Evidence](../evals/reports/m2-1-direct-graph.md)
 - [x] Scored the fresh Wix review using the owner's shared A/B labels. Both rankers passed 14/14 and current hybrid remains the serving ranker. [Review results](../evals/reports/wix-fresh-human-review.md)
 - [x] Passed the BM25 freshness gate with versioned refresh, live fallback, signed isolation, and warm latency verification. [Evidence](../evals/reports/wix-bm25-refresh.md)
 - [x] Tested postings freshness and public Wix scope. Rebuilds restored score parity, and the static snapshot failed freshness after mutations. [Evidence](WIX_RETRIEVAL_PLAN.md#postings-freshness-and-access-verification)

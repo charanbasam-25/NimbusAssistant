@@ -25,6 +25,7 @@ from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.agent.graph import DIRECT_GRAPH, AnswerContext, execution_mode
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
@@ -339,20 +340,33 @@ def answer(
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ) -> dict[str, Any]:
     """Use access-scoped evidence and release a citation-checked response."""
-    query = mask_pii(request.query).text
-    persona = persona_from_claims(claims)
-    tenant_id = tenant_from_claims(claims)
-    config = enabled_tenant_tool(tenant_id, "retrieve")
     started = perf_counter()
     result = None
     try:
-        passages = answer_passages(connection, query, persona, tenant_id, config)
-        result = checked_answer(
-            llm, query, passages, persona, config.prompts.answer, config.retrieval.answer_max_tokens
+        require_direct_mode()
+        context = AnswerContext(
+            raw_query=request.query,
+            claims=claims,
+            connection=connection,
+            llm=llm,
+            validate_query=check_query,
+            resolve_config=lambda tenant: enabled_tenant_tool(tenant, "retrieve"),
+            retrieve=answer_passages,
+            generate=checked_answer,
         )
+        result = DIRECT_GRAPH.invoke({}, context=context)["result"]
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
+
+
+def require_direct_mode() -> None:
+    try:
+        mode = execution_mode()
+    except ValueError as error:
+        raise HTTPException(status_code=503, detail="Answer mode is misconfigured") from error
+    if mode != "direct":
+        raise HTTPException(status_code=503, detail="Agentic answers are not available yet")
 
 
 def answer_passages(connection, query, persona, tenant_id, config):
@@ -380,13 +394,24 @@ def answer_passages(connection, query, persona, tenant_id, config):
             return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         if mode in {"hybrid-article-score", "hybrid-title-tie", "hybrid-article-score-title-tie"}:
             dense_hits, lexical = hybrid_inputs(
-                connection, query, persona, tenant_id, settings.weights,
-                depth=settings.hybrid_candidate_depth, prefer_postings=True,
+                connection,
+                query,
+                persona,
+                tenant_id,
+                settings.weights,
+                depth=settings.hybrid_candidate_depth,
+                prefer_postings=True,
             )
             order, fused = rank_answer_articles(
-                query, dense_hits, lexical, settings.weights, mode=mode,
+                query,
+                dense_hits,
+                lexical,
+                settings.weights,
+                mode=mode,
             )
-            heads = settings.top_k + 2 if settings.answer_selection == "7-distinct" else settings.top_k
+            heads = (
+                settings.top_k + 2 if settings.answer_selection == "7-distinct" else settings.top_k
+            )
             hits = promote_article_heads(fused, order, heads)
             return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         else:
@@ -427,6 +452,7 @@ async def stream_answer(
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ) -> StreamingResponse:
     """Stream progress, then release only content that passed the answer checks."""
+    require_direct_mode()
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
     user_id = claims["sub"] if claims else None

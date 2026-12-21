@@ -1275,3 +1275,8 @@ review in the report. No labels were changed.
 ### 2026-12-20 — Fresh Wix human review
 
 - Applied shared owner A/B labels to 14 pairs. Both rankers passed 14/14, so current hybrid remains the serving ranker and M2.1 is next. [Review results and labels](../evals/reports/wix-fresh-human-review.md)
+
+### 2026-12-21 — M2.1 direct graph skeleton
+
+- Added LangGraph, a Postgres checkpointer factory, and a fail-closed direct/agentic mode switch. Kept the raw query and request services outside checkpoint state.
+- Five direct replays matched the pre-graph answers; 381 non-integration tests and a local synthetic Postgres checkpoint round trip passed. [Per-case evidence](../evals/reports/m2-1-direct-graph.md)

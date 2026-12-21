@@ -112,7 +112,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
 
 ## M2 · Router and research agent
 
-- [ ] **M2.1 Graph skeleton**
+- [x] **M2.1 Graph skeleton**
   - **Goal:**
     - Add `langgraph` and the Postgres checkpointer.
     - Add `agent/graph.py`, with the state TypedDict and a gate node that wraps the existing checks.

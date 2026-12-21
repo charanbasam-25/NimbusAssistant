@@ -7,10 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M2.1 graph skeleton is next. The owner passed 39/40 answerable Wix cases and all four decline controls.
-The v4 judge agreed on 37/38 answerable cases with usable verdicts. The WXR-27 replacement is for the next packet revision.
-Wix article-score ranking is enabled in the tenant config; 373 non-integration tests pass.
-[Owner review and agreement](../evals/reports/wix-holdout-v2/owner-review.md) · [Retrieval and latency](../evals/reports/wix-holdout-v2/README.md)
+M2.2 tool-calling LLM adapter is next. M2.1 direct graph matched all five pre-graph replays.
+The Postgres checkpointer passed a local synthetic round trip; agentic mode remains unavailable until routing and thread authorization exist.
+The full non-integration suite passed: 381 tests. [M2.1 evidence](../evals/reports/m2-1-direct-graph.md)
 
 ## Done in v2
 

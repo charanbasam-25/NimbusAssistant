@@ -31,6 +31,13 @@ and Grafana metrics, and apply the privacy controls to trace payloads.
 
 ## Verification planned
 
+M2.1 implementation: the existing FastAPI dependencies retain rate limiting
+and first-pass input guardrails before graph execution. The graph gate rechecks
+the query, masks PII, and resolves signed tenant and region scope. Direct mode
+uses an uncheckpointed graph to preserve the baseline; the Postgres saver was
+verified with synthetic state and is reserved for agentic threads after
+ownership checks are implemented. `MODE=agentic` currently fails closed.
+
 Compare direct and agentic modes on the same cases. Replay routing, budget
 expiry, and citation checks. Exercise tenant isolation, stale approvals, and
 duplicate resumes. The acceptance targets are zero access leaks and zero
