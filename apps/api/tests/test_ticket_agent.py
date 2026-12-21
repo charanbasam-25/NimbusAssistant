@@ -1,0 +1,269 @@
+"""Offline ticket agent tool and graph replays."""
+
+from dataclasses import replace
+from types import SimpleNamespace
+from uuid import uuid4
+
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+import pytest
+
+from nimbus_api.agent import approval, graph, ticket, tools
+from nimbus_api.config import load_tenant_config
+from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
+from nimbus_api.tickets import TicketOwner
+
+
+class DraftStore:
+    def __init__(self):
+        self.values = {}
+
+    def set(self, key, value, **kwargs):
+        self.values[key] = value
+        return True
+
+    def get(self, key):
+        return self.values.get(key)
+
+
+def _context():
+    owner = TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
+    return tools.ToolContext(
+        None, "wix", "R1", load_tenant_config("wix"), owner, DraftStore(),
+        approval.new_thread_id("wix", owner.user_id),
+    )
+
+
+def _turn(name, **args):
+    return ToolTurn(None, (ToolCall(str(uuid4()), name, args),))
+
+
+@pytest.fixture
+def observations(monkeypatch):
+    calls = []
+
+    def run(name, args, context):
+        calls.append((name, args))
+        if name in {"query_my_tickets", "check_known_issues"}:
+            return tools.ToolResult(True, data={"items": []})
+        return tools.run_tool(name, args, context)
+
+    monkeypatch.setattr(ticket, "run_tool", run)
+    return calls
+
+
+@pytest.mark.parametrize(("message", "topic"), [
+    ("Someone compromised my account.", "security_concern"),
+    ("I have a payment dispute.", "payments_payouts"),
+])
+def test_rule_locks_topic_before_model_can_choose(observations, message, topic):
+    ctx = _context()
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
+    result = ticket.run_ticket_agent(llm, message, ctx)
+    assert result["topic_id"] == topic
+    assert observations[1][1]["topic_id"] == topic
+    assert observations[-1][1]["topic_id"] == topic
+    assert f"rules selected topic {topic}" in llm.calls[0][0][0]["content"]
+
+
+def test_known_issue_precedes_model_and_drafts(monkeypatch):
+    ctx = _context()
+    llm = FakeToolLLM([])
+
+    def known(name, args, context):
+        assert name == "check_known_issues"
+        assert "reader@example.test" not in args["topic"]
+        return tools.ToolResult(True, data={"items": [{"id": "issue", "title": "Checkout incident"}]})
+
+    monkeypatch.setattr(ticket, "run_tool", known)
+    result = ticket.run_ticket_agent(llm, "Checkout is down. Email reader@example.test.", ctx)
+    assert result["status"] == "known_issue"
+    assert result["sources"][0]["id"] == "issue"
+    assert "open a ticket" in result["reply"]
+    assert not ctx.store.values and not llm.calls
+
+
+def test_duplicate_proposes_exact_comment_instead_of_draft(monkeypatch):
+    ctx = _context()
+    target = uuid4()
+    text = "Checkout is broken."
+
+    def read(name, args, context):
+        if name == "check_known_issues":
+            return tools.ToolResult(True, data={"items": []})
+        assert name == "query_my_tickets"
+        assert args == {"topic_id": "store_orders", "status": "open", "since_days": 14, "limit": 1}
+        return tools.ToolResult(True, data={"items": [{"id": str(target)}]})
+
+    def propose(args, context):
+        assert args.action == "add_comment" and args.ticket_id == target and args.comment == text
+        return tools.ToolResult(True, data={"approval": {"action": args.action, "comment": text}})
+
+    monkeypatch.setattr(ticket, "run_tool", read)
+    monkeypatch.setattr(approval, "request_approval", propose)
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="store_orders", fields={})])
+    result = ticket.run_ticket_agent(llm, text, ctx)
+    assert result["status"] == "pending_approval"
+    assert result["pending_approval"] == {"action": "add_comment", "comment": text}
+    assert not ctx.store.values
+
+
+def test_missing_fields_use_one_draft_question(observations):
+    ctx = _context()
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="domains", fields={})])
+    result = ticket.run_ticket_agent(llm, "Help connecting my domain.", ctx)
+    assert result["status"] == "needs_info"
+    assert result["draft"]["next_question"]["field"] == "domain_name"
+    assert result["reply"] == "What is the domain name?"
+    assert len(result["draft"]["missing_fields"]) > 1
+
+
+def test_step_limit_withholds(observations):
+    llm = FakeToolLLM([_turn("lookup_catalog", topic_id="other") for _ in range(8)])
+    llm.usage = {"total_tokens": 300}
+    result = ticket.run_ticket_agent(llm, "Help with my site.", _context())
+    assert result["status"] == "withheld" and result["reason"] == "8 step limit reached"
+    assert len(llm.calls) == 8
+
+
+def test_identity_arguments_rejected_and_guests_get_sign_in_required(observations):
+    llm = FakeToolLLM([
+        _turn("draft_ticket", topic_id="other", fields={}, tenant_id="nimbus-cloud"),
+        _turn("request_approval", action="close_my_ticket", owner_user_id=str(uuid4())),
+        _turn("finish", reply="Okay.", status="declined"),
+    ])
+    ctx = _context()
+    assert ticket.run_ticket_agent(llm, "Help with my site.", ctx)["status"] == "declined"
+    for call in llm.calls[2][0]:
+        if call["role"] == "tool" and "invalid arguments" in call["content"]:
+            assert call["tool_call_id"]
+    assert sum("invalid arguments" in (call["content"] or "") for call in llm.calls[2][0]) == 2
+    assert [name for name, _ in observations] == ["check_known_issues"]
+    guest = ticket.run_ticket_agent(FakeToolLLM([]), "Open a ticket", replace(ctx, owner=None))
+    assert guest["reason"] == "sign in required"
+
+
+def _graph_args(ctx, llm, intent, monkeypatch):
+    monkeypatch.setattr(graph, "route_query", lambda *a, **kw: SimpleNamespace(
+        intent=intent, needs_clarification=False, standalone_query="Router summary",
+    ))
+    owner = ctx.owner
+    context = graph.AnswerContext(
+        raw_query="Can you help with my site?",
+        claims={"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id},
+        connection=ctx.connection, llm=llm, validate_query=lambda query: None,
+        resolve_config=load_tenant_config, retrieve=lambda *a: [], generate=lambda *a: {},
+        ticket_owner=owner, ticket_store=ctx.store,
+    )
+    return context, {"configurable": {"thread_id": ctx.thread_id}}
+
+
+def test_abstention_offers_ticket_then_passes_research_summary(monkeypatch, observations):
+    ctx = _context()
+    llm = FakeToolLLM([_turn("finish", reply="Could you describe the issue?", status="needs_info")])
+    runtime, config = _graph_args(ctx, llm, "how_to", monkeypatch)
+    monkeypatch.setattr(graph, "run_research", lambda *args: {
+        "status": "abstained", "answer": "No source", "sources": [],
+    })
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    initial = compiled.invoke({}, config, context=runtime)
+    assert initial["status"] == "abstained"
+    assert "open a ticket" in initial["__interrupt__"][0].value["offer"]
+    assert not llm.calls
+    resumed = compiled.invoke(Command(resume=True), config, context=runtime)
+    assert resumed["status"] == "needs_info"
+    assert any("Router summary" in (message["content"] or "") for message in llm.calls[0][0])
+
+
+def test_ticket_status_uses_only_owner_scoped_list(monkeypatch):
+    ctx = _context()
+    llm = FakeToolLLM([])
+    runtime, _ = _graph_args(ctx, llm, "ticket_status", monkeypatch)
+    items = [{"subject": "My ticket", "status": "open"}]
+
+    def listed(name, args, context):
+        assert name == "get_my_tickets" and args == {}
+        assert context.owner == ctx.owner and context.tenant_id == "wix"
+        return tools.ToolResult(True, data={"items": items})
+
+    monkeypatch.setattr(graph, "run_tool", listed)
+    result = graph.AGENTIC_GRAPH.invoke({}, context=runtime)
+    assert result["result"]["tickets"] == items
+    assert not llm.calls
+
+
+@pytest.mark.parametrize("intent", ["create_ticket", "feature_request"])
+def test_pending_approval_interrupts_with_exact_summary(monkeypatch, observations, intent):
+    ctx = _context()
+    target = uuid4()
+    llm = FakeToolLLM([_turn("request_approval", action="add_comment", ticket_id=str(target), comment="Exact text")])
+    runtime, config = _graph_args(ctx, llm, intent, monkeypatch)
+    monkeypatch.setattr(approval, "_owned_ticket", lambda *args: {"subject": "A ticket", "status": "open"})
+    from contextlib import nullcontext
+    runtime = replace(runtime, connection=SimpleNamespace(transaction=nullcontext))
+    writes = []
+    monkeypatch.setattr(approval, "_existing_result", lambda *args: None)
+    monkeypatch.setattr(approval, "_perform_write", lambda *args: writes.append(args) or {"status": "approved"})
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    initial = compiled.invoke({}, config, context=runtime)
+    assert initial["status"] == "pending_approval"
+    assert initial["__interrupt__"][0].value == {
+        "action": "add_comment", "ticket": {"id": str(target), "subject": "A ticket"},
+        "comment": "Exact text", "revision": None,
+    }
+    assert writes == [] and not ctx.store.values
+    result = compiled.invoke(Command(resume={"approved": True, "revision": None}), config, context=runtime)
+    assert result["approval_result"]["status"] == "approved"
+    assert len(writes) == 1
+
+
+@pytest.mark.integration
+def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
+    import psycopg
+    from nimbus_api.config import database_url
+
+    url = database_url()
+    ctx = _context()
+    owner, target = ctx.owner, uuid4()
+    llm = FakeToolLLM([_turn(
+        "request_approval", action="add_comment", ticket_id=str(target), comment="Saved after resume",
+    )])
+    runtime, _ = _graph_args(ctx, llm, "create_ticket", monkeypatch)
+    thread = None
+    with psycopg.connect(url) as db, db.transaction(force_rollback=True):
+        db.execute(
+            "INSERT INTO users (id, email, password_hash, home_region, tenant_id) "
+            "VALUES (%s, %s, 'fixture', 'R1', 'wix')", (owner.user_id, owner.email),
+        )
+        db.execute(
+            "INSERT INTO tickets (id, owner_user_id, region, subject, category, body, status, tenant_id) "
+            "VALUES (%s, %s, 'R1', 'Fixture', 'other', 'Body', 'open', 'wix')", (target, owner.user_id),
+        )
+        runtime = replace(runtime, connection=db)
+        try:
+            before = graph.run_agentic_turn(url, runtime)
+            thread = before["thread_id"]
+            assert before["__interrupt__"][0].value["comment"] == "Saved after resume"
+
+            def comments():
+                return db.execute(
+                    "SELECT attributes->>'comment' FROM events WHERE event_type = 'ticket_comment' "
+                    "AND tenant_id = 'wix' AND attributes->>'owner_user_id' = %s "
+                    "AND attributes->>'ticket_id' = %s",
+                    (str(owner.user_id), str(target)),
+                ).fetchall()
+
+            assert comments() == []
+            peer = replace(owner, user_id=uuid4())
+            other = replace(runtime, claims={**runtime.claims, "sub": str(peer.user_id)}, ticket_owner=peer)
+            payload = {"approved": True, "revision": None}
+            with pytest.raises(PermissionError, match="owner or tenant mismatch"):
+                graph.run_agentic_turn(url, other, thread_id=thread, resume=payload)
+            assert comments() == []
+            result = graph.run_agentic_turn(url, runtime, thread_id=thread, resume=payload)
+            assert result["approval_result"]["status"] == "approved"
+            assert comments() == [("Saved after resume",)]
+        finally:
+            if thread:
+                with graph.postgres_checkpointer(url) as saver:
+                    saver.delete_thread(thread)

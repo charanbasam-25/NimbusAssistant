@@ -129,7 +129,9 @@ def _perform_write(context: ApprovalContext, pending: dict[str, Any]):
             (key, context.thread_id, action, target_id, context.tenant_id, context.owner.user_id),
         ).fetchone()
         if inserted is None:
-            return _existing_result(context, pending)
+            return _existing_result(context, pending) or {
+                "status": "rejected", "reason": "result unavailable"
+            }
 
         if action == "submit_ticket":
             if revision is None:

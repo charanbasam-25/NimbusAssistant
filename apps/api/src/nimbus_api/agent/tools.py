@@ -65,6 +65,7 @@ class ToolContext:
     config: TenantConfig
     owner: tickets.TicketOwner | None = None
     store: Any | None = None
+    thread_id: str | None = None
 
 
 @dataclass(frozen=True)

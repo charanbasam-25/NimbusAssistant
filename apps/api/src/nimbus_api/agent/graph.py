@@ -8,17 +8,23 @@ from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict, cast
+from uuid import UUID
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
+from langgraph.types import Command, interrupt
 
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.router import route_query
 from nimbus_api.agent.research import run_research
-from nimbus_api.agent.tools import ToolContext
+from nimbus_api.agent import approval
+from nimbus_api.agent.ticket import run_ticket_agent
+from nimbus_api.agent.tools import ToolContext, run_tool
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
+from nimbus_api.tickets import TicketOwner
 
 ExecutionMode = Literal["direct", "agentic", "cascade"]
 logger = logging.getLogger(__name__)
@@ -32,6 +38,10 @@ class AnswerState(TypedDict, total=False):
     result: dict[str, Any]
     intent: str
     status: str
+    research_summary: dict[str, Any]
+    pending_approval: dict[str, Any]
+    approval_result: dict[str, Any]
+    ticket_offer_accepted: bool
 
 
 @dataclass(frozen=True)
@@ -47,6 +57,8 @@ class AnswerContext:
     retrieve: Callable[..., list[dict[str, Any]]]
     generate: Callable[..., dict[str, Any]]
     router_llm: Any | None = None
+    ticket_owner: TicketOwner | None = None
+    ticket_store: Any | None = None
 
 
 def execution_mode() -> ExecutionMode:
@@ -126,6 +138,10 @@ def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> Ans
         config = context.resolve_config(state["tenant_id"])
         tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
         result = run_research(context.llm, state["query"], tool_context)
+        if result["status"] == "abstained":
+            summary = {"query": state["query"], "result": result}
+            result = {**result, "answer": "I couldn't find a verified answer. Would you like to open a ticket?"}
+            return {"result": result, "status": "abstained", "research_summary": summary}
         return {"result": result, "status": result["status"]}
     except Exception as error:
         logger.warning("Agent research failed: %s", type(error).__name__)
@@ -150,8 +166,80 @@ def _clarification(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
     return {"result": result, "status": "answered"}
 
 
-def _ticket_form(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    return _fixed_reply("Please use the ticket form at /tickets/new.")(state, runtime)
+def _verified_owner(context: AnswerContext) -> TicketOwner | None:
+    owner, claims = context.ticket_owner, context.claims
+    if owner is None or claims is None:
+        return None
+    if (str(claims.get("sub")) == str(owner.user_id)
+            and claims.get("tenant_id") == owner.tenant_id
+            and claims.get("region") == owner.region):
+        return owner
+    return None
+
+
+def _owns_thread(owner: TicketOwner, thread: str) -> bool:
+    prefix = f"{owner.tenant_id}:{owner.user_id}:"
+    if not thread.startswith(prefix):
+        return False
+    try:
+        return str(UUID(thread[len(prefix):])) == thread[len(prefix):]
+    except ValueError:
+        return False
+
+
+def _tool_context(state, context, config):
+    return ToolContext(
+        context.connection, state["tenant_id"], state["persona"],
+        context.resolve_config(state["tenant_id"]), _verified_owner(context), context.ticket_store,
+        config.get("configurable", {}).get("thread_id"),
+    )
+
+
+def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    observed = run_tool("get_my_tickets", {}, _tool_context(state, runtime.context, config))
+    if not observed.ok:
+        return _fixed_reply(observed.error or "Tickets unavailable.", "withheld")(state, runtime)
+    result = {"status": "answered", "answer": "Here are your recent tickets.",
+              "tickets": (observed.data or {}).get("items", []), "sources": [], "answer_found": True}
+    return {"result": result, "status": "answered"}
+
+
+def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    context = runtime.context
+    result = run_ticket_agent(
+        context.llm, context.raw_query, _tool_context(state, context, config), state.get("research_summary"),
+    )
+    output: AnswerState = {"result": result, "status": result["status"]}
+    if result["status"] == "pending_approval":
+        output["pending_approval"] = result["pending_approval"]
+    return output
+
+
+def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    owner = _verified_owner(runtime.context)
+    thread = config.get("configurable", {}).get("thread_id", "")
+    if owner is None or not _owns_thread(owner, thread):
+        return {"ticket_offer_accepted": False}
+    return {"ticket_offer_accepted": interrupt({"offer": state["result"]["answer"]}) is True}
+
+
+def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    context = runtime.context
+    owner = _verified_owner(context)
+    thread = config.get("configurable", {}).get("thread_id", "")
+    pending = state["pending_approval"]
+    if owner is None or not _owns_thread(owner, thread) or pending["thread_id"] != thread:
+        return {"approval_result": {"status": "rejected", "reason": "owner or tenant mismatch"}}
+    settings = context.resolve_config(owner.tenant_id)
+    if "ticket_catalog" not in settings.enabled_tools or (
+        pending["action"] == "submit_ticket" and "submit_ticket" not in settings.enabled_tools
+    ):
+        return {"approval_result": {"status": "rejected", "reason": "tool unavailable"}}
+    return approval.approval_node(
+        state, Runtime(context=approval.ApprovalContext(
+            context.connection, context.ticket_store, owner, owner.tenant_id, thread,
+        )),
+    )
 
 
 def _intent_target(state: AnswerState) -> str:
@@ -169,19 +257,26 @@ def build_agentic_graph(*, checkpointer=None):
     graph.add_node("router", agentic_router)
     graph.add_node("research", agentic_research)
     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
-    graph.add_node("ticket_status", _fixed_reply("Please open My Tickets to see your ticket status."))
-    graph.add_node("create_ticket", _ticket_form)
-    graph.add_node("feature_request", _ticket_form)
+    graph.add_node("ticket_status", _ticket_status)
+    graph.add_node("ticket", _ticket)
+    graph.add_node("offer_ticket", _offer_ticket)
+    graph.add_node("approval", _approve_ticket)
     graph.add_node("needs_clarification", _clarification)
     graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
     graph.add_edge("gate", "router")
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
-        "create_ticket": "create_ticket", "feature_request": "feature_request",
+        "create_ticket": "ticket", "feature_request": "ticket",
         "needs_clarification": "needs_clarification", "agent_error": "agent_error",
     })
-    for name in ("research", "out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification", "agent_error"):
+    graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained" else "end",
+                                {"offer": "offer_ticket", "end": END})
+    graph.add_conditional_edges("offer_ticket", lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
+                                {"ticket": "ticket", "end": END})
+    graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
+                                {"approval": "approval", "end": END})
+    for name in ("approval", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
         graph.add_edge(name, END)
     return graph.compile(checkpointer=checkpointer)
 
@@ -220,3 +315,23 @@ def postgres_checkpointer(connection_string: str):
     with PostgresSaver.from_conn_string(connection_string) as saver:
         saver.setup()
         yield saver
+
+
+def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None):
+    """Invoke or resume a private ticket thread using the PostgreSQL saver."""
+    owner = _verified_owner(context)
+    if owner is None:
+        raise PermissionError("sign in required")
+    if resume is not None and (thread_id is None or not _owns_thread(owner, thread_id)):
+        raise PermissionError("owner or tenant mismatch")
+    if resume is None:
+        if thread_id is not None:
+            raise ValueError("new turns use a server-generated thread id")
+        thread_id = approval.new_thread_id(owner.tenant_id, owner.user_id)
+    config = {"configurable": {"thread_id": thread_id}}
+    with postgres_checkpointer(connection_string) as saver:
+        graph = build_agentic_graph(checkpointer=saver)
+        if resume is not None and not graph.get_state(config).interrupts:
+            raise ValueError("thread has no pending interrupt")
+        state = graph.invoke(Command(resume=resume) if resume is not None else {}, config, context=context)
+    return {"thread_id": thread_id, **state}

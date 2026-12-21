@@ -133,9 +133,9 @@ def _agent_context(claims=None, llm=None):
 
 @pytest.mark.parametrize("intent,expected", [
     ("out_of_scope", "I can only help with questions about this product."),
-    ("ticket_status", "Please open My Tickets to see your ticket status."),
-    ("create_ticket", "Please use the ticket form at /tickets/new."),
-    ("feature_request", "Please use the ticket form at /tickets/new."),
+    ("ticket_status", "sign in required"),
+    ("create_ticket", "sign in required"),
+    ("feature_request", "sign in required"),
 ])
 def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(

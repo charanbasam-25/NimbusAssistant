@@ -1,0 +1,228 @@
+"""Bounded ticket conversation with server-controlled approval proposals."""
+
+from dataclasses import asdict, replace
+from functools import lru_cache
+import inspect
+import json
+from pathlib import Path
+import time
+from typing import Literal
+from uuid import UUID
+
+from fastapi import HTTPException
+from pydantic import Field
+
+from nimbus_api import ticket_assist, tickets
+from nimbus_api.agent import approval
+from nimbus_api.agent.tools import (
+    TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec, run_tool,
+)
+from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, tool_result_message
+from nimbus_api.pii import mask_pii
+
+MAX_STEPS = 8
+MAX_TOKENS = 16_000
+MAX_SECONDS = 45
+PROMPT = Path(__file__).resolve().parents[1] / "prompts/ticket.v1.md"
+
+
+class FinishArgs(ToolArgs):
+    reply: str = Field(min_length=1, max_length=2000)
+    status: Literal["needs_info", "pending_approval", "known_issue", "duplicate", "declined"]
+
+
+SPECS = [*TICKET_TOOL_SPECS, *approval.APPROVAL_TOOL_SPECS,
+         _tool_spec("finish", "Finish with one question or a brief reply.", FinishArgs)]
+TICKET_NAMES = {spec["function"]["name"] for spec in TICKET_TOOL_SPECS}
+
+
+@lru_cache(maxsize=1)
+def _prompt():
+    return PROMPT.read_text(encoding="utf-8")
+
+
+def _result(status, reply="", **details):
+    answer = mask_pii(reply).text
+    return {"status": status, "reply": answer, "answer": answer, "sources": [], **details}
+
+
+def _observation(call, result):
+    payload = json.dumps(asdict(result), ensure_ascii=False, default=str)
+    payload = payload.replace("<", "&lt;").replace(">", "&gt;")
+    return tool_result_message(call, f"<retrieved>{payload[:6000]}</retrieved>")
+
+
+def _fixed_topic(message, tenant):
+    route = ticket_assist.route_override(message, ticket_agent=True)
+    if route == ticket_assist.RouteOverride.SECURITY:
+        return "security_concern"
+    if route == ticket_assist.RouteOverride.BILLING:
+        return "payments_payouts" if tenant == "wix" else "billing_refund"
+    return None
+
+
+def _pending(result, topic=None):
+    return _result(
+        "pending_approval", "Review the proposed action and confirm if you want to proceed.",
+        pending_approval=result.data["approval"], topic_id=topic,
+    )
+
+
+def _duplicates(topic, message, context, approval_context):
+    result = run_tool("query_my_tickets", {
+        "topic_id": topic, "status": "open", "since_days": 14, "limit": 1,
+    }, context)
+    if not result.ok:
+        return _result("withheld", reason=result.error)
+    items = (result.data or {}).get("items", [])
+    if not items:
+        return None
+    proposal = approval.request_approval(
+        approval.ApprovalArgs(action="add_comment", ticket_id=UUID(items[0]["id"]), comment=message[:2000]),
+        approval_context,
+    )
+    if proposal.ok:
+        return _pending(proposal, topic)
+    return _result("duplicate", "You already have an open ticket for this topic.", topic_id=topic)
+
+
+def _request_approval(raw, context, approval_context, fixed_topic, message):
+    args = approval.ApprovalArgs.model_validate(raw)
+    if args.action == "submit_ticket":
+        if "submit_ticket" not in context.config.enabled_tools:
+            return ToolResult(False, error="tool unavailable"), None
+        if args.draft_id is None:
+            return ToolResult(False, error="draft required"), None
+        _, draft = tickets.load_draft(context.store, context.owner, args.draft_id)
+        topic = draft["topic_id"]
+        if fixed_topic and topic != fixed_topic:
+            return ToolResult(False, error="draft must use the fixed topic"), None
+        _, missing = tickets.validated_fields(
+            tickets.get_topic(topic, context.tenant_id), draft["fields"], tenant_id=context.tenant_id,
+        )
+        if missing:
+            return ToolResult(False, error="draft is incomplete"), None
+        duplicate = _duplicates(topic, message, context, approval_context)
+        if duplicate:
+            return ToolResult(True, data=duplicate), duplicate
+    result = approval.request_approval(args, approval_context)
+    return result, _pending(result, fixed_topic) if result.ok else None
+
+
+def run_ticket_agent(llm, message, context, research_summary=None):
+    started = time.monotonic()
+    unavailable = _ticket_enabled(context)
+    if unavailable:
+        return _result("withheld", unavailable.error, reason=unavailable.error)
+    if context.owner.tenant_id != context.tenant_id:
+        return _result("withheld", reason="owner or tenant mismatch")
+    try:
+        message = ticket_assist.masked_issue(message)
+    except HTTPException:
+        return _result("declined", "Please remove passwords, card numbers or keys and try again.")
+
+    fixed = _fixed_topic(message, context.tenant_id)
+    known_args = {"topic": message[:200]}
+    known = run_tool("check_known_issues", known_args, context)
+    sources = (known.data or {}).get("items", []) if known.ok else []
+    if sources:
+        return _result(
+            "known_issue", "I found a known issue that may help. You can still open a ticket.",
+            sources=[{key: item.get(key) for key in ("id", "title", "url", "source_path")}
+                     for item in sources],
+            topic_id=fixed,
+        )
+
+    thread_id = context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id)
+    approval_context = approval.ApprovalContext(
+        context.connection, context.store, context.owner, context.tenant_id, thread_id,
+    )
+    if fixed:
+        duplicate = _duplicates(fixed, message, context, approval_context)
+        if duplicate:
+            return duplicate
+    instructions = _prompt()
+    if fixed:
+        instructions += f"\nThe rules selected topic {fixed}. Use that topic for the draft."
+    known_call = ToolCall("initial-known-issues", "check_known_issues", known_args)
+    messages = [
+        {"role": "system", "content": instructions},
+        {"role": "user", "content": message},
+        {"role": "assistant", "content": None, "tool_calls": [known_call.as_api_call()]},
+        _observation(known_call, known),
+    ]
+    if research_summary:
+        handoff = ToolCall("research-handoff", "research_summary", {})
+        messages.extend([
+            {"role": "assistant", "content": None, "tool_calls": [handoff.as_api_call()]},
+            _observation(handoff, ToolResult(True, data=research_summary)),
+        ])
+
+    token_total = 0
+    for _ in range(MAX_STEPS):
+        remaining = MAX_SECONDS - (time.monotonic() - started)
+        if remaining <= 0:
+            return _result("withheld", reason="45 second wall time budget exceeded")
+        client = replace(llm, timeout=min(llm.timeout, 15, remaining)) if type(llm) is ChatLLM else llm
+        method = client.chat_with_tools
+        parameters = inspect.signature(method).parameters
+        estimate = (len(json.dumps(messages, default=str)) + len(json.dumps(SPECS))) // 4
+        max_tokens = min(400, MAX_TOKENS - token_total - estimate)
+        if max_tokens <= 0:
+            return _result("withheld", reason="16,000 token budget exceeded")
+        kwargs = {"max_tokens": max_tokens, "tool_choice": "required"}
+        if "temperature" in parameters:
+            kwargs["temperature"] = 0
+        if "timeout" in parameters:
+            kwargs["timeout"] = min(15, remaining)
+        try:
+            turn = method(messages.copy(), SPECS, **kwargs)
+        except (ChatServiceError, TimeoutError, OSError):
+            return _result("withheld", reason="model unavailable")
+        usage = (getattr(client, "usage", None) or {}).get("total_tokens")
+        token_total += usage if isinstance(usage, int) else estimate + max_tokens
+        messages.append(turn.assistant_message())
+        terminal = None
+        for index, call in enumerate(turn.tool_calls):
+            result = ToolResult(False, error="ignored")
+            if index == 0 and token_total <= MAX_TOKENS and time.monotonic() - started < MAX_SECONDS:
+                try:
+                    result, terminal = _handle_call(call, context, approval_context, fixed, message)
+                except (ValueError, TypeError):
+                    result = ToolResult(False, error="invalid arguments")
+                except HTTPException:
+                    result = ToolResult(False, error="draft unavailable")
+            messages.append(_observation(call, result))
+        if time.monotonic() - started >= MAX_SECONDS:
+            return _result("withheld", reason="45 second wall time budget exceeded")
+        if token_total > MAX_TOKENS:
+            return _result("withheld", reason="16,000 token budget exceeded")
+        if terminal is not None:
+            return terminal
+    return _result("withheld", reason="8 step limit reached")
+
+
+def _handle_call(call, context, approval_context, fixed, message):
+    if call.name == "finish":
+        args = FinishArgs.model_validate(call.arguments)
+        if args.status not in {"needs_info", "declined"}:
+            return ToolResult(False, error="status requires a verified tool result"), None
+        return ToolResult(True), _result(args.status, args.reply, topic_id=fixed)
+    if call.name == "request_approval":
+        return _request_approval(call.arguments, context, approval_context, fixed, message)
+    if call.name not in TICKET_NAMES:
+        return ToolResult(False, error="unknown tool"), None
+    raw = call.arguments
+    if call.name == "draft_ticket":
+        args = DraftTicketArgs.model_validate(raw)
+        topic = fixed or args.topic_id
+        if not fixed:
+            duplicate = _duplicates(topic, message, context, approval_context)
+            if duplicate:
+                return ToolResult(True, data=duplicate), duplicate
+        result = run_tool(call.name, {**raw, "topic_id": topic}, context)
+        question = (result.data or {}).get("next_question")
+        if result.ok and question:
+            return result, _result("needs_info", question["text"], topic_id=topic, draft=result.data)
+        return result, None
+    return run_tool(call.name, raw, context), None

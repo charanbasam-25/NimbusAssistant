@@ -66,6 +66,9 @@ BILLING_ISSUE = re.compile(
     re.IGNORECASE,
 )
 DEPLOY_TERM = r"\b(?:deploy\w*|rollout|release|startup|container)\b"
+PAYMENT_DISPUTE = re.compile(
+    r"\b(?:payment dispute|chargeback|unauthori[sz]ed (?:payment|charge))s?\b", re.IGNORECASE
+)
 FAILURE_TERM = r"\b(?:fail\w*|crash\w*|broken|stuck|error\w*|won['’]t start|50[0234])\b"
 DEPLOY_ISSUE = re.compile(
     rf"{DEPLOY_TERM}[^.!?;]{{0,60}}{FAILURE_TERM}|{FAILURE_TERM}[^.!?;]{{0,40}}{DEPLOY_TERM}",
@@ -154,7 +157,11 @@ def masked_issue(message):
     return EMAIL.sub("[EMAIL]", mask_pii(message).text)
 
 
-def route_override(issue):
+def route_override(issue, *, ticket_agent=False):
+    if ticket_agent:
+        for match in TAKEOVER.finditer(issue):
+            if not NON_INCIDENT.search(issue[:match.start()]):
+                return RouteOverride.SECURITY
     if BILLING_ISSUE.search(issue) and DEPLOY_ISSUE.search(issue):
         priorities = {
             RouteOverride.BILLING
@@ -168,6 +175,11 @@ def route_override(issue):
     for match in TAKEOVER.finditer(issue):
         if not NON_INCIDENT.search(issue[: match.start()]):
             return RouteOverride.SECURITY
+    if ticket_agent:
+        for pattern in (BILLING_ISSUE, PAYMENT_DISPUTE):
+            for match in pattern.finditer(issue):
+                if not NON_INCIDENT.search(issue[:match.start()]):
+                    return RouteOverride.BILLING
     return None
 
 

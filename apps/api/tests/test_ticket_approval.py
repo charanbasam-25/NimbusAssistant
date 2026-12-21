@@ -39,8 +39,10 @@ def test_request_approval_is_read_only_and_json_safe():
         spec["function"]["name"]
         for spec in (*tools.TOOL_SPECS, *tools.TICKET_TOOL_SPECS, *approval.APPROVAL_TOOL_SPECS)
     }
-    assert "request_approval" in names
-    assert names.isdisjoint({"submit_ticket", "add_comment", "close_my_ticket"})
+    assert names == {
+        "search_kb", "read_article", "check_known_issues", "lookup_catalog",
+        "get_my_tickets", "query_my_tickets", "draft_ticket", "request_approval",
+    }
 
 
 def test_resume_rejects_guest_wrong_prefix_and_invalid_expiry():
@@ -169,7 +171,11 @@ def test_comments_deduplicate_exact_text_and_recheck_owner():
         db.execute("UPDATE tickets SET owner_user_id = %s WHERE id = %s", (peer.owner.user_id, target))
         assert _resume(ctx, stale)["reason"] == "ticket not found"
         assert _comments(ctx, target) == [("Review",), ("Review ",)]
-        assert _comments(peer, target) == []
+        assert db.execute(
+            "SELECT attributes->>'owner_user_id' FROM events WHERE tenant_id = %s "
+            "AND event_type = 'ticket_comment' AND attributes->>'ticket_id' = %s ORDER BY id",
+            (ctx.tenant_id, str(target)),
+        ).fetchall() == [(str(ctx.owner.user_id),)] * 2
         assert _results(ctx) == 2
 
 
@@ -226,6 +232,11 @@ def test_concurrent_approvals_write_one_ticket_and_result():
         finally:
             if target is not None:
                 store.delete(tickets.draft_key(ctx.owner, target))
+                db.execute(
+                    "DELETE FROM events WHERE tenant_id = %s AND event_type = 'ticket_comment' "
+                    "AND attributes->>'owner_user_id' = %s AND attributes->>'ticket_id' = %s",
+                    (ctx.tenant_id, str(ctx.owner.user_id), str(target)),
+                )
             scope = (ctx.tenant_id, ctx.owner.user_id)
             db.execute("DELETE FROM ticket_approval_results WHERE tenant_id = %s AND owner_user_id = %s", scope)
             db.execute("DELETE FROM tickets WHERE tenant_id = %s AND owner_user_id = %s", scope)
