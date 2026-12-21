@@ -127,6 +127,11 @@ def _ids(items):
     return list(dict.fromkeys(output))
 
 
+def _source_paths(items):
+    return list(dict.fromkeys(str(item["source_path"]) for item in items or []
+                              if isinstance(item, dict) and item.get("source_path")))
+
+
 def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None) -> dict[str, Any]:
     from nimbus_api import main
     from nimbus_api.access import PERSONA_ACCESS
@@ -148,7 +153,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
 
     def retrieve(conn, query, persona, tenant_id, resolved):
         hits = main.answer_passages(conn, query, persona, tenant_id, resolved)
-        context_ids.extend(_ids(hits))
+        context_ids.extend(_source_paths(hits))
         return hits
 
     context = AnswerContext(case.question, {"region": "R1", "tenant_id": "wix"}, connection, tracked,
@@ -160,20 +165,45 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
         result = state.get("result") or {}
         answer = str(result.get("answer") or "")
         sources = result.get("sources") or []
-        cited = _ids(sources)
+        cited = _source_paths(sources)
         status = result.get("status")
         if mode == "direct":
             status = status or {"valid_numbers": "answered", "abstained": "abstained"}.get(
                 result.get("citation_status"), "withheld"
             )
+        reason = result.get("reason") or ("request declined" if status == "withheld" else None)
         if mode == "agentic":
-            evidence = cited
+            evidence_sources = result.get("evidence_sources") or []
+            evidence = _source_paths(evidence_sources)
+            evidence_doc_ids = [str(item) for item in result.get("evidence_ids", [])]
+            path_by_id = {str(item.get("id")): str(item.get("source_path") or "")
+                          for item in evidence_sources if isinstance(item, dict)}
+            missing_ids = [item for item in evidence_doc_ids if not path_by_id.get(item)]
+            cited_doc_ids = [str(item.get("id")) for item in sources if isinstance(item, dict) and item.get("id")]
+            cited_doc_ids.extend(str(item) for item in result.get("cited_document_ids", [])
+                                 if str(item) not in cited_doc_ids)
+            missing_ids.extend(item for item in cited_doc_ids if not path_by_id.get(item))
+            if missing_ids:
+                rows = connection.execute(
+                    "SELECT id::text, source_path FROM documents WHERE tenant_id = %s AND id = ANY(%s::uuid[])",
+                    ("wix", list(dict.fromkeys(missing_ids))),
+                ).fetchall()
+                path_by_id = {str(doc_id): str(source_path) for doc_id, source_path in rows}
+                for doc_id, source_path in path_by_id.items():
+                    if doc_id in evidence_doc_ids:
+                        evidence.append(source_path)
+                    if doc_id in cited_doc_ids:
+                        cited.append(source_path)
+            evidence = list(dict.fromkeys(evidence))
+            cited = list(dict.fromkeys(cited))
         else:
             evidence = context_ids
         return {
             "id": case.id, "mode": mode, "status": status or "error",
             "intent": state.get("intent"), "answer": answer, "cited_ids": cited,
             "gold_ids": list(case.gold_ids), "evidence_ids": evidence, "context_ids": context_ids,
+            "reason": reason,
+            "cited_document_ids": result.get("cited_document_ids", []),
             "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
             "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
             "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
@@ -182,6 +212,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
     except Exception as error:
         return {"id": case.id, "mode": mode, "status": "error", "intent": None, "answer": "",
                 "cited_ids": [], "gold_ids": list(case.gold_ids), "evidence_ids": [], "context_ids": context_ids,
+                "reason": type(error).__name__,
                 "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
                 "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
                 "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,

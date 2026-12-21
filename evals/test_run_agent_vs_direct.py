@@ -73,9 +73,53 @@ def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
     monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
     monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(
-        True, {"items": [{"id": article_id, "title": "Guide", "url": "https://example.test"}]}, evidence_ids=[article_id]))
+        True, {"items": [{"id": article_id, "source_path": "wix-article-hash", "title": "Guide", "url": "https://example.test"}]}, evidence_ids=[article_id]))
     llm = FakeToolLLM([ToolTurn(None, (ToolCall("s", "search_kb", {"query": "question"}),)),
                        ToolTurn(None, (ToolCall("f", "finish", {"answer": "Guide answer", "citations": [article_id], "answer_found": True}),))])
-    row = runner.execute_case(runner.Case("case", "question", (article_id,), True), "agentic",
+    row = runner.execute_case(runner.Case("case", "question", ("wix-article-hash",), True), "agentic",
                               connection=object(), llm=llm, router_llm=FakeLLM("unused"))
-    assert row["status"] == "answered" and row["cited_ids"] == [article_id]
+    assert row["status"] == "answered" and row["cited_ids"] == ["wix-article-hash"]
+    summary = runner.summarize([row], "agentic")
+    assert summary["any_gold_cited"] == 1.0
+    assert summary["gold_in_evidence"] == 1.0
+
+
+def test_agentic_withheld_row_keeps_reason(monkeypatch):
+    from types import SimpleNamespace
+    from nimbus_api.agent import graph
+    from nimbus_api.llm import FakeLLM
+
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "withheld", "answer": "", "sources": [],
+        "answer_found": False, "reason": "step budget reached", "evidence_ids": [], "evidence_sources": []})
+    row = runner.execute_case(runner.Case("case", "question", (), True), "agentic",
+                              connection=object(), llm=FakeLLM("unused"), router_llm=FakeLLM("unused"))
+    assert row["status"] == "withheld"
+    assert row["reason"] == "step budget reached"
+
+
+def test_agentic_source_paths_fall_back_to_one_scoped_lookup(monkeypatch):
+    from types import SimpleNamespace
+    from nimbus_api.agent import graph
+    from nimbus_api.llm import FakeLLM
+
+    article_id = "00000000-0000-0000-0000-000000000001"
+    class Connection:
+        def execute(self, sql, params):
+            assert "tenant_id = %s" in sql and params[0] == "wix"
+            self.params = params
+            return self
+        def fetchall(self):
+            return [(article_id, "source-path-hash")]
+
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "answered", "answer": "ok",
+        "sources": [{"id": article_id}], "answer_found": True, "reason": None,
+        "evidence_ids": [article_id], "evidence_sources": [{"id": article_id, "source_path": ""}],
+        "cited_document_ids": [article_id]})
+    row = runner.execute_case(runner.Case("case", "question", ("source-path-hash",), True), "agentic",
+                              connection=Connection(), llm=FakeLLM("unused"), router_llm=FakeLLM("unused"))
+    assert row["cited_ids"] == ["source-path-hash"]
+    assert row["evidence_ids"] == ["source-path-hash"]

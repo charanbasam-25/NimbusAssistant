@@ -47,9 +47,14 @@ FINISH_SPEC = {
 
 
 def _result(status: str, answer: str = "", sources: list[dict[str, str]] | None = None,
-            answer_found: bool = False, reason: str | None = None) -> dict[str, Any]:
+            answer_found: bool = False, reason: str | None = None,
+            evidence_ids: list[str] | None = None,
+            evidence_sources: list[dict[str, str]] | None = None,
+            cited_document_ids: list[str] | None = None) -> dict[str, Any]:
     return {"status": status, "answer": answer, "sources": sources or [],
-            "answer_found": answer_found, "reason": reason}
+            "answer_found": answer_found, "reason": reason,
+            "evidence_ids": evidence_ids or [], "evidence_sources": evidence_sources or [],
+            "cited_document_ids": cited_document_ids or []}
 
 
 def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
@@ -61,9 +66,15 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
     started = time.monotonic()
     corrected = False
     tools = [*TOOL_SPECS, FINISH_SPEC]
+
+    def output(status, answer="", sources=None, answer_found=False, reason=None):
+        return _result(status, answer, sources, answer_found, reason,
+                       sorted(evidence_ids), [metadata[item] for item in sorted(evidence_ids) if item in metadata],
+                       [item["id"] for item in sources or [] if item.get("id")])
+
     for _ in range(MAX_STEPS):
         if time.monotonic() - started >= MAX_SECONDS:
-            return _result("withheld", reason="30 second wall time budget exceeded")
+            return output("withheld", reason="30 second wall time budget exceeded")
         try:
             method = llm.chat_with_tools
             parameters = inspect.signature(method).parameters
@@ -76,14 +87,14 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 llm.timeout = 15
             turn = method(messages, tools, **kwargs)
         except (ChatServiceError, TimeoutError, OSError):
-            return _result("withheld", reason="model unavailable")
+            return output("withheld", reason="model unavailable")
         usage = getattr(llm, "usage", {}) or {}
         if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
             token_total += usage["total_tokens"]
         else:
             token_total += sum(len(str(message.get("content") or "")) for message in messages) // 4
         if token_total > MAX_TOKENS:
-            return _result("withheld", reason="12,000 token budget exceeded")
+            return output("withheld", reason="12,000 token budget exceeded")
         messages.append(turn.assistant_message())
         rejected_finish = False
         finish_seen = False
@@ -120,24 +131,31 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 if not args["answer_found"]:
                     terminal_result = _result("abstained", answer=mask_pii(args["answer"]).text, answer_found=False)
                 else:
-                    terminal_result = _result("answered", mask_pii(args["answer"]).text, [metadata[c] for c in dict.fromkeys(cites)], True)
+                    terminal_result = _result("answered", mask_pii(args["answer"]).text,
+                                              [{**metadata[c], "source_path": metadata[c].get("source_path", "")}
+                                               for c in dict.fromkeys(cites)], True)
                 continue
             result: ToolResult = run_tool(call.name, call.arguments, context)
             if result.ok:
                 evidence_ids.update(result.evidence_ids)
             data = result.data or {}
-            if call.name == "search_kb" and result.ok:
+            if call.name in {"search_kb", "check_known_issues"} and result.ok:
                 for item in data.get("items", []):
                     if isinstance(item, dict) and isinstance(item.get("id"), str):
-                        metadata[item["id"]] = {"id": item["id"], "title": str(item.get("title") or ""), "url": str(item.get("url") or "")}
+                        metadata[item["id"]] = {"id": item["id"], "source_path": str(item.get("source_path") or ""),
+                                                 "title": str(item.get("title") or ""), "url": str(item.get("url") or "")}
             if call.name == "read_article" and result.ok:
                 for article_id in result.evidence_ids:
-                    metadata[article_id] = {"id": article_id, "title": str(data.get("title") or ""), "url": str(data.get("url") or "")}
+                    metadata[article_id] = {"id": article_id, "source_path": str(data.get("source_path") or ""),
+                                            "title": str(data.get("title") or ""), "url": str(data.get("url") or "")}
+            if call.name == "read_article" and result.ok:
+                result.data.setdefault("id", str(call.arguments.get("article_id", "")))
             payload = json.dumps({"ok": result.ok, "data": result.data, "error": result.error,
                                   "evidence_ids": result.evidence_ids}, ensure_ascii=False).replace("<", "&lt;").replace(">", "&gt;")
             messages.append(tool_result_message(call, f"<retrieved>{payload[:6000]}</retrieved>"))
         if terminal_result is not None:
-            return terminal_result
+            return output(terminal_result["status"], terminal_result["answer"], terminal_result["sources"],
+                          terminal_result["answer_found"], terminal_result["reason"])
         if rejected_finish:
             continue
-    return _result("withheld", reason="6 step limit reached")
+    return output("withheld", reason="6 step limit reached")

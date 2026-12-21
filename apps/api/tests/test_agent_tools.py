@@ -46,6 +46,7 @@ class FakeConnection:
 def hit(document_id, content="snippet", *, title="Title", score=0.5, url="https://example.test"):
     return {
         "document_id": str(document_id),
+        "source_path": f"path-{document_id}",
         "content": content,
         "title": title,
         "source_url": url,
@@ -80,7 +81,7 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
         return [hit(other, "wrong"), hit(wanted, "w" * 400)]
 
     monkeypatch.setattr(tools, "rank_answer_candidates", fake_rank)
-    db = FakeConnection([(str(wanted), "known_issue"), (str(other), "article")])
+    db = FakeConnection([(str(wanted), "source-wanted", "known_issue"), (str(other), "source-other", "article")])
     result = tools.run_tool(
         "search_kb", {"query": "booking", "article_type": "known_issue", "limit": 1}, context(db)
     )
@@ -88,6 +89,7 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
     assert result.data["items"] == [
         {
             "id": str(wanted),
+            "source_path": "source-wanted",
             "title": "Title",
             "url": "https://example.test",
             "article_type": "known_issue",
@@ -96,6 +98,7 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
         }
     ]
     assert result.evidence_ids == [str(wanted)]
+    assert result.data["items"][0]["source_path"] == "source-wanted"
     assert observed_depth == [100]
 
 
@@ -110,7 +113,7 @@ def test_search_kb_database_error_is_generic(monkeypatch):
 def test_tool_database_error_does_not_break_next_tool_call(monkeypatch):
     article_id = uuid4()
     db = FakeConnection(
-        [("A", "https://example.test", "article", 0, "content")], error=RuntimeError("db down")
+        [("A", "https://example.test", "article", "path-a", 0, "content")], error=RuntimeError("db down")
     )
     monkeypatch.setattr(tools, "rank_answer_candidates", lambda *args: [hit(uuid4())])
     ctx = context(db)
@@ -122,10 +125,11 @@ def test_tool_database_error_does_not_break_next_tool_call(monkeypatch):
 
 def test_read_article_caps_text_and_applies_tenant_persona_scope():
     article_id = uuid4()
-    db = FakeConnection([("A", "https://example.test", "article", 0, "z" * 5000),
-                         ("A", "https://example.test", "article", 1, "y" * 5000)])
+    db = FakeConnection([("A", "https://example.test", "article", "path-a", 0, "z" * 5000),
+                         ("A", "https://example.test", "article", "path-a", 1, "y" * 5000)])
     result = tools.read_article(tools.ReadArticleArgs(article_id=article_id), context(db))
     assert len(result.data["text"]) == 8000
+    assert result.data["source_path"] == "path-a"
     assert "d.tenant_id = %s" in db.query
     assert "d.region = ANY" in db.query
     assert "NOT c.flagged" in db.query

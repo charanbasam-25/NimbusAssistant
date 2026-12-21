@@ -17,7 +17,7 @@
   "completion_tokens": 243,
   "total_tokens": 2024,
   "estimated_usd": 0.0,
-  "p50_latency_ms": 1104.0119169992977,
-  "p95_latency_ms": 1300.391791999573
+  "p50_latency_ms": 1099.3890000027022,
+  "p95_latency_ms": 1294.4857080001384
 }
 ```

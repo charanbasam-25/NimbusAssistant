@@ -66,11 +66,12 @@ def search_kb(args: SearchKbArgs, context: ToolContext) -> ToolResult:
             if not ids:
                 return ToolResult(ok=True, data={"items": []})
             rows = context.connection.execute(
-                "SELECT id::text, metadata->>'article_type' FROM documents "
+                "SELECT id::text, source_path, metadata->>'article_type' FROM documents "
                 "WHERE tenant_id = %s AND id = ANY(%s::uuid[])",
                 (context.tenant_id, ids),
             ).fetchall()
-            types = {str(row[0]): row[1] for row in rows}
+            paths = {str(row[0]): row[1] for row in rows}
+            types = {str(row[0]): row[2] for row in rows}
             items = []
             seen = set()
             for hit in hits:
@@ -82,6 +83,7 @@ def search_kb(args: SearchKbArgs, context: ToolContext) -> ToolResult:
                 items.append(
                     {
                         "id": document_id,
+                        "source_path": paths.get(document_id) or hit.get("source_path") or "",
                         "title": hit.get("title") or "",
                         "url": hit.get("source_url") or "",
                         "article_type": article_type,
@@ -102,7 +104,7 @@ def read_article(args: ReadArticleArgs, context: ToolContext) -> ToolResult:
         with context.connection.transaction():
             audiences, regions = PERSONA_ACCESS[context.persona]
             rows = context.connection.execute(
-                """SELECT d.title, d.source_url, d.metadata->>'article_type', c.ordinal, c.content
+                """SELECT d.title, d.source_url, d.metadata->>'article_type', d.source_path, c.ordinal, c.content
                    FROM documents d JOIN chunks c
                      ON c.document_id = d.id AND c.tenant_id = d.tenant_id
                    WHERE d.id = %s AND d.tenant_id = %s
@@ -113,19 +115,19 @@ def read_article(args: ReadArticleArgs, context: ToolContext) -> ToolResult:
             ).fetchall()
             if not rows:
                 return ToolResult(ok=False, error="not found")
-            title, url, article_type = rows[0][:3]
+            title, url, article_type, source_path = rows[0][:4]
             remaining = 8000
             chunks = []
             for row in rows:
                 if remaining <= 0:
                     break
-                text = row[4][:remaining]
+                text = row[5][:remaining]
                 chunks.append(text)
                 remaining -= len(text)
             article_text = "\n".join(chunks)[:8000]
             return ToolResult(
                 ok=True,
-                data={"title": title, "url": url, "article_type": article_type, "text": article_text},
+                data={"id": str(args.article_id), "source_path": source_path, "title": title, "url": url, "article_type": article_type, "text": article_text},
                 evidence_ids=[str(args.article_id)],
             )
     except Exception as error:
