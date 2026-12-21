@@ -47,6 +47,26 @@ def test_router_masks_pii_and_keeps_first_turn_verbatim():
     assert "owner@example.test" not in str(llm.messages)
 
 
+def test_product_name_reaches_router_prompt_and_billing_routes_how_to():
+    class RecordingLLM(FakeLLM):
+        def chat(self, messages, **kwargs):
+            self.messages = messages
+            return self.reply
+
+    llm = RecordingLLM(reply(query="How do I update billing?"))
+    decision = route_query(llm, "How do I update billing?", product_name="Wix")
+    assert decision.intent == "how_to"
+    assert "You route questions for Wix support." in llm.messages[0]["content"]
+
+
+def test_explicit_open_ticket_routes_to_create_ticket():
+    decision = route_query(
+        FakeLLM(reply(intent="create_ticket", query="Please open a ticket")),
+        "Please open a ticket",
+    )
+    assert decision.intent == "create_ticket"
+
+
 def test_hosted_reply_shape_with_nullable_clarification_is_valid():
     raw = '{"intent":"how_to","needs_clarification":false,"clarification_question":null,"standalone_query":"How do I connect my domain to Wix?","decline_reason":null}'
     decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")

@@ -93,8 +93,8 @@ ROUTER_RESPONSE_FORMAT = {
 
 
 @lru_cache(maxsize=1)
-def router_prompt() -> str:
-    return PROMPT.read_text(encoding="utf-8")
+def router_prompt(product_name: str = "the product") -> str:
+    return f"You route questions for {product_name} support.\n\n" + PROMPT.read_text(encoding="utf-8")
 
 
 def _checked_text(text: str, *, min_length: int = 3) -> str:
@@ -105,7 +105,7 @@ def _checked_text(text: str, *, min_length: int = 3) -> str:
     return mask_pii(text).text
 
 
-def route_query(llm, query: str, history: list[dict[str, str]] | None = None) -> RouterDecision:
+def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *, product_name: str = "the product") -> RouterDecision:
     """Return a typed route from a masked query and bounded conversation history."""
     masked = _checked_text(query)
     recent = []
@@ -132,7 +132,7 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
             standalone_query=masked,
         )
     messages = [
-        {"role": "system", "content": router_prompt()},
+        {"role": "system", "content": router_prompt(product_name)},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
     try:

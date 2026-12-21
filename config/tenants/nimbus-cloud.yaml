@@ -1,3 +1,4 @@
+product_name: Nimbus Cloud
 retrieval:
   search_mode: keyword
   answer_mode: dense

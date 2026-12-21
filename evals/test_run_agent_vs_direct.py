@@ -61,6 +61,26 @@ def test_execute_case_uses_fake_llm_and_fake_retrieval(monkeypatch):
     row = runner.execute_case(case, "direct", connection=object(), llm=FakeLLM("Open the guide [1]."))
     assert row["id"] == "case" and row["status"] == "answered"
     assert row["context_ids"] == ["article-1"]
+    assert row["cited_ids"] == ["article-1"]
+
+
+def test_direct_citations_follow_answer_numbers_and_abstention(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.llm import FakeLLM
+
+    hits = [
+        {"chunk_id": "c1", "source_path": "article-1", "source_url": "https://example.test/1", "heading": "One", "content": "First fact.", "score": 1.0},
+        {"chunk_id": "c2", "source_path": "article-2", "source_url": "https://example.test/2", "heading": "Two", "content": "Second fact.", "score": 0.9},
+    ]
+    monkeypatch.setattr(main, "answer_passages", lambda *args: hits)
+    cited = runner.execute_case(runner.Case("cited", "question", (), True), "direct",
+                                connection=object(), llm=FakeLLM("Second fact [2]."))
+    assert cited["cited_ids"] == ["article-2"]
+    assert cited["context_ids"] == ["article-1", "article-2"]
+    abstained = runner.execute_case(runner.Case("abstained", "question", (), False), "direct",
+                                    connection=object(), llm=FakeLLM("I couldn't find enough information in the retrieved documentation."))
+    assert abstained["status"] == "abstained"
+    assert abstained["cited_ids"] == []
 
 
 def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
@@ -70,7 +90,7 @@ def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
     from nimbus_api.llm import FakeLLM, FakeToolLLM, ToolCall, ToolTurn
 
     article_id = "article-1"
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
     monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(
         True, {"items": [{"id": article_id, "source_path": "wix-article-hash", "title": "Guide", "url": "https://example.test"}]}, evidence_ids=[article_id]))
@@ -89,7 +109,7 @@ def test_agentic_withheld_row_keeps_reason(monkeypatch):
     from nimbus_api.agent import graph
     from nimbus_api.llm import FakeLLM
 
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "withheld", "answer": "", "sources": [],
         "answer_found": False, "reason": "step budget reached", "evidence_ids": [], "evidence_sources": []})
@@ -97,6 +117,22 @@ def test_agentic_withheld_row_keeps_reason(monkeypatch):
                               connection=object(), llm=FakeLLM("unused"), router_llm=FakeLLM("unused"))
     assert row["status"] == "withheld"
     assert row["reason"] == "step budget reached"
+
+
+def test_skip_router_bypasses_routing(monkeypatch):
+    from nimbus_api.agent import graph, research
+    from nimbus_api.agent.tools import ToolResult
+    from nimbus_api.llm import FakeLLM, FakeToolLLM, ToolCall, ToolTurn
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("router should be skipped")
+
+    monkeypatch.setattr(graph, "route_query", unexpected)
+    monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(True, {"items": []}, evidence_ids=[]))
+    llm = FakeToolLLM([ToolTurn(None, (ToolCall("f", "finish", {"answer": "No match", "citations": [], "answer_found": False}),))])
+    row = runner.execute_case(runner.Case("case", "question", (), True), "agentic",
+                              connection=object(), llm=llm, skip_router=True)
+    assert row["status"] in {"answered", "abstained", "withheld"}
 
 
 def test_agentic_source_paths_fall_back_to_one_scoped_lookup(monkeypatch):
@@ -113,7 +149,7 @@ def test_agentic_source_paths_fall_back_to_one_scoped_lookup(monkeypatch):
         def fetchall(self):
             return [(article_id, "source-path-hash")]
 
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "answered", "answer": "ok",
         "sources": [{"id": article_id}], "answer_found": True, "reason": None,

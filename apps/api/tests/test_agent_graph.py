@@ -138,7 +138,7 @@ def _agent_context(claims=None, llm=None):
     ("feature_request", "Please use the ticket form at /tickets/new."),
 ])
 def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent=intent, clarification_question=None, standalone_query="unused"))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == expected
@@ -146,7 +146,7 @@ def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
 
 
 def test_agentic_clarification_returns_question(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=True, intent="how_to", clarification_question="Which page?", standalone_query="unused"))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == "Which page?"
@@ -156,7 +156,7 @@ def test_agentic_clarification_returns_question(monkeypatch):
 def test_agentic_research_result_and_gate_scope(monkeypatch):
     claims = {"region": "R2", "tenant_id": "nimbus-cloud"}
     observed = []
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="router query"))
 
     def research(llm, query, tool_context):
@@ -171,7 +171,7 @@ def test_agentic_research_result_and_gate_scope(monkeypatch):
 
 
 def test_agentic_troubleshoot_reaches_research(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="troubleshoot", clarification_question=None, standalone_query="unused"))
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "", "sources": [], "answer_found": False, "reason": None})
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
@@ -179,7 +179,7 @@ def test_agentic_troubleshoot_reaches_research(monkeypatch):
 
 
 def test_agentic_clarification_none_uses_default(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=True, intent="how_to", clarification_question=None, standalone_query="unused"))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == "Could you share a bit more detail?"
@@ -188,12 +188,12 @@ def test_agentic_clarification_none_uses_default(monkeypatch):
 def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
     seen = []
     router_llm = object()
-    monkeypatch.setattr(graph, "route_query", lambda llm, query: (seen.append(llm) or SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda llm, query, *, product_name: (seen.append((llm, product_name)) or SimpleNamespace(
         needs_clarification=False, intent="ticket_status", clarification_question=None, standalone_query=query)))
     base = _agent_context()
     context = graph.AnswerContext(**{**base.__dict__, "router_llm": router_llm})
     graph.AGENTIC_GRAPH.invoke({}, context=context)
-    assert seen == [router_llm]
+    assert seen == [(router_llm, "Nimbus Cloud")]
     monkeypatch.setattr(graph, "route_query", lambda *args: (_ for _ in ()).throw(ValueError("sensitive details")))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "withheld"
@@ -201,7 +201,7 @@ def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
 
 
 def test_agentic_research_exception_fails_closed(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="q"))
     monkeypatch.setattr(graph, "run_research", lambda *args: (_ for _ in ()).throw(RuntimeError("sensitive")))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())

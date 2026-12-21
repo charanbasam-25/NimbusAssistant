@@ -63,6 +63,7 @@ class PromptSettings(ConfigModel):
 
 
 class TenantConfig(ConfigModel):
+    product_name: str
     retrieval: RetrievalSettings
     prompts: PromptSettings
     ticket_catalog: str | None

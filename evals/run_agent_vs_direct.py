@@ -132,10 +132,11 @@ def _source_paths(items):
                               if isinstance(item, dict) and item.get("source_path")))
 
 
-def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None) -> dict[str, Any]:
+def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None, skip_router=False) -> dict[str, Any]:
     from nimbus_api import main
     from nimbus_api.access import PERSONA_ACCESS
     from nimbus_api.agent.graph import AGENTIC_GRAPH, DIRECT_GRAPH, AnswerContext
+    from nimbus_api.answers import citation_references
     from nimbus_api.config import load_tenant_config
     from nimbus_api.pii import mask_pii
 
@@ -161,7 +162,20 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
                             router_llm=router_tracked)
     started = perf_counter()
     try:
-        state = (DIRECT_GRAPH if mode == "direct" else AGENTIC_GRAPH).invoke({}, context=context)
+        if mode == "agentic" and skip_router:
+            from types import SimpleNamespace
+            from nimbus_api.agent import graph as agent_graph
+            original_route_query = agent_graph.route_query
+            agent_graph.route_query = lambda *args, **kwargs: SimpleNamespace(
+                needs_clarification=False, intent="how_to", clarification_question=None,
+                standalone_query=args[1],
+            )
+            try:
+                state = AGENTIC_GRAPH.invoke({}, context=context)
+            finally:
+                agent_graph.route_query = original_route_query
+        else:
+            state = (DIRECT_GRAPH if mode == "direct" else AGENTIC_GRAPH).invoke({}, context=context)
         result = state.get("result") or {}
         answer = str(result.get("answer") or "")
         sources = result.get("sources") or []
@@ -171,6 +185,12 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             status = status or {"valid_numbers": "answered", "abstained": "abstained"}.get(
                 result.get("citation_status"), "withheld"
             )
+            references = citation_references(answer) if status == "answered" else set()
+            cited = list(dict.fromkeys(
+                str(source["source_path"])
+                for source in sources
+                if str(source.get("number")) in references and source.get("source_path")
+            ))
         reason = result.get("reason") or ("request declined" if status == "withheld" else None)
         if mode == "agentic":
             evidence_sources = result.get("evidence_sources") or []
@@ -255,15 +275,34 @@ def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute
 
 def main_cli(argv=None):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--router-only", action="store_true", help="route the holdout questions and print intent counts")
     parser.add_argument("--cohort", choices=("simulated", "holdout-v2"), default="simulated")
     parser.add_argument("--mode", choices=("direct", "agentic", "both"), default="both")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--skip-router", action="store_true", help="send agentic cases directly to research")
     parser.add_argument("--prompt-rate", type=float, default=0.0)
     parser.add_argument("--completion-rate", type=float, default=0.0)
     args = parser.parse_args(argv)
     cases = load_cohort(args.cohort)
+    if args.router_only:
+        from collections import Counter
+        from nimbus_api.agent.router import route_query
+        from nimbus_api.llm import ChatLLM
+        router_llm = ChatLLM.from_env()
+        router_llm.model = os.getenv("ROUTER_MODEL", router_llm.model)
+        counts = Counter()
+        other = []
+        for case in cases:
+            decision = route_query(router_llm, case.question, product_name="Wix")
+            counts[decision.intent] += 1
+            if decision.intent not in {"how_to", "troubleshoot"}:
+                other.append((case.id, decision.intent))
+        print(f"total: {len(cases)}")
+        print(f"intent_counts: {dict(sorted(counts.items()))}")
+        print(f"other: {other}")
+        return
     if args.limit is not None:
         cases = cases[:args.limit]
     modes = ["direct", "agentic"] if args.mode == "both" else [args.mode]
@@ -272,7 +311,8 @@ def main_cli(argv=None):
     llm = ChatLLM.from_env()
     router_llm = ChatLLM.from_env()
     router_llm.model = os.getenv("ROUTER_MODEL", llm.model)
-    execute = lambda case, mode: execute_case(case, mode, llm=llm, router_llm=router_llm)
+    execute = lambda case, mode: execute_case(case, mode, llm=llm, router_llm=router_llm,
+                                               skip_router=args.skip_router)
     run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.prompt_rate,
         completion_rate=args.completion_rate, cohort=args.cohort)
 

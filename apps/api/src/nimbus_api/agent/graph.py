@@ -106,7 +106,12 @@ def build_direct_graph(*, checkpointer=None):
 def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     try:
         context = runtime.context
-        decision = route_query(context.router_llm or context.llm, state["query"])
+        config = context.resolve_config(state["tenant_id"])
+        decision = route_query(
+            context.router_llm or context.llm,
+            state["query"],
+            product_name=config.product_name,
+        )
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
         result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
         return {"intent": intent, "query": decision.standalone_query, "result": result}
