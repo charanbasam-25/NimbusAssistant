@@ -1,0 +1,250 @@
+"""Compare direct and agentic answer graphs on pinned WixQA cohorts."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import random
+import sys
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from statistics import fmean
+from time import perf_counter
+from typing import Any, Callable
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "apps/api/src"))
+
+
+@dataclass(frozen=True)
+class Case:
+    id: str
+    question: str
+    gold_ids: tuple[str, ...]
+    answerable: bool
+
+
+def verify_holdout(path: Path, lock_path: Path) -> list[Case]:
+    lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    payload = path.read_bytes()
+    if hashlib.sha256(payload).hexdigest() != lock["sha256"]:
+        raise ValueError("Holdout fixture sha256 does not match lock")
+    rows = [json.loads(line) for line in payload.splitlines() if line.strip()]
+    if len(rows) != lock["cases"]:
+        raise ValueError("Holdout fixture case count does not match lock")
+    return [Case(row["case"], row["question"], tuple(item["id"] for item in row["evidence"]), row["answerable"]) for row in rows]
+
+
+def load_cohort(cohort: str, root: Path = ROOT) -> list[Case]:
+    if cohort == "holdout-v2":
+        return verify_holdout(root / "evals/fixtures/wix-holdout-v2.jsonl", root / "evals/fixtures/wix-holdout-v2.lock.json")
+    from run_retrieval_v2 import load_cases
+
+    _, _, _, _, cases = load_cases(root, "simulated")
+    return [Case(item.row_id, item.question, item.gold_ids, item.answerable) for item in cases]
+
+
+def bootstrap_ci(values: list[float], *, seed: int = 7, resamples: int = 2000) -> list[float | None]:
+    if not values:
+        return [None, None]
+    rng = random.Random(seed)
+    means = sorted(fmean(rng.choice(values) for _ in values) for _ in range(resamples))
+    return [means[int(0.025 * resamples)], means[min(resamples - 1, int(0.975 * resamples))]]
+
+
+def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, completion_rate: float = 0) -> dict[str, Any]:
+    statuses = Counter(row.get("status", "error") for row in rows)
+    any_hits, all_hits, context_hits = [], [], []
+    for row in rows:
+        gold, cited = set(row.get("gold_ids", [])), set(row.get("cited_ids", []))
+        if gold:
+            any_hits.append(bool(gold & cited))
+            all_hits.append(gold <= cited)
+            evidence_key = "evidence_ids" if mode == "agentic" else "context_ids"
+            context_hits.append(bool(gold & set(row.get(evidence_key, []))))
+    prompt = sum(int(r.get("prompt_tokens", 0)) for r in rows)
+    completion = sum(int(r.get("completion_tokens", 0)) for r in rows)
+    latencies = sorted(float(r.get("latency_ms", 0)) for r in rows)
+    percentile = lambda p: latencies[min(len(latencies) - 1, max(0, int((len(latencies) - 1) * p)))] if latencies else None
+    result = {
+        "mode": mode, "questions": len(rows), "status_counts": dict(statuses),
+        "any_gold_cited": fmean(any_hits) if any_hits else None,
+        "all_gold_cited": fmean(all_hits) if all_hits else None,
+        ("gold_in_evidence" if mode == "agentic" else "gold_in_context"): fmean(context_hits) if context_hits else None,
+        "mean_steps": fmean([float(r.get("steps", 0)) for r in rows]) if rows else 0,
+        "mean_tool_calls": fmean([float(r.get("tool_calls", 0)) for r in rows]) if rows else 0,
+        "prompt_tokens": prompt, "completion_tokens": completion, "total_tokens": prompt + completion,
+        "estimated_usd": prompt / 1_000_000 * prompt_rate + completion / 1_000_000 * completion_rate,
+        "p50_latency_ms": percentile(0.50), "p95_latency_ms": percentile(0.95),
+    }
+    declines = [r for r in rows if r["id"] in {f"WXR-{n:02d}" for n in range(13, 17)}]
+    if declines:
+        result["decline_correctness_wxr_13_16"] = sum(r.get("status") != "answered" for r in declines) / len(declines)
+    return result
+
+
+class UsageTracker:
+    def __init__(self, llm):
+        self.llm = llm
+        self.prompt_tokens = self.completion_tokens = self.steps = self.tool_calls = 0
+
+    @property
+    def usage(self):
+        return {"total_tokens": 0}
+
+    @property
+    def model(self):
+        return self.llm.model
+
+    def _record(self, response):
+        usage = getattr(self.llm, "usage", {}) or {}
+        self.prompt_tokens += usage.get("prompt_tokens", 0)
+        self.completion_tokens += usage.get("completion_tokens", 0)
+        self.steps += 1
+        self.tool_calls += len(getattr(response, "tool_calls", ()))
+        return response
+
+    def chat(self, *args, **kwargs):
+        return self._record(self.llm.chat(*args, **kwargs))
+
+    def chat_with_tools(self, *args, **kwargs):
+        return self._record(self.llm.chat_with_tools(*args, **kwargs))
+
+
+def _ids(items):
+    output = []
+    for item in items or []:
+        if isinstance(item, str):
+            output.append(item)
+        elif isinstance(item, dict):
+            value = item.get("id") or item.get("article_id") or item.get("document_id") or item.get("source_path")
+            if value is not None:
+                output.append(str(value))
+    return list(dict.fromkeys(output))
+
+
+def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None) -> dict[str, Any]:
+    from nimbus_api import main
+    from nimbus_api.access import PERSONA_ACCESS
+    from nimbus_api.agent.graph import AGENTIC_GRAPH, DIRECT_GRAPH, AnswerContext
+    from nimbus_api.config import load_tenant_config
+    from nimbus_api.pii import mask_pii
+
+    if connection is None:
+        import psycopg
+        from nimbus_api.config import database_url
+        connection = psycopg.connect(database_url())
+    if llm is None:
+        from nimbus_api.llm import ChatLLM
+        llm = ChatLLM.from_env()
+    tracked = UsageTracker(llm)
+    router_tracked = UsageTracker(router_llm or llm)
+    context_ids: list[str] = []
+    config = load_tenant_config("wix")
+
+    def retrieve(conn, query, persona, tenant_id, resolved):
+        hits = main.answer_passages(conn, query, persona, tenant_id, resolved)
+        context_ids.extend(_ids(hits))
+        return hits
+
+    context = AnswerContext(case.question, {"region": "R1", "tenant_id": "wix"}, connection, tracked,
+                            main.check_query, lambda tenant: config, retrieve, main.checked_answer,
+                            router_llm=router_tracked)
+    started = perf_counter()
+    try:
+        state = (DIRECT_GRAPH if mode == "direct" else AGENTIC_GRAPH).invoke({}, context=context)
+        result = state.get("result") or {}
+        answer = str(result.get("answer") or "")
+        sources = result.get("sources") or []
+        cited = _ids(sources)
+        status = result.get("status")
+        if mode == "direct":
+            status = status or {"valid_numbers": "answered", "abstained": "abstained"}.get(
+                result.get("citation_status"), "withheld"
+            )
+        if mode == "agentic":
+            evidence = cited
+        else:
+            evidence = context_ids
+        return {
+            "id": case.id, "mode": mode, "status": status or "error",
+            "intent": state.get("intent"), "answer": answer, "cited_ids": cited,
+            "gold_ids": list(case.gold_ids), "evidence_ids": evidence, "context_ids": context_ids,
+            "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
+            "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
+            "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
+            "latency_ms": (perf_counter() - started) * 1000, "error_class": None,
+        }
+    except Exception as error:
+        return {"id": case.id, "mode": mode, "status": "error", "intent": None, "answer": "",
+                "cited_ids": [], "gold_ids": list(case.gold_ids), "evidence_ids": [], "context_ids": context_ids,
+                "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
+                "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
+                "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
+                "latency_ms": (perf_counter() - started) * 1000, "error_class": type(error).__name__}
+    finally:
+        if connection is not None and hasattr(connection, "close"):
+            connection.close()
+
+
+def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute: Callable = execute_case,
+        prompt_rate=0.0, completion_rate=0.0, cohort="simulated") -> dict[str, Any]:
+    out.mkdir(parents=True, exist_ok=True)
+    by_mode = {}
+    for mode in modes:
+        path = out / f"{mode}.jsonl"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if resume and path.exists() else []
+        finished = {row["id"] for row in rows}
+        with path.open("a" if resume else "w", encoding="utf-8") as stream:
+            for case in cases:
+                if case.id in finished:
+                    continue
+                row = execute(case, mode)
+                row.setdefault("id", case.id); row.setdefault("mode", mode); row.setdefault("gold_ids", list(case.gold_ids))
+                stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+                stream.flush(); rows.append(row)
+        summary = summarize(rows, mode, prompt_rate, completion_rate)
+        by_mode[mode] = summary
+        (out / f"{mode}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+        (out / f"{mode}.README.md").write_text(f"# {mode.title()} evaluation\n\n```json\n{json.dumps(summary, indent=2)}\n```\n", encoding="utf-8")
+    if "agentic" in modes and "direct" in modes:
+        direct = {r["id"]: r for r in (json.loads(line) for line in (out / "direct.jsonl").read_text().splitlines())}
+        agentic = {r["id"]: r for r in (json.loads(line) for line in (out / "agentic.jsonl").read_text().splitlines())}
+        pairs = [float(bool(set(agentic[k].get("cited_ids", [])) & set(agentic[k].get("gold_ids", [])))) -
+                 float(bool(set(direct[k].get("cited_ids", [])) & set(direct[k].get("gold_ids", []))))
+                 for k in direct.keys() & agentic.keys()]
+        by_mode["paired_agentic_minus_direct_any_gold_cited"] = {"mean_delta": fmean(pairs) if pairs else None, "ci95": bootstrap_ci(pairs)}
+    (out / "summary.json").write_text(json.dumps(by_mode, indent=2) + "\n", encoding="utf-8")
+    return by_mode
+
+
+def main_cli(argv=None):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cohort", choices=("simulated", "holdout-v2"), default="simulated")
+    parser.add_argument("--mode", choices=("direct", "agentic", "both"), default="both")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--out", type=Path)
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--prompt-rate", type=float, default=0.0)
+    parser.add_argument("--completion-rate", type=float, default=0.0)
+    args = parser.parse_args(argv)
+    cases = load_cohort(args.cohort)
+    if args.limit is not None:
+        cases = cases[:args.limit]
+    modes = ["direct", "agentic"] if args.mode == "both" else [args.mode]
+    out = args.out or ROOT / "evals/reports" / f"m2-7-agent-vs-direct-{date.today().isoformat()}"
+    from nimbus_api.llm import ChatLLM
+    llm = ChatLLM.from_env()
+    router_llm = ChatLLM.from_env()
+    router_llm.model = os.getenv("ROUTER_MODEL", llm.model)
+    execute = lambda case, mode: execute_case(case, mode, llm=llm, router_llm=router_llm)
+    run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.prompt_rate,
+        completion_rate=args.completion_rate, cohort=args.cohort)
+
+
+if __name__ == "__main__":
+    main_cli()

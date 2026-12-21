@@ -92,12 +92,25 @@ def test_rejected_finish_is_answered_with_tool_message(monkeypatch):
 
 def test_max_three_calls_and_first_finish_only(monkeypatch):
     setup(monkeypatch)
+    replies = []
+    original = research.tool_result_message
+    monkeypatch.setattr(research, "tool_result_message", lambda call, content: (replies.append((call.id, content)) or original(call, content)))
     turn = ToolTurn(None, (search(), search(), search(), search(), finish(citations=[ID]), finish(found=False)))
     llm = FakeToolLLM([turn, ToolTurn(None, (finish(citations=[ID]),))])
     result = research.run_research(llm, "q", context())
     assert result["status"] == "answered"
-    tool_messages = [m for m in llm.calls[1][0] if m.get("role") == "tool"]
-    assert [m["tool_call_id"] for m in tool_messages] == ["s", "s", "s", "f"]
+    assert [content for _, content in replies[:5]][-2:] == ["ignored", "ignored"]
+
+
+def test_calls_after_first_finish_get_ignored_messages(monkeypatch):
+    setup(monkeypatch)
+    replies = []
+    original = research.tool_result_message
+    monkeypatch.setattr(research, "tool_result_message", lambda call, content: (replies.append((call.id, content)) or original(call, content)))
+    llm = FakeToolLLM([ToolTurn(None, (search(), finish(citations=[ID]), search()))])
+    result = research.run_research(llm, "q", context())
+    assert result["status"] == "answered"
+    assert replies[-1] == ("s", "ignored")
 
 
 def test_finish_requires_citation_and_corrects_once(monkeypatch):
@@ -117,8 +130,10 @@ def test_tool_payload_is_escaped_and_capped(monkeypatch):
     llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(found=False),))])
     research.run_research(llm, "q", context())
     tool_message = next(m for m in llm.calls[1][0] if m.get("role") == "tool")
-    assert len(tool_message["content"]) <= 6000
+    assert len(tool_message["content"]) == 6023
     assert "&lt;x&gt;" in tool_message["content"]
+    assert tool_message["content"].startswith("<retrieved>")
+    assert tool_message["content"].endswith("</retrieved>")
 
 
 def test_missing_usage_estimates_budget(monkeypatch):

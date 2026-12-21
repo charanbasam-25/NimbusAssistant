@@ -87,9 +87,13 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
         messages.append(turn.assistant_message())
         rejected_finish = False
         finish_seen = False
-        for call in turn.tool_calls[:3]:
-            if finish_seen:
-                break
+        terminal_result = None
+        processed = 0
+        for call in turn.tool_calls:
+            if processed >= 3 or finish_seen:
+                messages.append(tool_result_message(call, "ignored"))
+                continue
+            processed += 1
             if call.name == "finish":
                 finish_seen = True
                 args = call.arguments
@@ -106,15 +110,18 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 if invalid:
                     if corrected:
                         messages.append(tool_result_message(call, correction))
-                        return _result("withheld", reason="finish cited unseen evidence")
+                        terminal_result = _result("withheld", reason="finish cited unseen evidence")
+                        continue
                     corrected = True
                     messages.append(tool_result_message(call, correction))
                     rejected_finish = True
                     continue
                 messages.append(tool_result_message(call, "Finish accepted."))
                 if not args["answer_found"]:
-                    return _result("abstained", answer=mask_pii(args["answer"]).text, answer_found=False)
-                return _result("answered", mask_pii(args["answer"]).text, [metadata[c] for c in dict.fromkeys(cites)], True)
+                    terminal_result = _result("abstained", answer=mask_pii(args["answer"]).text, answer_found=False)
+                else:
+                    terminal_result = _result("answered", mask_pii(args["answer"]).text, [metadata[c] for c in dict.fromkeys(cites)], True)
+                continue
             result: ToolResult = run_tool(call.name, call.arguments, context)
             if result.ok:
                 evidence_ids.update(result.evidence_ids)
@@ -128,7 +135,9 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                     metadata[article_id] = {"id": article_id, "title": str(data.get("title") or ""), "url": str(data.get("url") or "")}
             payload = json.dumps({"ok": result.ok, "data": result.data, "error": result.error,
                                   "evidence_ids": result.evidence_ids}, ensure_ascii=False).replace("<", "&lt;").replace(">", "&gt;")
-            messages.append(tool_result_message(call, f"<retrieved>{payload}</retrieved>"[:6000]))
+            messages.append(tool_result_message(call, f"<retrieved>{payload[:6000]}</retrieved>"))
+        if terminal_result is not None:
+            return terminal_result
         if rejected_finish:
             continue
     return _result("withheld", reason="6 step limit reached")

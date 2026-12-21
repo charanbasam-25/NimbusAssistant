@@ -1,0 +1,81 @@
+import json
+
+import pytest
+
+import run_agent_vs_direct as runner
+
+
+def test_rows_written_immediately_and_resume_skips(tmp_path):
+    cases = [runner.Case("a", "q", ("g",), True), runner.Case("b", "q2", ("g",), True)]
+    calls = []
+
+    def execute(case, mode):
+        calls.append((case.id, mode))
+        return {"status": "answered", "cited_ids": ["g"], "evidence_ids": ["g"], "steps": 2,
+                "tool_calls": 1, "prompt_tokens": 10, "completion_tokens": 5, "latency_ms": 8}
+
+    runner.run(cases, ["agentic"], tmp_path, execute=execute)
+    assert len((tmp_path / "agentic.jsonl").read_text().splitlines()) == 2
+    runner.run(cases, ["agentic"], tmp_path, resume=True, execute=execute)
+    assert calls == [("a", "agentic"), ("b", "agentic")]
+
+
+def test_summary_math_and_costs():
+    rows = [
+        {"id": "a", "status": "answered", "gold_ids": ["g1", "g2"], "cited_ids": ["g1"], "evidence_ids": ["g1"], "steps": 2, "tool_calls": 1, "prompt_tokens": 100, "completion_tokens": 50, "latency_ms": 10},
+        {"id": "b", "status": "abstained", "gold_ids": ["g3"], "cited_ids": [], "evidence_ids": ["g3"], "steps": 4, "tool_calls": 3, "prompt_tokens": 300, "completion_tokens": 50, "latency_ms": 30},
+    ]
+    summary = runner.summarize(rows, "agentic", 2.0, 4.0)
+    assert summary["status_counts"] == {"answered": 1, "abstained": 1}
+    assert summary["any_gold_cited"] == 0.5
+    assert summary["all_gold_cited"] == 0.0
+    assert summary["gold_in_evidence"] == 1.0
+    assert summary["mean_steps"] == 3 and summary["mean_tool_calls"] == 2
+    assert summary["total_tokens"] == 500
+    assert summary["estimated_usd"] == pytest.approx(0.0012)
+    assert summary["p50_latency_ms"] == 10
+
+
+def test_bootstrap_is_reproducible():
+    values = [0.0, 1.0, -1.0, 0.0]
+    assert runner.bootstrap_ci(values) == runner.bootstrap_ci(values)
+
+
+def test_holdout_lock_rejects_changed_fixture(tmp_path):
+    fixture, lock = tmp_path / "holdout.jsonl", tmp_path / "holdout.lock.json"
+    fixture.write_text('{"case":"WXR-01","question":"q","evidence":[],"answerable":true}\n')
+    lock.write_text(json.dumps({"sha256": "wrong", "cases": 1}))
+    with pytest.raises(ValueError, match="sha256"):
+        runner.verify_holdout(fixture, lock)
+
+
+def test_execute_case_uses_fake_llm_and_fake_retrieval(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.llm import FakeLLM
+
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [{
+        "chunk_id": "c1", "source_path": "article-1", "source_url": "https://example.test",
+        "heading": "Guide", "content": "Open the guide.", "score": 1.0,
+    }])
+    case = runner.Case("case", "question", (), True)
+    row = runner.execute_case(case, "direct", connection=object(), llm=FakeLLM("Open the guide [1]."))
+    assert row["id"] == "case" and row["status"] == "answered"
+    assert row["context_ids"] == ["article-1"]
+
+
+def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
+    from types import SimpleNamespace
+    from nimbus_api.agent import graph, research
+    from nimbus_api.agent.tools import ToolResult
+    from nimbus_api.llm import FakeLLM, FakeToolLLM, ToolCall, ToolTurn
+
+    article_id = "article-1"
+    monkeypatch.setattr(graph, "route_query", lambda *args: SimpleNamespace(
+        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="question"))
+    monkeypatch.setattr(research, "run_tool", lambda *args: ToolResult(
+        True, {"items": [{"id": article_id, "title": "Guide", "url": "https://example.test"}]}, evidence_ids=[article_id]))
+    llm = FakeToolLLM([ToolTurn(None, (ToolCall("s", "search_kb", {"query": "question"}),)),
+                       ToolTurn(None, (ToolCall("f", "finish", {"answer": "Guide answer", "citations": [article_id], "answer_found": True}),))])
+    row = runner.execute_case(runner.Case("case", "question", (article_id,), True), "agentic",
+                              connection=object(), llm=llm, router_llm=FakeLLM("unused"))
+    assert row["status"] == "answered" and row["cited_ids"] == [article_id]
