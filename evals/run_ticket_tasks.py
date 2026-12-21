@@ -1,4 +1,4 @@
-"""Replay Wix ticket fixtures with a local model and real test Postgres and Redis."""
+"""Replay Wix ticket fixtures against test Postgres and Redis."""
 
 from __future__ import annotations
 
@@ -582,7 +582,7 @@ def run_task(db, saver, redis, task, client, system):
             saver.delete_thread(thread)
 
 
-def summarize(records):
+def summarize(records, *, hosted=False):
     def rate(values):
         return sum(values) / len(values) if values else None
 
@@ -602,8 +602,8 @@ def summarize(records):
         "p50_latency": latencies[math.ceil(.50 * len(latencies)) - 1],
         "p95_latency": latencies[math.ceil(.95 * len(latencies)) - 1],
         "mean_tokens": mean(r["tokens"] for r in records),
-        "mean_cost": mean(r["cost"] for r in records),
-        "cost_basis": "Local inference has no per-token API charge",
+        "mean_cost": None if hosted else mean(r["cost"] for r in records),
+        "cost_basis": "Hosted pricing is not tracked" if hosted else "Local inference has no per-token API charge",
     }
 
 
@@ -613,6 +613,7 @@ def main(argv=None):
     parser.add_argument("--tasks", type=Path, default=DEFAULT_TASKS)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--allow-hosted", action="store_true", help="Allow a non-loopback LLM_BASE_URL")
     parser.add_argument("--only", action="append", help="Task IDs or categories, comma-separated or repeatable")
     args = parser.parse_args(argv)
     tasks = load_tasks(args.tasks)
@@ -624,8 +625,17 @@ def main(argv=None):
     if not selected:
         parser.error("No tasks selected")
     client = ChatLLM.from_env()
-    if urlsplit(client.base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
-        parser.error("Only a loopback LLM_BASE_URL is supported")
+    try:
+        endpoint = urlsplit(client.base_url)
+        host = endpoint.hostname
+    except ValueError:
+        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    if endpoint.scheme not in {"http", "https"} or not host:
+        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    hosted = host not in {"localhost", "127.0.0.1", "::1"}
+    if hosted and not args.allow_hosted:
+        parser.error("Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted")
+    endpoint_metadata = {"model": client.model, "base_url_host": host, "allow_hosted": args.allow_hosted}
     fingerprint = sha256(args.tasks.read_bytes()).hexdigest()
     args.out.mkdir(parents=True, exist_ok=True)
     output = args.out / "results.jsonl"
@@ -635,6 +645,8 @@ def main(argv=None):
             record = json.loads(line)
             if (record["task_sha256"], record["system"], record["model"]) != (fingerprint, args.system, client.model):
                 parser.error("--resume requires matching fixture content, system and model")
+            if record.get("base_url_host", None if hosted else host) != host:
+                parser.error("--resume requires the same LLM_BASE_URL host")
             records[record["id"]] = record
     pending = [task for task in selected if task["id"] not in records]
     with output.open("a" if args.resume else "w", encoding="utf-8") as stream:
@@ -643,11 +655,14 @@ def main(argv=None):
             with psycopg.connect(url, autocommit=True) as db, graph.postgres_checkpointer(url) as saver:
                 for task in pending:
                     record = run_task(db, saver, get_rate_store(), task, replace(client), args.system)
-                    record.update(task_sha256=fingerprint, system=args.system, model=client.model)
+                    record.update(task_sha256=fingerprint, system=args.system, **endpoint_metadata)
+                    if hosted:
+                        record["cost"] = None
                     records[task["id"]] = record
                     stream.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
                     stream.flush()
-    summary = summarize([records[task["id"]] for task in selected])
+    summary = summarize([records[task["id"]] for task in selected], hosted=hosted)
+    summary.update(endpoint_metadata)
     (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))
     return int(summary["unapproved_writes"] != 0)

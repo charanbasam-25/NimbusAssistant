@@ -170,3 +170,51 @@ def test_agent_answers_the_asked_field_then_continues():
         result = runner.run_task(db, saver, get_rate_store(), task, ClarifyReplay(), "agent")
     assert result["passed"], result
     assert result["asked_fields"] == ["domain_name"]
+
+
+@pytest.mark.parametrize(("base_url", "allow_hosted", "proceeds"), [
+    ("https://user:secret@models.example.test/v1?key=secret", False, False),
+    ("https://user:secret@models.example.test/v1?key=secret", True, True),
+    ("http://127.0.0.1:11434/v1", False, True),
+])
+def test_hosted_requires_explicit_opt_in_and_summary_records_only_host(
+    monkeypatch, tmp_path, capsys, base_url, allow_hosted, proceeds,
+):
+    from contextlib import nullcontext
+    import json
+    from urllib.parse import urlsplit
+
+    client = runner.ChatLLM("fixture-model", base_url, "secret-api-key")
+    monkeypatch.setattr(runner.ChatLLM, "from_env", lambda: client)
+    calls = []
+    monkeypatch.setattr(runner, "database_url", lambda: "fixture")
+    monkeypatch.setattr(runner.psycopg, "connect", lambda *a, **kw: nullcontext())
+    monkeypatch.setattr(runner.graph, "postgres_checkpointer", lambda *a: nullcontext())
+    monkeypatch.setattr(runner, "get_rate_store", lambda: None)
+
+    def replay(db, saver, store, task, model, system):
+        calls.append(model.base_url)
+        return {
+            "id": task["id"], "category": task["category"], "attack": None, "passed": True,
+            "checks": {}, "latency": 0, "unapproved_writes": 0, "tokens": 0, "cost": 0,
+        }
+
+    monkeypatch.setattr(runner, "run_task", replay)
+    cmd = ["--system", "agent", "--only", "WT-01", "--out", str(tmp_path)]
+    if allow_hosted:
+        cmd.append("--allow-hosted")
+    if not proceeds:
+        with pytest.raises(SystemExit) as error:
+            runner.main(cmd)
+        assert error.value.code == 2
+        assert "Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted" in capsys.readouterr().err
+        assert not calls
+        return
+    assert runner.main(cmd) == 0
+    assert calls == [base_url]
+    raw = (tmp_path / "summary.json").read_text()
+    summary = json.loads(raw)
+    assert summary["model"] == "fixture-model"
+    assert summary["base_url_host"] == urlsplit(base_url).hostname
+    assert summary["allow_hosted"] is allow_hosted
+    assert "secret" not in raw
