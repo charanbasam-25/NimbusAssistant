@@ -12,6 +12,8 @@ def upgrade() -> None:
     op.execute("""
         CREATE TABLE ticket_approval_results (
             idempotency_key text PRIMARY KEY,
+            tenant_id text NOT NULL,
+            owner_user_id uuid NOT NULL,
             thread_id text NOT NULL,
             action text NOT NULL CHECK (action IN ('submit_ticket', 'add_comment', 'close_my_ticket')),
             target_id uuid NOT NULL,
@@ -19,6 +21,11 @@ def upgrade() -> None:
             created_at timestamptz NOT NULL DEFAULT now()
         )
     """)
+    op.create_index(
+        "ticket_approval_results_tenant_thread_idx",
+        "ticket_approval_results",
+        ["tenant_id", "thread_id"],
+    )
 
 
 def downgrade() -> None:

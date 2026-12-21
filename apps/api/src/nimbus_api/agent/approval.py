@@ -5,7 +5,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-import json
 import logging
 from typing import Any, Literal
 from uuid import UUID, uuid4
@@ -42,7 +41,7 @@ class ResumeApproval(BaseModel):
 class ApprovalContext:
     connection: Any
     store: Any
-    owner: TicketOwner
+    owner: TicketOwner | None
     tenant_id: str
     thread_id: str
 
@@ -51,16 +50,20 @@ def new_thread_id(tenant_id: str, user_id: UUID) -> str:
     return f"{tenant_id}:{user_id}:{uuid4()}"
 
 
-def _key(thread_id: str, action: str, target_id: UUID, revision: UUID | None) -> str:
-    raw = "\x1f".join((thread_id, action, str(target_id), str(revision) if revision else "-"))
+def _key(thread_id: str, pending: dict[str, Any]) -> str:
+    parts = [thread_id, pending["action"], str(pending["target_id"]), str(pending["revision"] or "-")]
+    if pending["action"] == "add_comment":
+        parts.append(sha256(pending["comment"].encode("utf-8")).hexdigest())
+    raw = "\x1f".join(parts)
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _owned_ticket(connection, owner: TicketOwner, ticket_id: UUID):
+def _owned_ticket(connection, owner: TicketOwner, ticket_id: UUID, *, lock=False):
+    locking_clause = " FOR SHARE" if lock else ""
     with connection.cursor(row_factory=dict_row) as cursor:
         return cursor.execute(
             "SELECT id, subject, status, tenant_id FROM tickets "
-            "WHERE id = %s AND owner_user_id = %s AND tenant_id = %s",
+            "WHERE id = %s AND owner_user_id = %s AND tenant_id = %s" + locking_clause,
             (ticket_id, owner.user_id, owner.tenant_id),
         ).fetchone()
 
@@ -81,7 +84,7 @@ def request_approval(args: ApprovalArgs, context: ApprovalContext) -> ToolResult
                 return ToolResult(ok=False, error="stale revision")
             topic = tickets.get_topic(draft["topic_id"], context.tenant_id)
             summary = {"action": args.action, "topic": topic["label"], "fields": draft["fields"],
-                       "revision": args.revision, "target_id": args.draft_id}
+                       "revision": str(args.revision), "target_id": str(args.draft_id)}
         else:
             if args.ticket_id is None or args.draft_id is not None or args.revision is not None:
                 return ToolResult(ok=False, error="invalid approval request")
@@ -97,7 +100,7 @@ def request_approval(args: ApprovalArgs, context: ApprovalContext) -> ToolResult
                 return ToolResult(ok=False, error="ticket is not open")
             summary = {"action": args.action, "ticket": {"id": str(args.ticket_id), "subject": row["subject"]},
                        "comment": args.comment if args.action == "add_comment" else None,
-                       "revision": None, "target_id": args.ticket_id}
+                       "revision": None, "target_id": str(args.ticket_id)}
         pending = {**summary, "owner_id": str(context.owner.user_id), "tenant_id": context.tenant_id,
                    "thread_id": context.thread_id, "created_at": now.isoformat(),
                    "expires_at": (now + EXPIRY).isoformat()}
@@ -116,29 +119,27 @@ def _perform_write(context: ApprovalContext, pending: dict[str, Any]):
     action = pending["action"]
     target_id = UUID(str(pending["target_id"]))
     revision = UUID(str(pending["revision"])) if pending.get("revision") else None
-    key = _key(context.thread_id, action, target_id, revision)
+    key = _key(context.thread_id, pending)
     with context.connection.transaction():
         inserted = context.connection.execute(
-            "INSERT INTO ticket_approval_results (idempotency_key, thread_id, action, target_id, result) "
-            "VALUES (%s, %s, %s, %s, '{}'::jsonb) ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key",
-            (key, context.thread_id, action, target_id),
+            "INSERT INTO ticket_approval_results "
+            "(idempotency_key, thread_id, action, target_id, tenant_id, owner_user_id, result) "
+            "VALUES (%s, %s, %s, %s, %s, %s, '{}'::jsonb) "
+            "ON CONFLICT (idempotency_key) DO NOTHING RETURNING idempotency_key",
+            (key, context.thread_id, action, target_id, context.tenant_id, context.owner.user_id),
         ).fetchone()
         if inserted is None:
-            existing = context.connection.execute(
-                "SELECT result FROM ticket_approval_results WHERE idempotency_key = %s", (key,)
-            ).fetchone()
-            return {"status": "already_approved", "result": existing[0]}
+            return _existing_result(context, pending)
 
         if action == "submit_ticket":
             if revision is None:
                 raise ValueError("missing revision")
-            result = tickets.confirm_draft(context.connection, context.store, context.owner, target_id, revision)
+            tickets.confirm_draft(context.connection, context.store, context.owner, target_id, revision)
             value = {"ticket_id": str(target_id), "status": "submitted"}
         else:
-            row = _owned_ticket(context.connection, context.owner, target_id)
-            if row is None:
-                raise PermissionError("ticket not found")
             if action == "add_comment":
+                if _owned_ticket(context.connection, context.owner, target_id, lock=True) is None:
+                    raise PermissionError("ticket not found")
                 text = pending.get("comment")
                 context.connection.execute(
                     "INSERT INTO events (request_id, event_type, severity, attributes, tenant_id) "
@@ -165,18 +166,19 @@ def _perform_write(context: ApprovalContext, pending: dict[str, Any]):
 
 
 def _existing_result(context: ApprovalContext, pending: dict[str, Any]):
-    action = pending["action"]
-    target_id = UUID(str(pending["target_id"]))
-    revision = UUID(str(pending["revision"])) if pending.get("revision") else None
-    key = _key(context.thread_id, action, target_id, revision)
+    key = _key(context.thread_id, pending)
     with context.connection.transaction():
         row = context.connection.execute(
-            "SELECT result FROM ticket_approval_results WHERE idempotency_key = %s", (key,)
+            "SELECT result FROM ticket_approval_results "
+            "WHERE idempotency_key = %s AND tenant_id = %s AND owner_user_id = %s",
+            (key, context.tenant_id, context.owner.user_id),
         ).fetchone()
     return {"status": "already_approved", "result": row[0]} if row else None
 
 
 def resume_approval(pending: dict[str, Any], payload: dict[str, Any], context: ApprovalContext) -> dict[str, Any]:
+    if context.owner is None:
+        return {"status": "rejected", "reason": "sign in required"}
     try:
         resume = ResumeApproval.model_validate(payload)
     except (ValueError, TypeError):
@@ -184,13 +186,14 @@ def resume_approval(pending: dict[str, Any], payload: dict[str, Any], context: A
     if (pending.get("owner_id") != str(context.owner.user_id)
             or pending.get("tenant_id") != context.tenant_id
             or pending.get("tenant_id") != context.owner.tenant_id
-            or pending.get("thread_id") != context.thread_id):
+            or pending.get("thread_id") != context.thread_id
+            or not context.thread_id.startswith(f"{context.tenant_id}:{context.owner.user_id}:")):
         return {"status": "rejected", "reason": "owner or tenant mismatch"}
     try:
         if datetime.now(timezone.utc) >= datetime.fromisoformat(pending["expires_at"]):
             return {"status": "rejected", "reason": "approval expired"}
-    except (KeyError, ValueError):
-        return {"status": "rejected", "reason": "invalid approval request"}
+    except (KeyError, TypeError, ValueError):
+        return {"status": "rejected", "reason": "approval expired"}
     if not resume.approved:
         return {"status": "rejected", "reason": "owner declined"}
     action = pending.get("action")
