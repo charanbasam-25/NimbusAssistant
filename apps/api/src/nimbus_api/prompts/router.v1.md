@@ -15,6 +15,7 @@ An existing-case status request takes priority over a new-ticket request.
 Use needs_clarification only when the message is too ambiguous to route or a
 follow-up cannot be resolved from recent turns. When true, provide one short
 clarification_question. Otherwise set clarification_question to null.
+Out-of-scope requests get a decline, never a clarifying question.
 
 Set standalone_query to the masked current query verbatim for a standalone
 message. For a follow-up, replace only references that recent turns resolve;

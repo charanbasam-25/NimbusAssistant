@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -14,6 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
 from nimbus_api.pii import mask_pii
+
+logger = logging.getLogger(__name__)
 
 Intent = Literal[
     "how_to",
@@ -41,6 +45,8 @@ class RouterDecision(BaseModel):
             raise ValueError("Clarification question cannot be empty")
         if self.needs_clarification != bool(question and question.strip()):
             raise ValueError("Clarification flag and question disagree")
+        if self.intent == "out_of_scope" and self.needs_clarification:
+            raise ValueError("Out-of-scope requests cannot need clarification")
         if question is not None and len(question) > 240:
             raise ValueError("Clarification question is too long")
         if not check_input(self.standalone_query).allowed:
@@ -107,14 +113,55 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
             {"role": turn["role"], "content": _checked_text(turn.get("content"), min_length=1)}
         )
     payload = {"current_query": masked, "recent_turns": recent}
+    normalized_query = " ".join(masked.lower().split())
+    if (
+        re.search(r"\bmy tickets\b", normalized_query)
+        or re.search(r"\bstatus of my ticket\b", normalized_query)
+        or re.search(r"\bticket\s+#\d+\b", normalized_query)
+    ):
+        return RouterDecision(
+            intent="ticket_status",
+            needs_clarification=False,
+            clarification_question=None,
+            standalone_query=masked,
+        )
     messages = [
         {"role": "system", "content": router_prompt()},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
     try:
-        decision = RouterDecision.model_validate_json(llm.chat(messages, max_tokens=256))
-    except (ValueError, TypeError) as error:
-        raise ValueError("Router returned an invalid decision") from error
+        try:
+            raw_decision = llm.chat(
+                messages,
+                max_tokens=256,
+                response_format=ROUTER_RESPONSE_FORMAT,
+                temperature=0,
+            )
+        except TypeError as error:
+            # ChatLLM exposes response_format as instance configuration and
+            # fixes temperature at zero; keep compatibility with that interface.
+            if "unexpected keyword argument" not in str(error):
+                raise
+            if hasattr(llm, "response_format"):
+                llm.response_format = ROUTER_RESPONSE_FORMAT
+            raw_decision = llm.chat(messages, max_tokens=256)
+        decision = RouterDecision.model_validate_json(raw_decision)
+    except (ValueError, TypeError, TimeoutError, ConnectionError, OSError, RuntimeError) as error:
+        logger.warning("Router fallback to how_to: %s", error)
+        return RouterDecision(
+            intent="how_to",
+            needs_clarification=False,
+            clarification_question=None,
+            standalone_query=masked,
+        )
+    if decision.clarification_question is not None:
+        question = mask_pii(decision.clarification_question).text
+        if not check_input(question).allowed:
+            decision = decision.model_copy(
+                update={"needs_clarification": False, "clarification_question": None}
+            )
+        else:
+            decision = decision.model_copy(update={"clarification_question": question})
     # Rewriting is allowed only for a follow-up. A standalone first turn stays exact.
     if not recent and decision.standalone_query != masked:
         decision = decision.model_copy(update={"standalone_query": masked})
