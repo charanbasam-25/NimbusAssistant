@@ -1,0 +1,55 @@
+{
+  "model": "qwen2.5:7b",
+  "model_id": "845dbda0ea48",
+  "base_url": "http://127.0.0.1:11434/v1",
+  "prompt_sha256": "ed8327e495d4f8925b1bf2a1bc6072383b56ddb0b7cd0c1b40803a297a6da916",
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "expert_sha256": "c48fee741183c1d970744f686f7fed00e5a2814329e52ddeed2c217db01223cc",
+  "manual_sha256": "2b6c520fe84b538353e64830e8c3332514dcaf282997e248ac01588d7cdad0c0",
+  "cohort": "all",
+  "limit": 0,
+  "metrics": {
+    "expert": {
+      "total": 200,
+      "valid": 197,
+      "invalid": 3,
+      "aligned": 181,
+      "alignment": 0.905,
+      "p50_ms": 2885.2,
+      "p95_ms": 4720.8
+    },
+    "manual": {
+      "total": 30,
+      "valid": 30,
+      "invalid": 0,
+      "aligned": 28,
+      "alignment": 0.9333333333333333,
+      "p50_ms": 2570.05,
+      "p95_ms": 4383.9,
+      "clarification_correct": 20,
+      "by_intent": {
+        "ticket_status": {
+          "total": 10,
+          "correct": 10
+        },
+        "create_ticket": {
+          "total": 10,
+          "correct": 9
+        },
+        "out_of_scope": {
+          "total": 10,
+          "correct": 9
+        }
+      }
+    }
+  },
+  "predicted": {
+    "how_to": 137,
+    "out_of_scope": 11,
+    "null": 3,
+    "troubleshoot": 48,
+    "ticket_status": 15,
+    "feature_request": 4,
+    "create_ticket": 12
+  }
+}

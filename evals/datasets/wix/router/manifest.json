@@ -1,0 +1,12 @@
+{
+  "dataset": "Wix/WixQA",
+  "revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "expert_rows": 200,
+  "manual_rows": 30,
+  "expert_sha256": "c48fee741183c1d970744f686f7fed00e5a2814329e52ddeed2c217db01223cc",
+  "manual_sha256": "2b6c520fe84b538353e64830e8c3332514dcaf282997e248ac01588d7cdad0c0",
+  "provenance": {
+    "expert": "upstream-gold-article-type/weak-intent-proxy",
+    "manual": "assistant-manual/not-owner-reviewed"
+  }
+}

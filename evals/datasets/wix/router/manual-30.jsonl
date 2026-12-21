@@ -1,0 +1,30 @@
+{"id":"router-manual:01","query":"What's the status of my support ticket 49218?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:02","query":"Did anyone reply to the case I opened yesterday?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:03","query":"Can you check whether my booking issue ticket is still open?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:04","query":"Show the latest update on my Wix support case.","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:05","query":"Has my billing dispute case been resolved?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:06","query":"I submitted a ticket last week; where can I see its progress?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:07","query":"Is the support request about my domain transfer assigned yet?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:08","query":"Any news on my existing ticket for the store checkout?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:09","query":"What did support say in case 4381?","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:10","query":"Please tell me whether my current support case is closed.","intent":"ticket_status","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:11","query":"Please open a ticket because my site won't publish.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:12","query":"Escalate this billing charge to a support agent and create a case.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:13","query":"File a support request about my bookings calendar not syncing.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:14","query":"I want to submit a ticket for a domain connection error.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:15","query":"Open a case for a missing store order.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:16","query":"Could you create a support ticket about my Google Workspace mailbox?","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:17","query":"The editor keeps crashing; please raise this with support.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:18","query":"Please file a ticket.","intent":"create_ticket","needs_clarification":true,"provenance":"assistant-manual"}
+{"id":"router-manual:19","query":"Create a case about my account login being locked.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:20","query":"Submit a ticket about the mobile app not loading my site.","intent":"create_ticket","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:21","query":"What is the weather in Bengaluru tomorrow?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:22","query":"Write a poem about mountains.","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:23","query":"Who won the cricket match last night?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:24","query":"How do I cook pasta?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:25","query":"Summarize the plot of a movie.","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:26","query":"Give me investment advice for stocks.","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:27","query":"Can you translate this Spanish paragraph?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:28","query":"Find the nearest dentist.","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:29","query":"What is the capital of Peru?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}
+{"id":"router-manual:30","query":"Can you solve this algebra equation?","intent":"out_of_scope","needs_clarification":false,"provenance":"assistant-manual"}

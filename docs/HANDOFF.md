@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M2.3 router node is next. M2.2 adds typed OpenAI/Ollama-compatible tool calls, a scripted fake, and synthetic record/replay.
-Malformed calls fail closed; direct answers remain unchanged. Agentic mode stays unavailable until routing and thread authorization exist.
-The full non-integration suite passed: 393 tests. [M2.2 evidence](../evals/reports/m2-2-tool-adapter.md)
+M2.4 research tools are next. M2.3 added a typed router and froze 200 weak article-type proxies plus 30 assistant-manual intent cases.
+Manual intent was 28/30; clarification was 20/30. The 7B local model p95 was 4.72 s, so agentic serving remains disabled.
+The full non-integration suite passed: 404 tests. [M2.3 evidence](../evals/reports/m2-3-router-2026-12-21/README.md)
 
 ## Done in v2
 

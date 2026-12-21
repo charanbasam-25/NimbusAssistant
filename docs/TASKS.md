@@ -126,7 +126,7 @@ Break M4–M6 into tasks when M3 is closed, using the same format.
     - Add record/replay cassettes.
   - **Files:** `llm.py`, `tests/`.
   - **Done:** Unit tests pass for parsing, malformed JSON and replay.
-- [ ] **M2.3 Router node**
+- [x] **M2.3 Router node**
   - **Goal:**
     - Add a typed router output: intent, needs_clarification, clarification_question, standalone_query.
     - Put the prompt in `prompts/router.v1.md`.

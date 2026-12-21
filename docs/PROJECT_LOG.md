@@ -1285,3 +1285,8 @@ review in the report. No labels were changed.
 
 - Added typed tool-call parsing for the shared OpenAI-compatible endpoint, a scripted fake, and hashed-request synthetic cassettes. Kept the direct text contract unchanged.
 - Malformed calls failed closed; 393 non-integration tests and Ruff checks passed. [Offline fixture evidence](../evals/reports/m2-2-tool-adapter.md)
+
+### 2026-12-21 — M2.3 router baseline
+
+- Added typed intent/clarification output, a prompt, and per-case runner. Kept expert article-type alignment separate from 30 assistant-manual intent labels.
+- Manual intent was 28/30; clarification was 20/30; local Qwen p95 was 4.72 s. The manual cases are not owner-reviewed, and the article-type score is only a weak proxy. 404 non-integration tests passed. [Results and case failures](../evals/reports/m2-3-router-2026-12-21/README.md)

@@ -44,6 +44,12 @@ adapter parses calls but never executes them. Synthetic cassettes hash requests
 and replay normalized outputs; server-side tool authorization remains an agent
 node responsibility.
 
+M2.3 implementation: the typed router is evaluated separately from serving.
+The Wix expert set supplies weak source-type proxy labels; 30 assistant-manual
+intent cases are an unreviewed development baseline. The local Qwen p95 was
+4.72 s and clarification was correct on 20/30, so the router does not enable
+agentic serving. See the per-case [router report](../../evals/reports/m2-3-router-2026-12-21/README.md).
+
 Compare direct and agentic modes on the same cases. Replay routing, budget
 expiry, and citation checks. Exercise tenant isolation, stale approvals, and
 duplicate resumes. The acceptance targets are zero access leaks and zero

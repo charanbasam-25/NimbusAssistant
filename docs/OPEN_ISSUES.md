@@ -5,6 +5,9 @@ Open
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 Resolved
+- [x] V2 M2.3. Added the typed router and frozen expert source-type proxies
+  plus 30 assistant-manual cases. Manual intent was 28/30; the weak proxy was
+  181/200. [Results and limits](../evals/reports/m2-3-router-2026-12-21/README.md)
 - [x] V2 M2.2. Added typed tool-call parsing and a synthetic record/replay
   cassette; 393 non-integration tests passed. [Evidence](../evals/reports/m2-2-tool-adapter.md)
 - [x] V2 M2.1. Direct graph matched five pre-graph answers; local Postgres
