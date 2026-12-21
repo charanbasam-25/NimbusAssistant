@@ -13,6 +13,7 @@ from typing import Any, Literal, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import ValidationError
 
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
 from nimbus_api.llm import ChatServiceError
@@ -38,6 +39,7 @@ class RouterDecision(BaseModel):
     needs_clarification: bool
     clarification_question: str | None
     standalone_query: str = Field(min_length=3, max_length=MAX_INPUT_CHARS)
+    decline_reason: str | None = None
 
     @model_validator(mode="after")
     def check_consistency(self):
@@ -73,14 +75,16 @@ ROUTER_RESPONSE_FORMAT = {
                     ],
                 },
                 "needs_clarification": {"type": "boolean"},
-                "clarification_question": {"type": ["string", "null"]},
-                "standalone_query": {"type": "string"},
+                "clarification_question": {"type": ["string", "null"], "maxLength": 240},
+                "standalone_query": {"type": "string", "minLength": 3, "maxLength": MAX_INPUT_CHARS},
+                "decline_reason": {"type": ["string", "null"], "maxLength": 240},
             },
             "required": [
                 "intent",
                 "needs_clarification",
                 "clarification_question",
                 "standalone_query",
+                "decline_reason",
             ],
             "additionalProperties": False,
         },
@@ -147,7 +151,24 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None) ->
             if hasattr(llm, "response_format"):
                 llm.response_format = ROUTER_RESPONSE_FORMAT
             raw_decision = llm.chat(messages, max_tokens=256)
-        decision = RouterDecision.model_validate_json(raw_decision)
+        raw_payload = json.loads(raw_decision)
+        if isinstance(raw_payload, dict) and raw_payload.get("clarification_question") in (None, ""):
+            raw_payload["clarification_question"] = None
+            raw_payload["needs_clarification"] = False
+        if isinstance(raw_payload, dict) and not recent:
+            raw_payload["standalone_query"] = masked
+        decision = RouterDecision.model_validate(raw_payload)
+    except ValidationError as error:
+        first_error = error.errors()[0] if error.errors() else {}
+        field_path = ".".join(str(part) for part in first_error.get("loc", ()))
+        logger.warning("Router validation failed at %s (%s)", field_path or "unknown", first_error.get("type", "unknown"))
+        logger.warning("Router fallback to how_to: ValidationError")
+        return RouterDecision(
+            intent="how_to",
+            needs_clarification=False,
+            clarification_question=None,
+            standalone_query=masked,
+        )
     except (ChatServiceError, ValueError, TimeoutError, ConnectionError, OSError) as error:
         logger.warning("Router fallback to how_to: %s", type(error).__name__)
         return RouterDecision(

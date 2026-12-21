@@ -153,3 +153,10 @@ def test_model_unavailable_is_withheld(error):
             raise error
     result = research.run_research(Broken(), "q", context())
     assert result["status"] == "withheld" and result["reason"] == "model unavailable"
+
+
+def test_research_has_time_and_finish_instruction():
+    assert research.MAX_SECONDS == 30.0
+    prompt = research.research_prompt()
+    assert "exact id values" in prompt
+    assert "final finish tool call" in prompt

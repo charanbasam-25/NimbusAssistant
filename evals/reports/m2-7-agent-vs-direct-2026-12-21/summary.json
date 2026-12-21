@@ -1,0 +1,47 @@
+{
+  "direct": {
+    "mode": "direct",
+    "questions": 5,
+    "status_counts": {
+      "answered": 4,
+      "abstained": 1
+    },
+    "any_gold_cited": 1.0,
+    "all_gold_cited": 1.0,
+    "gold_in_context": 0.0,
+    "mean_steps": 1.0,
+    "mean_tool_calls": 0.0,
+    "prompt_tokens": 12040,
+    "completion_tokens": 245,
+    "total_tokens": 12285,
+    "estimated_usd": 0.0,
+    "p50_latency_ms": 1839.8032919940306,
+    "p95_latency_ms": 2006.1601249981322
+  },
+  "agentic": {
+    "mode": "agentic",
+    "questions": 5,
+    "status_counts": {
+      "answered": 2,
+      "withheld": 3
+    },
+    "any_gold_cited": 0.0,
+    "all_gold_cited": 0.0,
+    "gold_in_evidence": 0.0,
+    "mean_steps": 1.0,
+    "mean_tool_calls": 0.0,
+    "prompt_tokens": 1781,
+    "completion_tokens": 243,
+    "total_tokens": 2024,
+    "estimated_usd": 0.0,
+    "p50_latency_ms": 1104.0119169992977,
+    "p95_latency_ms": 1300.391791999573
+  },
+  "paired_agentic_minus_direct_any_gold_cited": {
+    "mean_delta": -1.0,
+    "ci95": [
+      -1.0,
+      -1.0
+    ]
+  }
+}

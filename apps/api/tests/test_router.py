@@ -47,6 +47,29 @@ def test_router_masks_pii_and_keeps_first_turn_verbatim():
     assert "owner@example.test" not in str(llm.messages)
 
 
+def test_hosted_reply_shape_with_nullable_clarification_is_valid():
+    raw = '{"intent":"how_to","needs_clarification":false,"clarification_question":null,"standalone_query":"How do I connect my domain to Wix?","decline_reason":null}'
+    decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
+    assert decision == RouterDecision(
+        intent="how_to", needs_clarification=False, clarification_question=None,
+        standalone_query="How do I connect my domain to Wix?",
+    )
+
+
+def test_empty_clarification_from_model_is_coerced_to_none():
+    raw = '{"intent":"how_to","needs_clarification":false,"clarification_question":"","standalone_query":"How do I connect my domain to Wix?"}'
+    decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
+    assert decision.needs_clarification is False
+    assert decision.clarification_question is None
+
+
+def test_missing_question_clears_inconsistent_clarification_flag():
+    raw = '{"intent":"how_to","needs_clarification":true,"clarification_question":null,"standalone_query":"How do I connect my domain to Wix?"}'
+    decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
+    assert decision.needs_clarification is False
+    assert decision.clarification_question is None
+
+
 def test_router_node_uses_bounded_history_for_followup():
     llm = FakeLLM(
         reply(
@@ -133,6 +156,31 @@ def test_fallback_logs_only_error_class(caplog):
     route_query(Fails(), "How do I publish a site?")
     assert "TimeoutError" in caplog.text
     assert "secret host and token" not in caplog.text
+
+
+def test_validation_fallback_logs_field_name_only(caplog):
+    secret = "PRIVATE-QUERY-VALUE"
+    llm = FakeLLM(json.dumps({
+        "intent": "how_to", "needs_clarification": False,
+        "clarification_question": None, "standalone_query": "x", "decline_reason": 42,
+    }))
+    decision = route_query(llm, "How do I publish a site?")
+    assert decision.intent == "how_to"
+    assert "decline_reason" in caplog.text
+    assert secret not in caplog.text
+
+
+def test_hosted_decline_reason_field_is_accepted():
+    raw = '{"intent":"out_of_scope","needs_clarification":false,"clarification_question":null,"standalone_query":"Tell me a joke","decline_reason":"unrelated request"}'
+    decision = route_query(FakeLLM(raw), "Tell me a joke")
+    assert decision.intent == "out_of_scope"
+    assert decision.decline_reason == "unrelated request"
+
+
+def test_first_turn_keeps_original_if_model_rewrites_query_invalidly():
+    raw = '{"intent":"how_to","needs_clarification":false,"clarification_question":null,"standalone_query":"x"}'
+    decision = route_query(FakeLLM(raw), "How do I publish a site?")
+    assert decision.standalone_query == "How do I publish a site?"
 
 
 def test_router_does_not_fallback_for_runtime_or_type_errors_and_skips_ticket_mutations():

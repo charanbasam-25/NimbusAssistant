@@ -17,7 +17,7 @@ from nimbus_api.pii import mask_pii
 
 MAX_STEPS = 6
 MAX_TOKENS = 12_000
-MAX_SECONDS = 20.0
+MAX_SECONDS = 30.0
 logger = logging.getLogger(__name__)
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/research.v1.md"
 
@@ -63,7 +63,7 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
     tools = [*TOOL_SPECS, FINISH_SPEC]
     for _ in range(MAX_STEPS):
         if time.monotonic() - started >= MAX_SECONDS:
-            return _result("withheld", reason="20 second wall time budget exceeded")
+            return _result("withheld", reason="30 second wall time budget exceeded")
         try:
             method = llm.chat_with_tools
             parameters = inspect.signature(method).parameters
