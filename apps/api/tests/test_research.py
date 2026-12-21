@@ -1,4 +1,5 @@
 import pytest
+import json
 
 from nimbus_api.agent import research
 from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
@@ -32,6 +33,25 @@ def test_search_then_finish_has_sources(monkeypatch):
     assert result["evidence_sources"][0]["source_path"] == "wix-hash"
 
 
+def test_initial_search_is_in_history_and_its_evidence_can_be_cited(monkeypatch):
+    setup(monkeypatch)
+    llm = FakeToolLLM([ToolTurn(None, (finish(citations=[ID]),))])
+    result = research.run_research(llm, "exact user query", context())
+    history = llm.calls[0][0]
+    assert json.loads(history[2]["tool_calls"][0]["function"]["arguments"]) == {"query": "exact user query"}
+    assert history[3]["role"] == "tool" and ID in history[3]["content"]
+    assert result["status"] == "answered"
+    assert result["sources"][0]["id"] == ID
+
+
+def test_account_specific_renewal_date_abstains():
+    llm = FakeToolLLM([ToolTurn(None, (finish(
+        "Check your billing page for the renewal date.", found=False
+    ),))])
+    result = research.run_research(llm, "What is my renewal date?", context())
+    assert result["status"] == "abstained"
+
+
 def test_bad_citation_then_correct(monkeypatch):
     setup(monkeypatch)
     llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=["bad"]),)), ToolTurn(None, (finish(citations=[ID]),))])
@@ -53,7 +73,7 @@ def test_step_limit_withholds(monkeypatch):
 def test_tool_error_then_recovery(monkeypatch):
     results = iter([ToolResult(False, error="fail"), ToolResult(True, {"items": [{"id": ID, "title": "Title", "url": "u"}]}, evidence_ids=[ID])])
     monkeypatch.setattr(research, "run_tool", lambda *args: next(results))
-    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=[ID]),))])
+    llm = FakeToolLLM([ToolTurn(None, (search(),)), ToolTurn(None, (finish(citations=[ID]),))])
     assert research.run_research(llm, "q", context())["status"] == "answered"
 
 
@@ -100,7 +120,7 @@ def test_max_three_calls_and_first_finish_only(monkeypatch):
     llm = FakeToolLLM([turn, ToolTurn(None, (finish(citations=[ID]),))])
     result = research.run_research(llm, "q", context())
     assert result["status"] == "answered"
-    assert [content for _, content in replies[:5]][-2:] == ["ignored", "ignored"]
+    assert sum(content == "ignored" for _, content in replies) == 3
 
 
 def test_calls_after_first_finish_get_ignored_messages(monkeypatch):

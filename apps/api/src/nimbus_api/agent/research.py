@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from nimbus_api.agent.tools import TOOL_SPECS, ToolContext, ToolResult, run_tool
-from nimbus_api.llm import tool_result_message
+from nimbus_api.llm import ToolCall, tool_result_message
 from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
 
@@ -67,12 +67,31 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
     corrected = False
     tools = [*TOOL_SPECS, FINISH_SPEC]
 
+    initial_call = ToolCall("initial-search", "search_kb", {"query": query})
+    initial_result: ToolResult = run_tool("search_kb", {"query": query}, context)
+    if initial_result.ok:
+        evidence_ids.update(initial_result.evidence_ids)
+    initial_data = initial_result.data or {}
+    if initial_result.ok:
+        for item in initial_data.get("items", []):
+            if isinstance(item, dict) and isinstance(item.get("id"), str):
+                metadata[item["id"]] = {
+                    "id": item["id"], "source_path": str(item.get("source_path") or ""),
+                    "title": str(item.get("title") or ""), "url": str(item.get("url") or ""),
+                }
+    initial_payload = json.dumps({"ok": initial_result.ok, "data": initial_result.data,
+                                  "error": initial_result.error, "evidence_ids": initial_result.evidence_ids},
+                                 ensure_ascii=False).replace("<", "&lt;").replace(">", "&gt;")
+    messages.append({"role": "assistant", "content": None,
+                     "tool_calls": [initial_call.as_api_call()]})
+    messages.append(tool_result_message(initial_call, f"<retrieved>{initial_payload[:6000]}</retrieved>"))
+
     def output(status, answer="", sources=None, answer_found=False, reason=None):
         return _result(status, answer, sources, answer_found, reason,
                        sorted(evidence_ids), [metadata[item] for item in sorted(evidence_ids) if item in metadata],
                        [item["id"] for item in sources or [] if item.get("id")])
 
-    for _ in range(MAX_STEPS):
+    for _ in range(MAX_STEPS - 1):
         if time.monotonic() - started >= MAX_SECONDS:
             return output("withheld", reason="30 second wall time budget exceeded")
         try:
