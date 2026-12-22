@@ -1,4 +1,5 @@
 product_name: Wix
+ticket_mode: hybrid
 retrieval:
   search_mode: hybrid
   answer_mode: hybrid-article-score

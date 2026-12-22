@@ -301,6 +301,10 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
         "request_approval", action="add_comment", ticket_id=str(target), comment="Saved after resume",
     )])
     runtime, _ = _graph_args(ctx, llm, "create_ticket", monkeypatch)
+    resolve_config = runtime.resolve_config
+    runtime = replace(runtime, resolve_config=lambda tenant_id: resolve_config(tenant_id).model_copy(
+        update={"ticket_mode": "agent"}
+    ))
     thread = None
     with psycopg.connect(url) as db, db.transaction(force_rollback=True):
         db.execute(

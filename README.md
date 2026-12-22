@@ -99,6 +99,8 @@ Cascade had the highest gold-cited rate on both sets, but the margin is about on
 
 Both systems had the same pass rate and no unapproved writes; the agent handled more known issues at higher cost and latency. [M3.5 report](evals/reports/m3-5-report.md)
 
+M4: hybrid mode (rules and known issues in code + one model call) scored 56/60 at single-call cost and is now the Wix default; see evals/reports/m4-hybrid-report.md.
+
 ## Run locally
 
 Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)

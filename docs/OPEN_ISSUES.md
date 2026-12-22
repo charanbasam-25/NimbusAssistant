@@ -2,6 +2,10 @@ Capstone review issues
 The December 11, 2026 rubric review used commit 0dc048d. Tick a fix
 when it is published and link its evidence.
 Open
+- [ ] Out-of-scope requests loop to the step limit (WT-48, WT-55).
+- [ ] Over-refusal after code removal (WT-51).
+- [ ] Field extraction and routing variance (WT-05, WT-08, WT-18).
+- [ ] Run-to-run variance (53 vs 49 on the same tasks).
 - [ ] WT-48: withheld replies can return an empty reply.
 - [ ] WT-51: agent over-refuses sign-in ticket containing an SMS code.
 - [ ] WT-07, WT-17, WT-20: improve optional-field extraction.

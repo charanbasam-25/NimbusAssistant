@@ -296,10 +296,10 @@ any session.
     - The README section is written.
     - MVP is done. Run /nimbus-review and tag v2-mvp.
 ## M4 · Memory, routing, and faithfulness
-- [ ] M4.0a withheld replies always carry a fixed safe message (WT-48)
-- [ ] M4.0b drop secrets but continue the ticket (WT-51)
+- [x] M4.0a withheld replies always carry a fixed safe message (WT-48)
+- [x] M4.0b drop secrets but continue the ticket (WT-51)
 - [ ] M4.0c optional-field extraction (WT-07, WT-17, WT-20)
-- [ ] M4.x-hybrid time-boxed: rules + known-issue check in code before the single call (hybrid)
+- [x] M4.x-hybrid time-boxed: rules + known-issue check in code before the single call (hybrid)
 - [ ] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory).
 - [ ] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks.
 - [ ] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set.
