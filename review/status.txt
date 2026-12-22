@@ -1,12 +1,8 @@
-# 2026-12-22T14:55:43Z at bbc667f
- M apps/api/src/nimbus_api/agent/graph.py
- M apps/api/src/nimbus_api/agent/ticket.py
- M apps/api/src/nimbus_api/agent/tools.py
- M apps/api/src/nimbus_api/config.py
- M apps/api/tests/test_agent_graph.py
- M apps/api/tests/test_ticket_agent.py
- M evals/run_ticket_tasks.py
-?? evals/reports/m4-ticket-agent/
-?? evals/reports/m4-ticket-hybrid/
-?? evals/reports/m4-ticket-single/
-?? review/
+# 2026-12-22T15:28:33Z at 5fbcc49
+ M README.md
+ M config/tenants/wix.yaml
+ M docs/OPEN_ISSUES.md
+ M docs/TASKS.md
+ M review/status.txt
+?? evals/reports/m4-hybrid-report.md
+?? review/codex-reply.txt
