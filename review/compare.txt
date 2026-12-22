@@ -1,0 +1,5 @@
+# 2026-12-22T14:56:36Z at 9c53f32
+  File "<string>", line 21
+    print('=====', name)
+    ^^^^^
+IndentationError: expected an indented block after 'for' statement on line 19
