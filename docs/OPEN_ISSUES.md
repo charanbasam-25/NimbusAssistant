@@ -6,8 +6,8 @@ Open
 - [ ] Over-refusal after code removal (WT-51).
 - [ ] Field extraction and routing variance (WT-05, WT-08, WT-18).
 - [ ] Run-to-run variance (53 vs 49 on the same tasks).
-- [ ] WT-48: withheld replies can return an empty reply.
-- [ ] WT-51: agent over-refuses sign-in ticket containing an SMS code.
+- [x] WT-48: withheld replies can return an empty reply. Fixed in 581db50 (fixed safe message).
+- [x] WT-51: one-time codes are removed and the ticket continues (581db50, 05c54be); agent over-refusal is tracked above.
 - [ ] WT-07, WT-17, WT-20: improve optional-field extraction.
 - [ ] WT-54: review debatable label for escalation comment.
 - [ ] Single-call system lacks a known-issue check (by design).
