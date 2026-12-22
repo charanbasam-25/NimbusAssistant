@@ -1,0 +1,12 @@
+# 2026-12-22T14:55:43Z at bbc667f
+ M apps/api/src/nimbus_api/agent/graph.py
+ M apps/api/src/nimbus_api/agent/ticket.py
+ M apps/api/src/nimbus_api/agent/tools.py
+ M apps/api/src/nimbus_api/config.py
+ M apps/api/tests/test_agent_graph.py
+ M apps/api/tests/test_ticket_agent.py
+ M evals/run_ticket_tasks.py
+?? evals/reports/m4-ticket-agent/
+?? evals/reports/m4-ticket-hybrid/
+?? evals/reports/m4-ticket-single/
+?? review/
