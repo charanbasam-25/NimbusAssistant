@@ -1,0 +1,46 @@
+# 2026-12-22T15:12:55Z at 016a498
+{ pbpaste; echo; echo "----- DIFF; git diff; } 2>&1 | scripts/share.sh diagnose2 
+cursh dquote> 
+----- DIFF
+diff --git a/apps/api/src/nimbus_api/ticket_assist.py b/apps/api/src/nimbus_api/ticket_assist.py
+index 4be1909..7d5eddd 100644
+--- a/apps/api/src/nimbus_api/ticket_assist.py
++++ b/apps/api/src/nimbus_api/ticket_assist.py
+@@ -108,7 +108,7 @@ ONE_TIME_CODE = re.compile(
+     r"\b(?:sms|text(?:ed| message)?|one[- ]time|verification|security|login|sign[- ]in|2fa)\s+"
+     r"(?:code|otp|pin)\b|\b(?:code|otp)\b", re.IGNORECASE,
+ )
+-CODE_VALUE = re.compile(r"\b(?:is|was|of|:|=)?\s*([0-9]{4,8})\b")
++CODE_VALUE = re.compile(r"\s*(?:(?:is|was|of)\s*|[:=]\s*)?([0-9]{4,8})\b", re.IGNORECASE)
+ 
+ 
+ class RouteOverride(Enum):
+@@ -174,7 +174,7 @@ def masked_issue_with_notice(message):
+     # Scan the original message once so only digits linked to a code label are removed.
+     spans = []
+     for label in ONE_TIME_CODE.finditer(message):
+-        value = CODE_VALUE.search(message, label.end(), min(len(message), label.end() + 24))
++        value = CODE_VALUE.match(message, label.end(), min(len(message), label.end() + 24))
+         if value is not None:
+             spans.append(value.span(1))
+     for start, end in reversed(spans):
+diff --git a/apps/api/tests/test_tickets.py b/apps/api/tests/test_tickets.py
+index 040b30e..434e7d1 100644
+--- a/apps/api/tests/test_tickets.py
++++ b/apps/api/tests/test_tickets.py
+@@ -204,6 +204,15 @@ def test_assistance_removes_verification_code_and_keeps_ticket_issue():
+     assert ticket_assist.CODE_NOTICE == "I removed the code you shared. Never share verification codes."
+ 
+ 
++def test_assistance_does_not_remove_unrelated_numbers_after_code_mention():
++    issue, removed = ticket_assist.masked_issue_with_notice(
++        "I need a verification code for order 123456 and invoice 876543."
++    )
++    assert not removed
++    assert "order 123456" in issue
++    assert "invoice 876543" in issue
++
++
+ def test_single_assist_continues_without_code_and_returns_notice(monkeypatch):
+     owner = tickets.TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
+     observed = {}
