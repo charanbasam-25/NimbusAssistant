@@ -65,6 +65,10 @@ BILLING_ISSUE = re.compile(
     r"(?:billing|invoice)\s+(?:dispute|error|problem))\b",
     re.IGNORECASE,
 )
+PLAN_BILLING = re.compile(
+    r"\b(?:invoices?|subscriptions?|(?:premium|studio|business) (?:plan|upgrade)|plan (?:charges?|refunds?))\b",
+    re.IGNORECASE,
+)
 DEPLOY_TERM = r"\b(?:deploy\w*|rollout|release|startup|container)\b"
 PAYMENT_DISPUTE = re.compile(
     r"\b(?:payment dispute|chargeback|unauthori[sz]ed (?:payment|charge))s?\b", re.IGNORECASE
@@ -104,6 +108,7 @@ class RouteOverride(Enum):
     MANUAL = "manual"
     SECURITY = "security_concern"
     BILLING = "billing_refund"
+    PAYMENT_DISPUTE = "payments_payouts"
     DEPLOY = "app_error"
 
 
@@ -162,6 +167,8 @@ def route_override(issue, *, ticket_agent=False):
         for match in TAKEOVER.finditer(issue):
             if not NON_INCIDENT.search(issue[:match.start()]):
                 return RouteOverride.SECURITY
+        if any(not NON_INCIDENT.search(issue[:m.start()]) for m in PAYMENT_DISPUTE.finditer(issue)):
+            return RouteOverride.PAYMENT_DISPUTE
     if BILLING_ISSUE.search(issue) and DEPLOY_ISSUE.search(issue):
         priorities = {
             RouteOverride.BILLING
@@ -176,7 +183,7 @@ def route_override(issue, *, ticket_agent=False):
         if not NON_INCIDENT.search(issue[: match.start()]):
             return RouteOverride.SECURITY
     if ticket_agent:
-        for pattern in (BILLING_ISSUE, PAYMENT_DISPUTE):
+        for pattern in (BILLING_ISSUE, PLAN_BILLING):
             for match in pattern.finditer(issue):
                 if not NON_INCIDENT.search(issue[:match.start()]):
                     return RouteOverride.BILLING

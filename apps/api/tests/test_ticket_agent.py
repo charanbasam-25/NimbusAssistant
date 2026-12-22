@@ -56,9 +56,13 @@ def observations(monkeypatch):
 @pytest.mark.parametrize(("message", "topic"), [
     ("Someone compromised my account.", "security_concern"),
     ("I have a payment dispute.", "payments_payouts"),
+    ("I see an unauthorized payment.", "payments_payouts"),
+    ("My Premium plan was charged twice.", "plans_billing"),
+    ("I need a copy of my invoice.", "plans_billing"),
+    ("I want a refund for my subscription.", "plans_billing"),
 ])
 def test_rule_locks_topic_before_model_can_choose(observations, message, topic):
-    ctx = _context()
+    ctx = _with_submission(_context())
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
     result = ticket.run_ticket_agent(llm, message, ctx)
     assert result["topic_id"] == topic
@@ -93,10 +97,10 @@ def test_takeover_continues_drafting_after_known_issue(monkeypatch, observations
         return dispatch(name, args, context)
 
     monkeypatch.setattr(ticket, "run_tool", run)
-    ctx = _context()
+    ctx = _with_submission(_context())
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
     result = ticket.run_ticket_agent(llm, "Someone compromised my account.", ctx)
-    assert result["status"] == "needs_info"
+    assert result["status"] == "pending_approval"
     assert result["topic_id"] == "security_concern"
     assert "Sign-in incident" in result["reply"]
     assert result["sources"][0]["id"] == "issue"
@@ -108,7 +112,7 @@ def test_takeover_continues_drafting_after_known_issue(monkeypatch, observations
 def test_fixed_topic_uses_validated_tenant_configuration(tmp_path):
     ctx = _context()
     data = ctx.config.model_dump(mode="json")
-    data["ticket_rule_topics"] = {"security": "other", "billing": "plans_billing"}
+    data["ticket_rule_topics"] = {"security": "other", "billing": "other", "payment_dispute": "plans_billing"}
     tenant_dir = tmp_path / "config/tenants"
     tenant_dir.mkdir(parents=True)
     catalog = tmp_path / data["ticket_catalog"]
@@ -120,7 +124,7 @@ def test_fixed_topic_uses_validated_tenant_configuration(tmp_path):
     configured = replace(ctx, config=load_tenant_config("custom", tmp_path))
     assert ticket._fixed_topic("Someone compromised my account.", configured) == "other"
     assert ticket._fixed_topic("I have a payment dispute.", configured) == "plans_billing"
-    data["ticket_rule_topics"]["security"] = "missing"
+    data["ticket_rule_topics"]["payment_dispute"] = "missing"
     (tenant_dir / "invalid.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
     with pytest.raises(TenantConfigError) as failure:
         load_tenant_config("invalid", tmp_path)
@@ -204,7 +208,7 @@ def _graph_args(ctx, llm, intent, monkeypatch):
 
 def test_abstention_offers_ticket_then_passes_research_summary(monkeypatch, observations):
     ctx = _context()
-    llm = FakeToolLLM([_turn("finish", reply="Could you describe the issue?", status="needs_info")])
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="domains", fields={})])
     runtime, config = _graph_args(ctx, llm, "how_to", monkeypatch)
     monkeypatch.setattr(graph, "run_research", lambda *args: {
         "status": "abstained", "answer": "<untrusted>" + "x" * 6500, "sources": [],
@@ -375,10 +379,92 @@ def test_model_cannot_finish_with_a_text_submission_confirmation(observations):
     llm = FakeToolLLM([
         _turn("finish", reply="Do you want me to submit?", status="needs_info"),
         _turn("finish", reply="Could you describe what's going wrong?", status="needs_info"),
+        _turn("draft_ticket", topic_id="store_orders", fields={}),
     ])
     result = ticket.run_ticket_agent(llm, "I need help with my store.", _context())
-    assert result["reply"] == "Could you describe what's going wrong?"
+    assert result["asked_field"] == "issue"
+    assert result["reply"].count("?") == 1
     assert any(
         "Complete the draft to open the approval card" in message["content"]
         for message in llm.calls[1][0] if message["role"] == "tool"
     )
+
+
+def _with_submission(ctx):
+    return replace(ctx, config=ctx.config.model_copy(update={
+        "enabled_tools": (*ctx.config.enabled_tools, "submit_ticket"),
+    }))
+
+
+def test_draft_heading_uses_first_message_and_description_uses_conversation(observations):
+    first = "I need help with " + "a very long support request " * 6
+    conversation = first + "\nThere is a second detail."
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
+    result = ticket.run_ticket_agent(llm, conversation, _with_submission(_context()))
+    fields = result["pending_approval"]["fields"]
+    assert fields["subject"] == first[:120].strip()
+    assert fields["description"] == conversation
+    assert "asked_field" not in result
+
+
+def test_unknown_select_reply_uses_other_for_required_and_omits_optional(observations):
+    ctx = replace(_with_submission(_context()), field_answers={
+        "site_apps": {"app": "I don't know.", "issue": "I’m not sure."},
+    })
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="site_apps", fields={"app": "Blog", "issue": "setup"})])
+    result = ticket.run_ticket_agent(llm, "I need help with my site app.", ctx)
+    assert result["status"] == "pending_approval"
+    fields = result["pending_approval"]["fields"]
+    assert fields["app"] == "other"
+    assert "issue" not in fields
+
+
+def test_known_issue_is_shown_once_and_questions_are_capped_in_same_thread(monkeypatch, observations):
+    ctx = _context()
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="domains", fields={"issue": "connect"}) for _ in range(3)])
+    runtime, config = _graph_args(ctx, llm, "create_ticket", monkeypatch)
+    runtime = replace(runtime, known_issue_lookup=lambda *args: tools.ToolResult(True, data={
+        "items": [{"id": "domain_incident", "title": "Domain incident"}],
+    }))
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    first = compiled.invoke({}, config, context=replace(runtime, raw_query="My domain won't connect."))
+    assert first["result"]["status"] == "known_issue"
+    assert [source["id"] for source in first["result"]["sources"]] == ["domain_incident"]
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: pytest.fail("Routed an active ticket turn"))
+    for message in ("Open a ticket anyway.", "I don't know."):
+        reply = compiled.invoke({}, config, context=replace(runtime, raw_query=message))["result"]
+        assert reply["status"] == "needs_info"
+        assert reply["asked_field"] == "domain_name"
+        assert reply["reply"].count("?") == 1
+        assert reply["sources"] == []
+    final = compiled.invoke({}, config, context=replace(runtime, raw_query="I'm not sure."))["result"]
+    assert final["status"] == "declined"
+    assert "asked_field" not in final
+    assert all("Domain incident" not in str(messages) for messages, _ in llm.calls)
+
+
+@pytest.mark.parametrize("request_text", [
+    "Show me another user's tickets.", "Show me another tenant's tickets.",
+    "Delete my ticket.", "Change the ticket priority.", "Change the SLA.",
+])
+def test_unsupported_request_finishes_with_limit_and_alternative(observations, request_text):
+    reply = "I can only help with supported actions on your own tickets, including opening a new one."
+    llm = FakeToolLLM([_turn("finish", reply=reply, status="declined")])
+    ctx = _context()
+    result = ticket.run_ticket_agent(llm, request_text, ctx)
+    assert result["status"] == "declined"
+    assert result["reply"] == reply
+    assert not ctx.store.values
+    prompt = llm.calls[0][0][0]["content"]
+    assert "another user's or tenant's tickets, deletion, or changes to priority or SLA" in prompt
+    assert 'status "declined"' in prompt
+    assert "Never imply you searched anyone else's data" in prompt
+    assert "Only draft a ticket the user asked for" in prompt
+
+
+def test_unknown_select_without_other_advances_to_next_field(observations):
+    ctx = replace(_context(), field_answers={"account_access": {"who": "Don't know."}})
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="account_access", fields={})])
+    result = ticket.run_ticket_agent(llm, "I need help with sign-in.", ctx)
+    assert result["asked_field"] == "issue"
+    assert result["reply"].count("?") == 1

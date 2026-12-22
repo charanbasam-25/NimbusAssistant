@@ -17,7 +17,7 @@ from nimbus_api import ticket_assist, tickets
 from nimbus_api.agent import approval
 from nimbus_api.agent.tools import (
     TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec,
-    fill_catalog_options, run_tool, tool_error,
+    UNSURE_FIELD_REPLIES, fill_catalog_options, normalize_field_reply, run_tool, tool_error,
 )
 from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, tool_result_message
 from nimbus_api.pii import mask_pii
@@ -65,12 +65,41 @@ def _fixed_topic(message, context):
     configured = context.config.ticket_rule_topics
     if route == ticket_assist.RouteOverride.SECURITY:
         return configured.security if configured else "security_concern"
+    if route == ticket_assist.RouteOverride.PAYMENT_DISPUTE:
+        if configured:
+            return configured.payment_dispute
+        return "payments_payouts" if "payments_payouts" in tickets.catalog(context.tenant_id)[1] else "billing_refund"
     if route == ticket_assist.RouteOverride.BILLING:
         if configured:
             return configured.billing
         _, topics = tickets.catalog(context.tenant_id)
-        return "payments_payouts" if "payments_payouts" in topics else "billing_refund"
+        return "plans_billing" if "plans_billing" in topics else "billing_refund"
     return None
+
+
+def conversation_fields(topic, proposed, message, context):
+    fields = fill_catalog_options(topic, proposed, message, context.tenant_id)
+    if not fields.get("subject", "").strip():
+        fields["subject"] = message.strip().partition("\n")[0][:120] or "Support request"
+    if not fields.get("description", "").strip():
+        fields["description"] = message.strip()[:2000] or fields["subject"]
+    answers = context.field_answers.get(topic["id"], {})
+    for rule in topic["fields"]:
+        name = rule["name"]
+        if name not in answers:
+            continue
+        answer = normalize_field_reply(answers[name])
+        if rule["type"] == "select" and answer in UNSURE_FIELD_REPLIES:
+            fields.pop(name, None)
+            if rule["required"] and "other" in rule.get("options", []):
+                fields[name] = "other"
+        elif rule["type"] == "select":
+            choice = answer.removeprefix("it's ").removeprefix("it is ")
+            for option in rule["options"]:
+                if option.casefold() == choice:
+                    fields[name] = option
+                    break
+    return fields
 
 
 def _pending(result, topic=None):
@@ -152,11 +181,17 @@ def run_ticket_agent(llm, message, context, research_summary=None):
         )
     except Exception as error:
         known = tool_error(error, context)
+    if known.ok:
+        items = [
+            item for item in (known.data or {}).get("items", [])
+            if item.get("id") not in context.shown_issues
+        ]
+        known = ToolResult(True, data={"items": items})
     sources = [
         {key: item.get(key) for key in ("id", "title", "url", "source_path")}
         for item in (known.data or {}).get("items", [])
     ] if known.ok else []
-    if sources and fixed is None and not context.continue_after_known_issue:
+    if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
         return _result(
             "known_issue", "I found a known issue that may help. You can still open a ticket.",
             sources=sources, topic_id=None,
@@ -175,7 +210,7 @@ def run_ticket_agent(llm, message, context, research_summary=None):
 def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started):
     thread_id = context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id)
     approval_context = approval.ApprovalContext(
-        context.connection, context.store, context.owner, context.tenant_id, thread_id,
+        context.connection, context.store, context.owner, context.tenant_id, thread_id, context.approval_clock,
     )
     if fixed:
         try:
@@ -249,10 +284,12 @@ def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args,
 def _handle_call(call, context, approval_context, fixed, message):
     if call.name == "finish":
         args = FinishArgs.model_validate(call.arguments)
-        if args.status not in {"needs_info", "declined"}:
-            return ToolResult(False, error="status requires a verified tool result"), None
         if SUBMISSION_CONFIRMATION.search(args.reply):
             return ToolResult(False, error="Complete the draft to open the approval card."), None
+        if args.status == "needs_info" or "?" in args.reply:
+            return ToolResult(False, error="Use draft_ticket with the chosen topic; the server asks for missing fields."), None
+        if args.status != "declined":
+            return ToolResult(False, error="status requires a verified tool result"), None
         return ToolResult(True), _result(args.status, args.reply, topic_id=fixed)
     if call.name == "request_approval":
         return _request_approval(call.arguments, context, approval_context, fixed, message)
@@ -270,7 +307,7 @@ def _handle_call(call, context, approval_context, fixed, message):
             duplicate = _duplicates(topic, message, context, approval_context)
             if duplicate:
                 return ToolResult(True, data=duplicate), duplicate
-        fields = fill_catalog_options(entry, args.fields, message, context.tenant_id)
+        fields = conversation_fields(entry, args.fields, message, context)
         result = run_tool(call.name, {"topic_id": topic, "fields": fields}, context)
         question = (result.data or {}).get("next_question")
         if result.ok and question:
@@ -283,5 +320,9 @@ def _handle_call(call, context, approval_context, fixed, message):
             if proposal.ok:
                 return result, _pending(proposal, topic)
             return ToolResult(False, data=result.data, error=proposal.error), None
+        if result.ok:
+            return result, _result(
+                "declined", "I can continue when you have the remaining ticket details.", topic_id=topic,
+            )
         return result, None
     return run_tool(call.name, raw, context), None

@@ -14,7 +14,8 @@ prompts:
 ticket_catalog: data/tickets/topics-wix.yaml
 ticket_rule_topics:
   security: security_concern
-  billing: payments_payouts
+  billing: plans_billing
+  payment_dispute: payments_payouts
 enabled_tools:
   - retrieve
   - ticket_catalog

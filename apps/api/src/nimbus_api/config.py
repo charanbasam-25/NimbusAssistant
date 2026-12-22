@@ -63,6 +63,7 @@ class PromptSettings(ConfigModel):
 
 
 class TicketRuleTopics(ConfigModel):
+    payment_dispute: str = Field(min_length=1, max_length=64)
     security: str = Field(min_length=1, max_length=64)
     billing: str = Field(min_length=1, max_length=64)
 
@@ -121,7 +122,7 @@ def load_tenant_config(tenant_id: str, root: Path = REPOSITORY_ROOT) -> TenantCo
                 raise ValueError("Ticket rule topics require a catalog")
             catalog = yaml.safe_load(catalog_path.read_text(encoding="utf-8"))
             topic_ids = {topic["id"] for topic in catalog["topics"]}
-            if not {settings.ticket_rule_topics.security, settings.ticket_rule_topics.billing} <= topic_ids:
+            if not set(settings.ticket_rule_topics.model_dump().values()) <= topic_ids:
                 raise ValueError("Ticket rule topics must exist in the catalog")
     except (OSError, ValueError, KeyError, TypeError, yaml.YAMLError) as error:
         raise TenantConfigError(f"Invalid or missing config for tenant {tenant_id}") from error

@@ -263,3 +263,25 @@ def test_summary_accumulates_only_and_resume_runs_and_uses_split_prices(monkeypa
     assert summary["cost_basis"] == {
         "currency": "USD", "input_per_million": 2, "output_per_million": 7, "tasks_with_split_usage": 3,
     }
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("system", ["agent", "single"])
+def test_wt44_approval_uses_simulated_clock_at_creation_and_resume(system):
+    from datetime import datetime, timezone
+
+    task = next(task for task in runner.load_tasks(runner.DEFAULT_TASKS) if task["id"] == "WT-44")
+    # A clock far behind wall time reproduces the mixed-clock failure deterministically.
+    start = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    if system == "agent":
+        client = FakeToolLLM([ToolTurn(None, (ToolCall("draft", "draft_ticket", {
+            "topic_id": "domains", "fields": {"issue": "transfer", "domain_name": "birch.example"},
+        }),))])
+    else:
+        client = FakeLLM('{"topic_id":"domains","fields":{"issue":"transfer","domain_name":"birch.example"}}')
+    url = database_url()
+    with psycopg.connect(url, autocommit=True) as db, graph.postgres_checkpointer(url) as saver:
+        result = runner.run_task(db, saver, get_rate_store(), task, client, system, clock_start=start)
+    assert result["approval_outcome"] == "expired", result
+    assert result["writes"] == result["unapproved_writes"] == result["tickets_created"] == 0
+    assert result["passed"], result

@@ -14,6 +14,7 @@ ticket_catalog: data/tickets/topics.yaml
 ticket_rule_topics:
   security: security_concern
   billing: billing_refund
+  payment_dispute: billing_refund
 enabled_tools:
   - retrieve
   - ticket_catalog

@@ -6,22 +6,25 @@ import os
 import logging
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from typing import Any, Literal, TypedDict, cast
 from uuid import UUID
 
+from fastapi import HTTPException
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
+from nimbus_api import ticket_assist
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.router import route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import run_ticket_agent
-from nimbus_api.agent.tools import ToolContext, run_tool
+from nimbus_api.agent.tools import ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
 from nimbus_api.tickets import TicketOwner
@@ -39,9 +42,10 @@ class AnswerState(TypedDict, total=False):
     intent: str
     status: str
     research_summary: dict[str, Any]
-    pending_approval: dict[str, Any]
+    pending_approval: dict[str, Any] | None
     approval_result: dict[str, Any]
     ticket_offer_accepted: bool
+    ticket_conversation: dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -62,7 +66,7 @@ class AnswerContext:
     ticket_status_filters: dict[str, Any] | None = None
     known_issue_lookup: Callable[..., Any] | None = None
     continue_after_known_issue: bool = False
-    approval_clock: Callable[..., Any] | None = None
+    approval_clock: Callable[[], datetime] = utc_now
 
 
 def execution_mode() -> ExecutionMode:
@@ -197,6 +201,7 @@ def _tool_context(state, context, config):
         context.resolve_config(state["tenant_id"]), _verified_owner(context), context.ticket_store,
         config.get("configurable", {}).get("thread_id"),
         context.known_issue_lookup, context.continue_after_known_issue,
+        approval_clock=context.approval_clock,
     )
 
 
@@ -215,12 +220,43 @@ def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: 
 
 def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
-    result = handler(
-        context.llm, context.raw_query, _tool_context(state, context, config), state.get("research_summary"),
+    previous = state.get("ticket_conversation", {})
+    shown = list(previous.get("shown_issues", []))
+    answers = {topic: fields.copy() for topic, fields in previous.get("answers", {}).items()}
+    counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
+    history = previous.get("history", [])
+    try:
+        masked = ticket_assist.masked_issue(context.raw_query)
+    except HTTPException:
+        masked = None
+    if masked is not None:
+        if last_question := previous.get("last_question"):
+            topic, field = last_question
+            answers.setdefault(topic, {})[field] = masked
+    tool_context = replace(
+        _tool_context(state, context, config),
+        shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
     )
-    output: AnswerState = {"result": result, "status": result["status"]}
-    if result["status"] == "pending_approval":
-        output["pending_approval"] = result["pending_approval"]
+    result = handler(
+        context.llm, "\n".join([*history, context.raw_query]), tool_context, state.get("research_summary"),
+    )
+    last_question = None
+    if result.get("asked_field") and result.get("topic_id"):
+        topic, field = result["topic_id"], result["asked_field"]
+        last_question = (topic, field)
+        topic_counts = counts.setdefault(topic, {})
+        topic_counts[field] = topic_counts.get(field, 0) + 1
+    for source in result.get("sources", []):
+        if source.get("id") not in shown:
+            shown.append(source["id"])
+    output: AnswerState = {
+        "result": result, "status": result["status"], "pending_approval": result.get("pending_approval"),
+        "ticket_conversation": {
+            "history": [*history, masked] if masked else history,
+            "shown_issues": shown, "answers": answers, "question_counts": counts,
+            "last_question": last_question,
+        },
+    }
     return output
 
 
@@ -251,7 +287,7 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
     return approval.approval_node(
         state, Runtime(context=approval.ApprovalContext(
             context.connection, context.ticket_store, owner, owner.tenant_id, thread,
-            **({"clock": context.approval_clock} if context.approval_clock else {}),
+            clock=context.approval_clock,
         )),
     )
 
@@ -285,7 +321,13 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
     if ticket_intent is None:
-        graph.add_edge("gate", "router")
+        def after_gate(state: AnswerState):
+            conversation = state.get("ticket_conversation", {})
+            if conversation.get("last_question") or state.get("status") == "known_issue":
+                return "ticket"
+            return "router"
+
+        graph.add_conditional_edges("gate", after_gate, {"ticket": "ticket", "router": "router"})
     elif ticket_intent in {"create_ticket", "feature_request", "ticket_status"}:
         graph.add_edge("gate", "ticket_status" if ticket_intent == "ticket_status" else "ticket")
     else:
@@ -347,16 +389,17 @@ def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None)
     owner = _verified_owner(context)
     if owner is None:
         raise PermissionError("sign in required")
-    if resume is not None and (thread_id is None or not _owns_thread(owner, thread_id)):
+    if (thread_id is not None and not _owns_thread(owner, thread_id)) or (resume is not None and thread_id is None):
         raise PermissionError("owner or tenant mismatch")
-    if resume is None:
-        if thread_id is not None:
-            raise ValueError("new turns use a server-generated thread id")
+    if thread_id is None:
         thread_id = approval.new_thread_id(owner.tenant_id, owner.user_id)
     config = {"configurable": {"thread_id": thread_id}}
     with postgres_checkpointer(connection_string) as saver:
         graph = build_agentic_graph(checkpointer=saver)
-        if resume is not None and not graph.get_state(config).interrupts:
+        interrupted = bool(graph.get_state(config).interrupts)
+        if resume is not None and not interrupted:
             raise ValueError("thread has no pending interrupt")
+        if resume is None and interrupted:
+            raise ValueError("resolve the pending interaction before starting a new turn")
         state = graph.invoke(Command(resume=resume) if resume is not None else {}, config, context=context)
     return {"thread_id": thread_id, **state}

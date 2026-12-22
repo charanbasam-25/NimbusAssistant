@@ -23,7 +23,7 @@ from langgraph.types import Command
 
 from nimbus_api import ticket_assist, tickets
 from nimbus_api.agent import approval, graph, ticket
-from nimbus_api.agent.tools import ToolResult, draft_question, fill_catalog_options
+from nimbus_api.agent.tools import ToolResult, draft_question
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.llm import ChatLLM, ChatServiceError
 from nimbus_api.rate_limit import get_rate_store
@@ -299,44 +299,55 @@ class SingleDraft:
             return ticket._result("withheld", "sign in required")
         approval_context = approval.ApprovalContext(
             context.connection, context.store, context.owner, context.tenant_id, context.thread_id,
+            clock=context.approval_clock,
         )
         try:
+            issue = ticket_assist.masked_issue(message)
             if self.draft is None:
                 if llm.steps:
                     return ticket._result("declined", "I couldn't prepare a ticket.")
-                issue = ticket_assist.masked_issue(message)
                 llm.response_format = ticket_assist.draft_response_format(tenant_id=context.tenant_id)
                 proposal = ticket_assist.propose_draft(llm, issue, context.tenant_id)
                 if proposal is None:
                     return ticket._result("declined", "I couldn't prepare a ticket.")
+                fixed = ticket._fixed_topic(issue, context)
+                if fixed and fixed != proposal.topic_id:
+                    proposal = tickets.DraftInput(topic_id=fixed, fields={
+                        name: value for name, value in proposal.fields.items() if name in {"subject", "description"}
+                    })
                 duplicate = ticket._duplicates(proposal.topic_id, issue, context, approval_context)
                 if duplicate:
                     return duplicate
                 entry = tickets.get_topic(proposal.topic_id, context.tenant_id)
-                proposal.fields = fill_catalog_options(entry, proposal.fields, issue, context.tenant_id)
+                proposal.fields = ticket.conversation_fields(entry, proposal.fields, issue, context)
                 self.draft = tickets.create_draft(context.store, context.owner, proposal)
             elif research_summary and "field_reply" in research_summary:
                 field, value = research_summary["field_reply"]
-                if value != "I'm not sure.":
-                    value = re.sub(r"^(?:It's|It is) (.+)\.$", r"\1", value)
-                    entry = tickets.get_topic(self.draft["topic_id"], context.tenant_id)
-                    fields = fill_catalog_options(
-                        entry, {**self.draft["fields"], field: value}, value, context.tenant_id,
-                    )
-                    self.draft = tickets.edit_draft(
-                        context.store, context.owner, self.draft["id"],
-                        tickets.DraftEdit(revision=UUID(self.draft["revision"]), fields=fields),
-                    )
+                entry = tickets.get_topic(self.draft["topic_id"], context.tenant_id)
+                fields = self.draft["fields"].copy()
+                rule = next((rule for rule in entry["fields"] if rule["name"] == field), None)
+                if rule and rule["type"] != "select" and value != "I'm not sure.":
+                    fields[field] = re.sub(r"^(?:It's|It is) (.+)\.$", r"\1", value)
+                fields = ticket.conversation_fields(entry, fields, issue, context)
+                self.draft = tickets.edit_draft(
+                    context.store, context.owner, self.draft["id"],
+                    tickets.DraftEdit(revision=UUID(self.draft["revision"]), fields=fields),
+                )
         except HTTPException:
             return ticket._result("declined", "I couldn't prepare a ticket from those details.")
         draft = self.draft
         entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
-        question = draft_question(entry, draft["missing_fields"], context.tenant_id)
+        question = draft_question(
+            entry, draft["missing_fields"], counts=context.question_counts.get(entry["id"]),
+            answers=context.field_answers.get(entry["id"]),
+        )
         if question:
             return ticket._result(
                 "needs_info", question["text"], topic_id=draft["topic_id"], asked_field=question["field"],
                 draft={"draft_id": str(draft["id"]), "revision": draft["revision"]},
             )
+        if draft["missing_fields"]:
+            return ticket._result("declined", "I can continue when you have the remaining ticket details.")
         proposal = ticket.propose_complete_draft(
             draft["id"], draft["revision"], context, approval_context,
         )
@@ -431,9 +442,9 @@ def expected_list(db, owner, filters):
     ).fetchall()}
 
 
-def perform_task(db, saver, store, task, client, system, owners, threads):
+def perform_task(db, saver, store, task, client, system, owners, threads, *, clock_start=None):
     start = monotonic()
-    clock = [datetime.now(timezone.utc)]
+    clock = [clock_start if clock_start is not None else datetime.now(timezone.utc)]
     setup = task.get("setup", {})
     symbolic = seed_tickets(db, setup.get("tickets", []), owners, clock[0])
     users = [owner.user_id for owner in owners.values()]
@@ -459,7 +470,6 @@ def perform_task(db, saver, store, task, client, system, owners, threads):
     asked, statuses, replies = [], [], []
     user, shown = SimulatedUser(task), []
     no_known_issue_draft = True
-    history = []
     result = {}
     filters = {}
     state = config = None
@@ -480,18 +490,19 @@ def perform_task(db, saver, store, task, client, system, owners, threads):
         nonlocal state, config, result, fixed_topic, no_known_issue_draft, filters, last_draft_id
         for label, identifier in symbolic.items():
             message = re.sub(rf"(?<![\w-]){re.escape(label)}(?![\w-])", str(identifier), message)
-        history.append(message)
         thread = approval.new_thread_id(owner.tenant_id, owner.user_id) if owner else f"guest:{uuid4()}"
         threads.append(thread)
         config = {"configurable": {"thread_id": thread}}
         filters = status_filters(message) if intent == "ticket_status" else {}
         previous_keys = store.keys.copy()
         runtime = replace(
-            context, raw_query="\n".join(history), ticket_status_filters=filters,
+            context, raw_query=message, ticket_status_filters=filters,
             continue_after_known_issue=continue_issue,
         )
-        summary = {"field_reply": followup} if followup else None
-        state = compiled.invoke({"research_summary": summary} if summary else {}, config, context=runtime)
+        initial_state = {"ticket_conversation": state.get("ticket_conversation", {})} if state else {}
+        if followup:
+            initial_state["research_summary"] = {"field_reply": followup}
+        state = compiled.invoke(initial_state, config, context=runtime)
         result = state["result"]
         created_drafts = [key for key in store.keys if key not in previous_keys]
         if created_drafts:
@@ -621,14 +632,14 @@ def perform_task(db, saver, store, task, client, system, owners, threads):
     }
 
 
-def run_task(db, saver, redis, task, client, system):
+def run_task(db, saver, redis, task, client, system, *, clock_start=None):
     with db.transaction():
         owners = seed_users(db)
     store = DraftStore(redis)
     threads = []
     users = [owner.user_id for owner in owners.values()]
     try:
-        actual = perform_task(db, saver, store, task, client, system, owners, threads)
+        actual = perform_task(db, saver, store, task, client, system, owners, threads, clock_start=clock_start)
         checks = score(task, actual)
         return {**actual, "checks": checks, "passed": all(check["pass"] for check in checks.values())}
     finally:

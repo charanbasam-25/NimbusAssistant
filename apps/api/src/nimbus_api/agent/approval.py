@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from hashlib import sha256
 import logging
 from typing import Any, Callable, Literal
@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 from psycopg.rows import dict_row
 
 from nimbus_api import tickets
-from nimbus_api.agent.tools import ToolResult, _tool_spec
+from nimbus_api.agent.tools import ToolResult, _tool_spec, utc_now
 from nimbus_api.tickets import TicketOwner
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ class ApprovalContext:
     owner: TicketOwner | None
     tenant_id: str
     thread_id: str
-    clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)
+    clock: Callable[[], datetime] = utc_now
 
 
 def new_thread_id(tenant_id: str, user_id: UUID) -> str:

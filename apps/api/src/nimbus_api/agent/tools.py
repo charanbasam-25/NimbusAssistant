@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import logging
 import re
-from dataclasses import dataclass, field
 from typing import Any, Literal
 from uuid import UUID
 
@@ -18,6 +20,11 @@ from nimbus_api import tickets
 from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
+UNSURE_FIELD_REPLIES = {"i'm not sure", "not sure", "i don't know", "don't know", "i do not know", "unsure"}
+
+
+def utc_now():
+    return datetime.now(timezone.utc)
 
 
 class ToolArgs(BaseModel):
@@ -71,6 +78,10 @@ class ToolContext:
     thread_id: str | None = None
     known_issue_lookup: Any | None = None
     continue_after_known_issue: bool = False
+    approval_clock: Callable[[], datetime] = utc_now
+    shown_issues: tuple[str, ...] = ()
+    field_answers: dict[str, dict[str, str]] = field(default_factory=dict)
+    question_counts: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -270,11 +281,23 @@ def fill_catalog_options(topic, fields, message, tenant_id):
     return fields
 
 
-def draft_question(topic, missing, tenant_id):
-    question = tickets.next_question({"frozen": False, "follow_ups": 0}, missing)
+def normalize_field_reply(reply):
+    return reply.strip().rstrip(".!?").casefold().replace("’", "'")
+
+
+def draft_question(topic, missing, *, counts=None, answers=None):
+    counts = counts or {}
+    answers = answers or {}
+    rules = {rule["name"]: rule for rule in topic["fields"]}
+    eligible = [
+        name for name in missing if name in rules and name not in {"subject", "description"}
+        and counts.get(name, 0) < 2
+        and not (rules[name]["type"] == "select"
+                 and normalize_field_reply(answers.get(name, "")) in UNSURE_FIELD_REPLIES)
+    ]
+    question = tickets.next_question({"frozen": False, "follow_ups": 0}, eligible)
     if question:
-        rule = next(rule for rule in tickets.editable_fields(topic, tenant_id)
-                    if rule["name"] == question["field"])
+        rule = rules[question["field"]]
         if rule["type"] == "select":
             question["text"] = f"Which fits best: {', '.join(rule['options'])}?"
     return question
@@ -352,7 +375,9 @@ def draft_ticket(args: DraftTicketArgs, context: ToolContext) -> ToolResult:
         topic = tickets.get_topic(args.topic_id, context.tenant_id)
         _, missing = tickets.validated_fields(topic, draft["fields"], tenant_id=context.tenant_id)
         return ToolResult(ok=True, data={"draft_id": str(draft["id"]), "revision": draft["revision"], "missing_fields": missing,
-            "next_question": draft_question(topic, missing, context.tenant_id)})
+            "next_question": draft_question(topic, missing,
+                                            counts=context.question_counts.get(topic["id"]),
+                                            answers=context.field_answers.get(topic["id"]))})
     except Exception as error:
         return tool_error(error, context, fallback="draft unavailable")
 
