@@ -1,0 +1,11 @@
+# 2026-12-22T15:07:08Z at e897cf7
+{ pbpaste; echo; UV_CACHE_DIR=/tmp/nimbus-uv-cache make test 2>&1 | tail -3; UV_CACHE_DIR=/tmp/nimbus-uv-cache make test-int 2>&1 | tail -3; git status --short; } 2>&1 | scripts/share.sh diagnose
+........................................................................ [ 91%]
+.............................................                            [100%]
+549 passed, 50 deselected in 1.48s
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+50 passed, 549 deselected, 1 warning in 2.25s
+ M apps/api/src/nimbus_api/ticket_assist.py
+ M apps/api/tests/test_tickets.py
+?? review/diagnose.txt
