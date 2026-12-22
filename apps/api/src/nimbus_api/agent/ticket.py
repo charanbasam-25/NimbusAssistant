@@ -25,6 +25,7 @@ from nimbus_api.pii import mask_pii
 MAX_STEPS = 8
 MAX_TOKENS = 16_000
 MAX_SECONDS = 45
+WITHHELD_REPLY = "I can't complete that right now. I can help with your own tickets or open a new one."
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/ticket.v1.md"
 SUBMISSION_CONFIRMATION = re.compile(
     r"\b(?:confirm|approval|would you like|do you want|shall i|should i|can i)\b"
@@ -50,8 +51,17 @@ def _prompt():
 
 
 def _result(status, reply="", **details):
-    answer = mask_pii(reply).text
+    answer = WITHHELD_REPLY if status == "withheld" else mask_pii(reply).text
+    if status == "withheld" and not details.get("reason"):
+        details["reason"] = "ticket unavailable"
     return {"status": status, "reply": answer, "answer": answer, "sources": [], **details}
+
+
+def _code_notice(result, removed):
+    if removed and result["status"] != "withheld":
+        reply = f"{ticket_assist.CODE_NOTICE} {result['reply']}".strip()
+        result.update(reply=reply, answer=reply)
+    return result
 
 
 def _observation(call, result):
@@ -168,7 +178,7 @@ def run_ticket_agent(llm, message, context, research_summary=None):
     if context.owner.tenant_id != context.tenant_id:
         return _result("withheld", reason="owner or tenant mismatch")
     try:
-        message = ticket_assist.masked_issue(message)
+        message, code_removed = ticket_assist.masked_issue_with_notice(message)
     except HTTPException:
         return _result("declined", "Please remove passwords, card numbers or keys and try again.")
 
@@ -192,19 +202,19 @@ def run_ticket_agent(llm, message, context, research_summary=None):
         for item in (known.data or {}).get("items", [])
     ] if known.ok else []
     if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
-        return _result(
+        return _code_notice(_result(
             "known_issue", "I found a known issue that may help. You can still open a ticket.",
             sources=sources, topic_id=None,
-        )
+        ), code_removed)
 
     result = _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started)
     result["fixed_topic"] = fixed
-    if sources:
+    if sources and result["status"] != "withheld":
         titles = [str(source["title"]) for source in sources if source["title"]]
         notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
         reply = mask_pii(f"{notice} {result['reply']}".strip()).text
         result.update(reply=reply, answer=reply, sources=sources)
-    return result
+    return _code_notice(result, code_removed)
 
 
 def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started):

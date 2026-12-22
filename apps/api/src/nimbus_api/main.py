@@ -618,21 +618,22 @@ def create_ticket_draft(request: tickets.DraftInput, owner: VerifiedTicketOwner)
 @ticket_router.post("/assist")
 def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicketOwner):
     enabled_tenant_tool(owner.tenant_id, "assist_ticket")
-    issue = ticket_assist.masked_issue(request.message)
+    issue, code_removed = ticket_assist.masked_issue_with_notice(request.message)
     store = get_rate_store()
     try:
         retry = answer_retry_after(store, "signed_in", str(owner.user_id))
     except (RedisError, ValueError):
-        return {"draft": None}
+        return {"draft": None, "reply": ticket_assist.CODE_NOTICE if code_removed else None}
     if retry:
-        return {"draft": None}
+        return {"draft": None, "reply": ticket_assist.CODE_NOTICE if code_removed else None}
     llm = ChatLLM.from_env()
     llm.timeout = 15
     llm.max_tokens = 300
     llm.response_format = ticket_assist.draft_response_format(tenant_id=owner.tenant_id)
     proposal = ticket_assist.propose_draft(llm, issue, owner.tenant_id)
     return {
-        "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None
+        "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None,
+        "reply": ticket_assist.CODE_NOTICE if code_removed else None,
     }
 
 

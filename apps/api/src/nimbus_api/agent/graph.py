@@ -23,7 +23,7 @@ from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.router import route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
-from nimbus_api.agent.ticket import run_ticket_agent
+from nimbus_api.agent.ticket import WITHHELD_REPLY, run_ticket_agent
 from nimbus_api.agent.tools import ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
@@ -240,6 +240,10 @@ def _run_ticket_node(state, runtime, config, handler):
     result = handler(
         context.llm, "\n".join([*history, context.raw_query]), tool_context, state.get("research_summary"),
     )
+    if result.get("status") == "withheld":
+        result.update(reply=WITHHELD_REPLY, answer=WITHHELD_REPLY)
+        if not result.get("reason"):
+            result["reason"] = "ticket unavailable"
     last_question = None
     if result.get("asked_field") and result.get("topic_id"):
         topic, field = result["topic_id"], result["asked_field"]

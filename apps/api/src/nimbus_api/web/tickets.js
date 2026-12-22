@@ -134,15 +134,16 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
     form.addEventListener("submit", (event) => {
       event.preventDefault();
       run(async (api) => {
-        const { draft } = await api("/tickets/assist", { body: { message: input.value } });
+        const { draft, reply } = await api("/tickets/assist", { body: { message: input.value } });
         if (!draft) {
           showTopics(flow, true);
-          status.textContent = "Nimbus couldn’t pick a topic. Choose one to continue.";
+          status.textContent = [reply, "Nimbus couldn’t pick a topic. Choose one to continue."].filter(Boolean).join(" ");
           return;
         }
         flow.schema = await api(`/tickets/topics/${encodeURIComponent(draft.topic_id)}`);
         flow.draft = draft;
         showFollowUp(flow);
+        if (reply) status.textContent = reply;
       });
     });
     show("Describe your issue", form);

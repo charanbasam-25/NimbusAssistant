@@ -103,6 +103,13 @@ NON_INCIDENT = re.compile(
     re.IGNORECASE,
 )
 
+CODE_NOTICE = "I removed the code you shared. Never share verification codes."
+ONE_TIME_CODE = re.compile(
+    r"\b(?:sms|text(?:ed| message)?|one[- ]time|verification|security|login|sign[- ]in|2fa)\s+"
+    r"(?:code|otp|pin)\b|\b(?:code|otp)\b", re.IGNORECASE,
+)
+CODE_VALUE = re.compile(r"\b(?:is|was|of|:|=)?\s*([0-9]{4,8})\b")
+
 
 class RouteOverride(Enum):
     MANUAL = "manual"
@@ -158,8 +165,22 @@ def draft_response_format(*, topic_only=False, tenant_id=DEFAULT_TENANT):
 
 
 def masked_issue(message):
+    return masked_issue_with_notice(message)[0]
+
+
+def masked_issue_with_notice(message):
     tickets.reject_sensitive_text(message)
-    return EMAIL.sub("[EMAIL]", mask_pii(message).text)
+    removed = False
+    # Scan the original message once so only digits linked to a code label are removed.
+    spans = []
+    for label in ONE_TIME_CODE.finditer(message):
+        value = CODE_VALUE.search(message, label.end(), min(len(message), label.end() + 24))
+        if value is not None:
+            spans.append(value.span(1))
+    for start, end in reversed(spans):
+        message = message[:start] + "[code removed]" + message[end:]
+        removed = True
+    return EMAIL.sub("[EMAIL]", mask_pii(message).text), removed
 
 
 def route_override(issue, *, ticket_agent=False):

@@ -190,10 +190,37 @@ def test_assistance_falls_back_on_unknown_or_invalid_proposal(reply):
     assert ticket_assist.propose_draft(FakeLLM(reply), "Something went wrong.") is None
 
 
-@pytest.mark.parametrize("message", ["Authorization: Bearer test-token", "password: test-value"])
+@pytest.mark.parametrize("message", ["Authorization: Bearer test-token", "password: test-value", "Card 4111 1111 1111 1111"])
 def test_assistance_blocks_credentials_before_generation(message):
     with pytest.raises(main.HTTPException, match="Please don't include card numbers or keys"):
         ticket_assist.masked_issue(message)
+
+
+def test_assistance_removes_verification_code_and_keeps_ticket_issue():
+    issue, removed = ticket_assist.masked_issue_with_notice("I cannot sign in; code is 654321.")
+    assert removed is True
+    assert "sign in" in issue
+    assert "654321" not in issue
+    assert ticket_assist.CODE_NOTICE == "I removed the code you shared. Never share verification codes."
+
+
+def test_single_assist_continues_without_code_and_returns_notice(monkeypatch):
+    owner = tickets.TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
+    observed = {}
+    monkeypatch.setattr(main, "enabled_tenant_tool", lambda *args: None)
+    monkeypatch.setattr(main, "get_rate_store", lambda: object())
+    monkeypatch.setattr(main, "answer_retry_after", lambda *args: None)
+    monkeypatch.setattr(main.ChatLLM, "from_env", lambda: FakeLLM(""))
+    monkeypatch.setattr(ticket_assist, "draft_response_format", lambda **kwargs: {})
+    def propose(llm, issue, tenant_id):
+        observed["issue"] = issue
+        return tickets.DraftInput(topic_id="account_access", fields={"description": issue})
+    monkeypatch.setattr(ticket_assist, "propose_draft", propose)
+    monkeypatch.setattr(tickets, "create_draft", lambda store, owner, proposal, assisted: proposal.model_dump())
+    result = main.assist_ticket(ticket_assist.AssistanceRequest(message="I cannot sign in; code is 654321."), owner)
+    assert result["reply"] == ticket_assist.CODE_NOTICE
+    assert result["draft"] is not None
+    assert "654321" not in str(result) + observed["issue"]
 
 
 @pytest.mark.integration

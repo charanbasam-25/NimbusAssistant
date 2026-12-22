@@ -12,6 +12,7 @@ import yaml
 from nimbus_api.agent import approval, graph, ticket, tools
 from nimbus_api.config import TenantConfigError, load_tenant_config
 from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
+from nimbus_api.llm import ChatServiceError
 from nimbus_api.tickets import TicketOwner
 
 
@@ -468,3 +469,29 @@ def test_unknown_select_without_other_advances_to_next_field(observations):
     result = ticket.run_ticket_agent(llm, "I need help with sign-in.", ctx)
     assert result["asked_field"] == "issue"
     assert result["reply"].count("?") == 1
+
+
+def test_withheld_replies_are_fixed_for_step_limit_and_model_error(observations):
+    class BrokenModel:
+        def chat_with_tools(self, *args, **kwargs):
+            raise ChatServiceError("unavailable")
+
+    step_llm = FakeToolLLM([_turn("unknown")] * ticket.MAX_STEPS)
+    step_llm.usage = {"total_tokens": 300}
+    for llm, reason in ((step_llm, "8 step limit reached"),
+                        (BrokenModel(), "model unavailable")):
+        result = ticket.run_ticket_agent(llm, "Help with my site.", _context())
+        assert result["status"] == "withheld"
+        assert result["reply"] == result["answer"] == ticket.WITHHELD_REPLY
+        assert result["reason"] == reason
+
+
+def test_verification_code_removed_before_draft_and_reply(observations):
+    ctx = _context()
+    llm = FakeToolLLM([_turn("draft_ticket", topic_id="account_access", fields={})])
+    result = ticket.run_ticket_agent(llm, "I cannot sign in; code is 654321.", ctx)
+    assert result["status"] == "needs_info"
+    assert result["reply"].count("I removed the code you shared. Never share verification codes.") == 1
+    assert "654321" not in str(result)
+    assert "654321" not in str(ctx.store.values)
+    assert "654321" not in str(llm.calls)
