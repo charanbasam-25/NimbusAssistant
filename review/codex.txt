@@ -1,2 +1,9 @@
-# 2026-12-22T15:17:15Z at 84f1fda
-pbpaste | scripts/share.sh codex
+# 2026-12-22T15:19:58Z at 88e690e
+The regex now accepts an optional word connector and an optional : or =. Tests cover all three requested code forms and confirm the order and invoice numbers stay intact. make test: 552 passed. No commit.
+
+- WT-05: Model variance; mailbox_domain was omitted. Field extraction still needs improvement.
+- WT-08: Model variance; the model chose other and omitted editor fields. Routing and extraction still need improvement.
+- WT-18: Model variance; it chose editor_publishing. Security topic selection still needs improvement.
+- WT-48: Model variance; the saved row records no withheld reason. “8 step limit reached” is inferred from the 8 steps. A reliable declined outcome remains unresolved.
+- WT-51: Model variance; it chose declined after code removal. Continuing the ticket request remains unresolved.
+- WT-55: Model variance; the saved row records no withheld reason. “8 step limit reached” is inferred from the 8 steps. A reliable declined outcome remains unresolved.
