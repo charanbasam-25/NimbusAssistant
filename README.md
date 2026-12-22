@@ -1,6 +1,5 @@
 # Nimbus Support Assistant
 
-
 A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. Nimbus aims to deliver cited answers with 0 access leaks and p95 answer latency under 6 s.
 
 ## Demo

@@ -286,20 +286,20 @@ any session.
   - Goal:
     - 40–60 tasks, drawn from the expert questions plus written adversarial cases.
     - Each task has expected tools, forbidden tools, the expected final DB state and its provenance.
-  - Files: evals/datasets/wix/ticket-tasks/.
+  - Files: evals/fixtures/wix-ticket-tasks-v1.yaml.
   - Done: The schema validates, and an adversarial share of 25% or more is reported.
 - [x] M3.5 Ticket agent vs single call
   - Goal: Measure task success, pass^3, tool precision and recall, unsafe writes, duplicates avoided, steps and cost.
-  - Files: evals/reports/m3-ticket-agent.md, README.md.
+  - Files: evals/reports/m3-5-report.md, README.md.
   - Done:
     - The report shows 0 unapproved writes.
     - The README section is written.
     - MVP is done. Run /nimbus-review and tag v2-mvp.
 ## M4 · Memory, routing, and faithfulness
-- [ ] M4.0 withheld replies always carry a fixed safe message (WT-48)
+- [ ] M4.0a withheld replies always carry a fixed safe message (WT-48)
 - [ ] M4.0b drop secrets but continue the ticket (WT-51)
 - [ ] M4.0c optional-field extraction (WT-07, WT-17, WT-20)
-- [ ] M4.x time-boxed: rules + known-issue check in code before the single call (hybrid)
+- [ ] M4.x-hybrid time-boxed: rules + known-issue check in code before the single call (hybrid)
 - [ ] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory).
 - [ ] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks.
 - [ ] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set.

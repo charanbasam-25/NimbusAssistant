@@ -7,7 +7,7 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M4.0: ensure withheld replies always carry a fixed safe message (WT-48).
+M4.0a: ensure withheld replies always carry a fixed safe message (WT-48). [M3.5 report](../evals/reports/m3-5-report.md)
 M2 results and the serving decision are recorded in the [M2.7 report](../evals/reports/m2-7-report.md).
 
 ## Done in v2

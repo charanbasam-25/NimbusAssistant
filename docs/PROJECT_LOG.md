@@ -1,13 +1,13 @@
 # Nimbus project log
 
-### 2026-12-22 — M3 ticket agent evaluation and closeout
-
-Compared the ticket agent and single-call system on 60 assistant-authored Wix tasks: both passed 53/60 with zero unapproved writes; the agent handled more known issues at 3.9× cost and 3× latency. Recorded WT-48, WT-51, optional-field extraction, WT-54 label review, and the by-design single-call known-issue gap for M4. [M3.5 report](../evals/reports/m3-5-report.md)
-
 This is the chronological learning journal for Nimbus. It records what we did,
 why we did it, how we checked it, and what is still left to do. It is written
 for the project team and for the capstone report—not as a replacement for the
 source code or architecture decisions.
+
+### 2026-12-22 — M3 ticket agent evaluation and closeout
+
+Compared the ticket agent and single-call system on 60 assistant-authored Wix tasks: both passed 53/60 with zero unapproved writes; the agent handled more known issues at 3.9× cost and 3× latency. Recorded WT-48, WT-51, optional-field extraction, WT-54 label review, and the by-design single-call known-issue gap for M4. [M3.5 report](../evals/reports/m3-5-report.md)
 
 ## How to keep this log useful
 
