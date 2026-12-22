@@ -108,7 +108,7 @@ ONE_TIME_CODE = re.compile(
     r"\b(?:sms|text(?:ed| message)?|one[- ]time|verification|security|login|sign[- ]in|2fa)\s+"
     r"(?:code|otp|pin)\b|\b(?:code|otp)\b", re.IGNORECASE,
 )
-CODE_VALUE = re.compile(r"\b(?:is|was|of|:|=)?\s*([0-9]{4,8})\b")
+CODE_VALUE = re.compile(r"\s*(?:(?:is|was|of)\b\s*)?[:=]?\s*([0-9]{4,8})\b", re.IGNORECASE)
 
 
 class RouteOverride(Enum):
@@ -174,7 +174,7 @@ def masked_issue_with_notice(message):
     # Scan the original message once so only digits linked to a code label are removed.
     spans = []
     for label in ONE_TIME_CODE.finditer(message):
-        value = CODE_VALUE.search(message, label.end(), min(len(message), label.end() + 24))
+        value = CODE_VALUE.match(message, label.end(), min(len(message), label.end() + 24))
         if value is not None:
             spans.append(value.span(1))
     for start, end in reversed(spans):

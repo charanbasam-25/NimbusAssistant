@@ -204,6 +204,23 @@ def test_assistance_removes_verification_code_and_keeps_ticket_issue():
     assert ticket_assist.CODE_NOTICE == "I removed the code you shared. Never share verification codes."
 
 
+@pytest.mark.parametrize("code_phrase", ["code is: 123456", "code: 123456", "code is 123456"])
+def test_assistance_removes_code_with_optional_connector(code_phrase):
+    issue, removed = ticket_assist.masked_issue_with_notice(f"I cannot sign in; {code_phrase}.")
+    assert removed
+    assert "123456" not in issue
+    assert "sign in" in issue
+
+
+def test_assistance_does_not_remove_unrelated_numbers_after_code_mention():
+    issue, removed = ticket_assist.masked_issue_with_notice(
+        "I need a verification code for order 123456 and invoice 876543."
+    )
+    assert not removed
+    assert "order 123456" in issue
+    assert "invoice 876543" in issue
+
+
 def test_single_assist_continues_without_code_and_returns_notice(monkeypatch):
     owner = tickets.TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
     observed = {}
