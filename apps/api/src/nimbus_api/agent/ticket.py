@@ -16,7 +16,7 @@ from pydantic import Field
 from nimbus_api import ticket_assist, tickets
 from nimbus_api.agent import approval
 from nimbus_api.agent.tools import (
-    TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec,
+    TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec, draft_question,
     UNSURE_FIELD_REPLIES, fill_catalog_options, normalize_field_reply, run_tool, tool_error,
 )
 from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, tool_result_message
@@ -170,6 +170,113 @@ def _request_approval(raw, context, approval_context, fixed_topic, message):
     return result, _pending(result, topic) if result.ok else None
 
 
+def _known_issues(message, context):
+    args = {"topic": message[:200]}
+    try:
+        known = (context.known_issue_lookup(args["topic"], context)
+                 if context.known_issue_lookup else run_tool("check_known_issues", args, context))
+    except Exception as error:
+        known = tool_error(error, context)
+    if known.ok:
+        items = [item for item in (known.data or {}).get("items", [])
+                 if item.get("id") not in context.shown_issues]
+        known = ToolResult(True, data={"items": items})
+    sources = [{key: item.get(key) for key in ("id", "title", "url", "source_path")}
+               for item in (known.data or {}).get("items", [])] if known.ok else []
+    return args, known, sources
+
+
+def _known_notice(result, sources):
+    if sources and result["status"] != "withheld":
+        titles = [str(source["title"]) for source in sources if source["title"]]
+        notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
+        reply = mask_pii(f"{notice} {result['reply']}".strip()).text
+        result.update(reply=reply, answer=reply, sources=sources)
+    return result
+
+
+def run_hybrid_ticket(llm, message, context, research_summary=None):
+    """Apply deterministic ticket checks, then use one v1 draft proposal."""
+    return _run_single_call_ticket(llm, message, context, hybrid=True)
+
+
+def run_single_ticket(llm, message, context, research_summary=None):
+    return _run_single_call_ticket(llm, message, context, hybrid=False)
+
+
+def _run_single_call_ticket(llm, message, context, *, hybrid):
+    unavailable = _ticket_enabled(context)
+    if unavailable:
+        return _result("withheld", reason=unavailable.error)
+    if context.owner.tenant_id != context.tenant_id:
+        return _result("withheld", reason="owner or tenant mismatch")
+    try:
+        issue, code_removed = ticket_assist.masked_issue_with_notice(message)
+    except HTTPException:
+        return _result("declined", "Please remove passwords, card numbers or keys and try again.")
+    fixed = _fixed_topic(issue, context)
+    sources = _known_issues(issue, context)[2] if hybrid else []
+    if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
+        return _code_notice(_result(
+            "known_issue", "I found a known issue that may help. You can still open a ticket.",
+            sources=sources, topic_id=None,
+        ), code_removed)
+    approval_context = approval.ApprovalContext(
+        context.connection, context.store, context.owner, context.tenant_id,
+        context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id),
+        context.approval_clock,
+    )
+    if hybrid and fixed and context.current_draft is None:
+        duplicate = _duplicates(fixed, issue, context, approval_context)
+        if duplicate:
+            return _code_notice(_known_notice(duplicate, sources), code_removed)
+    try:
+        draft = context.current_draft
+        if draft is None:
+            llm.response_format = ticket_assist.draft_response_format(tenant_id=context.tenant_id)
+            proposal = ticket_assist.propose_draft(llm, issue, context.tenant_id)
+            if proposal is None:
+                return _code_notice(_known_notice(_result("declined", "I couldn't prepare a ticket."), sources), code_removed)
+            if fixed and fixed != proposal.topic_id:
+                proposal = tickets.DraftInput(topic_id=fixed, fields={
+                    name: value for name, value in proposal.fields.items() if name in {"subject", "description"}
+                })
+            if not (hybrid and fixed):
+                duplicate = _duplicates(proposal.topic_id, issue, context, approval_context)
+                if duplicate:
+                    return _code_notice(_known_notice(duplicate, sources), code_removed)
+            entry = tickets.get_topic(proposal.topic_id, context.tenant_id)
+            proposal.fields = conversation_fields(entry, proposal.fields, issue, context)
+            draft = tickets.create_draft(context.store, context.owner, proposal)
+        else:
+            entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
+            fields = draft["fields"].copy()
+            for rule in entry["fields"]:
+                answer = context.field_answers.get(entry["id"], {}).get(rule["name"])
+                if answer and rule["type"] != "select" and normalize_field_reply(answer) not in UNSURE_FIELD_REPLIES:
+                    fields[rule["name"]] = re.sub(r"^(?:It's|It is) (.+)\.$", r"\1", answer)
+            fields = conversation_fields(entry, fields, issue, context)
+            draft = tickets.edit_draft(context.store, context.owner, UUID(str(draft["id"])),
+                                       tickets.DraftEdit(revision=UUID(str(draft["revision"])), fields=fields))
+    except HTTPException:
+        return _code_notice(_result("declined", "I couldn't prepare a ticket from those details."), code_removed)
+    entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
+    question = draft_question(entry, draft["missing_fields"],
+                              counts=context.question_counts.get(entry["id"]),
+                              answers=context.field_answers.get(entry["id"]))
+    if question:
+        result = _result("needs_info", question["text"], topic_id=draft["topic_id"],
+                         asked_field=question["field"], draft=draft)
+    elif draft["missing_fields"]:
+        result = _result("declined", "I can continue when you have the remaining ticket details.", draft=draft)
+    else:
+        proposal = propose_complete_draft(draft["id"], draft["revision"], context, approval_context)
+        result = _pending(proposal, draft["topic_id"]) if proposal.ok else _result("withheld", reason=proposal.error)
+        result["draft"] = draft
+    result["fixed_topic"] = fixed
+    return _code_notice(_known_notice(result, sources), code_removed)
+
+
 def run_ticket_agent(llm, message, context, research_summary=None):
     started = time.monotonic()
     unavailable = _ticket_enabled(context)
@@ -183,24 +290,7 @@ def run_ticket_agent(llm, message, context, research_summary=None):
         return _result("declined", "Please remove passwords, card numbers or keys and try again.")
 
     fixed = _fixed_topic(message, context)
-    known_args = {"topic": message[:200]}
-    try:
-        known = (
-            context.known_issue_lookup(known_args["topic"], context)
-            if context.known_issue_lookup else run_tool("check_known_issues", known_args, context)
-        )
-    except Exception as error:
-        known = tool_error(error, context)
-    if known.ok:
-        items = [
-            item for item in (known.data or {}).get("items", [])
-            if item.get("id") not in context.shown_issues
-        ]
-        known = ToolResult(True, data={"items": items})
-    sources = [
-        {key: item.get(key) for key in ("id", "title", "url", "source_path")}
-        for item in (known.data or {}).get("items", [])
-    ] if known.ok else []
+    known_args, known, sources = _known_issues(message, context)
     if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
         return _code_notice(_result(
             "known_issue", "I found a known issue that may help. You can still open a ticket.",
@@ -209,11 +299,7 @@ def run_ticket_agent(llm, message, context, research_summary=None):
 
     result = _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started)
     result["fixed_topic"] = fixed
-    if sources and result["status"] != "withheld":
-        titles = [str(source["title"]) for source in sources if source["title"]]
-        notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
-        reply = mask_pii(f"{notice} {result['reply']}".strip()).text
-        result.update(reply=reply, answer=reply, sources=sources)
+    result = _known_notice(result, sources)
     return _code_notice(result, code_removed)
 
 

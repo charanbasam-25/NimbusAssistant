@@ -13,6 +13,7 @@ from nimbus_api.agent import approval, graph, ticket, tools
 from nimbus_api.config import TenantConfigError, load_tenant_config
 from nimbus_api.llm import FakeToolLLM, ToolCall, ToolTurn
 from nimbus_api.llm import ChatServiceError
+from nimbus_api.llm import FakeLLM
 from nimbus_api.tickets import TicketOwner
 
 
@@ -130,6 +131,11 @@ def test_fixed_topic_uses_validated_tenant_configuration(tmp_path):
     with pytest.raises(TenantConfigError) as failure:
         load_tenant_config("invalid", tmp_path)
     assert "must exist in the catalog" in str(failure.value.__cause__)
+    data["ticket_rule_topics"]["payment_dispute"] = "plans_billing"
+    data["ticket_mode"] = "unexpected"
+    (tenant_dir / "invalid-mode.yaml").write_text(yaml.safe_dump(data), encoding="utf-8")
+    with pytest.raises(TenantConfigError):
+        load_tenant_config("invalid-mode", tmp_path)
 
 
 def test_duplicate_proposes_exact_comment_instead_of_draft(monkeypatch):
@@ -495,3 +501,51 @@ def test_verification_code_removed_before_draft_and_reply(observations):
     assert "654321" not in str(result)
     assert "654321" not in str(ctx.store.values)
     assert "654321" not in str(llm.calls)
+
+
+def test_hybrid_known_issue_stops_before_model_or_draft(observations):
+    ctx = replace(_context(), known_issue_lookup=lambda message, context: tools.ToolResult(
+        True, data={"items": [{"id": "known-1", "title": "Sign-in incident"}]}))
+    class NoModel:
+        def chat(self, *args):
+            pytest.fail("Model called for a matching known issue")
+    result = ticket.run_hybrid_ticket(NoModel(), "I cannot sign in.", ctx)
+    assert result["status"] == "known_issue"
+    assert result["sources"][0]["id"] == "known-1"
+    assert not ctx.store.values
+
+
+def test_hybrid_fixed_takeover_shows_issue_and_drafts(observations):
+    ctx = replace(_with_submission(_context()), known_issue_lookup=lambda message, context: tools.ToolResult(
+        True, data={"items": [{"id": "known-1", "title": "Sign-in incident"}]}))
+    result = ticket.run_hybrid_ticket(FakeLLM('{"topic_id":"account_access","fields":{}}'),
+                                      "Someone compromised my account.", ctx)
+    assert result["topic_id"] == "security_concern"
+    assert result["sources"][0]["id"] == "known-1"
+    assert ctx.store.values
+
+
+def test_hybrid_open_ticket_anyway_continues(observations):
+    ctx = replace(_context(), shown_issues=("known-1",), continue_after_known_issue=True,
+                  known_issue_lookup=lambda message, context: tools.ToolResult(
+                      True, data={"items": [{"id": "known-1", "title": "Sign-in incident"}]}))
+    result = ticket.run_hybrid_ticket(FakeLLM('{"topic_id":"account_access","fields":{}}'),
+                                      "Open a ticket anyway about sign-in.", ctx)
+    assert result["status"] != "known_issue"
+    assert ctx.store.values
+
+
+def test_hybrid_duplicate_proposes_comment_before_model(monkeypatch):
+    ctx = _context()
+    ticket_id = uuid4()
+    monkeypatch.setattr(ticket, "run_tool", lambda name, args, context: tools.ToolResult(
+        True, data={"items": [{"id": str(ticket_id)}]} if name == "query_my_tickets" else {"items": []}))
+    monkeypatch.setattr(approval, "request_approval", lambda args, context: tools.ToolResult(
+        True, data={"approval": {"action": args.action, "target_id": str(args.ticket_id)}}))
+    class NoModel:
+        def chat(self, *args):
+            pytest.fail("Model called before fixed-topic duplicate check")
+    result = ticket.run_hybrid_ticket(NoModel(), "Someone compromised my account.", ctx)
+    assert result["status"] == "pending_approval"
+    assert result["pending_approval"]["action"] == "add_comment"
+    assert not ctx.store.values

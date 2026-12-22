@@ -145,6 +145,16 @@ def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
     assert result["intent"] == intent
 
 
+@pytest.mark.parametrize(("mode", "name"), [("agent", "run_ticket_agent"),
+                                           ("single", "run_single_ticket"),
+                                           ("hybrid", "run_hybrid_ticket")])
+def test_ticket_node_uses_tenant_ticket_mode(monkeypatch, mode, name):
+    settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
+    context = SimpleNamespace(resolve_config=lambda tenant: settings)
+    monkeypatch.setattr(graph, "_run_ticket_node", lambda state, runtime, config, handler: handler)
+    assert graph._ticket({"tenant_id": "wix"}, SimpleNamespace(context=context), {}) is getattr(graph, name)
+
+
 def test_agentic_clarification_returns_question(monkeypatch):
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=True, intent="how_to", clarification_question="Which page?", standalone_query="unused"))

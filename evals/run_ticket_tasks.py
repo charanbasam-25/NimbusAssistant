@@ -450,12 +450,13 @@ def perform_task(db, saver, store, task, client, system, owners, threads, *, clo
     users = [owner.user_id for owner in owners.values()]
     owner = owners.get(task["user"])
     claims = {"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id} if owner else None
-    model = MeteredModel(client, single=system == "single")
-    baseline = SingleDraft() if system == "single" else None
+    model = MeteredModel(client, single=system in {"single", "hybrid"})
+    baseline = SingleDraft() if system == "single" else ticket.run_hybrid_ticket if system == "hybrid" else None
     intent = task.get("intent", "ticket_status" if task["category"] == "status" else "create_ticket")
     compiled = graph.build_agentic_graph(checkpointer=saver, ticket_intent=intent, ticket_handler=baseline)
     settings = load_tenant_config("wix")
-    settings = settings.model_copy(update={"enabled_tools": (*settings.enabled_tools, "submit_ticket")})
+    settings = settings.model_copy(update={"enabled_tools": (*settings.enabled_tools, "submit_ticket"),
+                                   "ticket_mode": system})
     now = lambda: clock[0]
     context = graph.AnswerContext(
         raw_query="", claims=claims, connection=db, llm=model, validate_query=lambda _: None,
@@ -707,7 +708,7 @@ def save_records(output, records, *, price_in, price_out):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--system", required=True, choices=["agent", "single"])
+    parser.add_argument("--system", required=True, choices=["agent", "single", "hybrid"])
     parser.add_argument("--tasks", type=Path, default=DEFAULT_TASKS)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--resume", action="store_true")

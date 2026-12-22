@@ -74,6 +74,7 @@ class TenantConfig(ConfigModel):
     prompts: PromptSettings
     ticket_catalog: str | None
     ticket_rule_topics: TicketRuleTopics | None = None
+    ticket_mode: Literal["agent", "single", "hybrid"] = "agent"
     enabled_tools: tuple[TenantTool, ...] = Field(strict=False)
 
     @model_validator(mode="after")

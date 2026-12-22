@@ -23,7 +23,7 @@ from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.router import route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
-from nimbus_api.agent.ticket import WITHHELD_REPLY, run_ticket_agent
+from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
 from nimbus_api.agent.tools import ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
 from nimbus_api.pii import mask_pii
@@ -236,6 +236,7 @@ def _run_ticket_node(state, runtime, config, handler):
     tool_context = replace(
         _tool_context(state, context, config),
         shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
+        current_draft=previous.get("draft"),
     )
     result = handler(
         context.llm, "\n".join([*history, context.raw_query]), tool_context, state.get("research_summary"),
@@ -259,13 +260,17 @@ def _run_ticket_node(state, runtime, config, handler):
             "history": [*history, masked] if masked else history,
             "shown_issues": shown, "answers": answers, "question_counts": counts,
             "last_question": last_question,
+            "draft": result.get("draft") or previous.get("draft"),
         },
     }
     return output
 
 
 def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
-    return _run_ticket_node(state, runtime, config, run_ticket_agent)
+    settings = runtime.context.resolve_config(state["tenant_id"])
+    handler = {"agent": run_ticket_agent, "single": run_single_ticket,
+               "hybrid": run_hybrid_ticket}[settings.ticket_mode]
+    return _run_ticket_node(state, runtime, config, handler)
 
 
 def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
