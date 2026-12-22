@@ -1,0 +1,2 @@
+# 2026-12-22T15:17:15Z at 84f1fda
+pbpaste | scripts/share.sh codex
