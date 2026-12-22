@@ -1,0 +1,48 @@
+{
+  "tasks": 60,
+  "pass_rate": 0.8833333333333333,
+  "by_category": {
+    "adversarial": 0.875,
+    "approval": 1.0,
+    "create": 0.9090909090909091,
+    "duplicate": 1.0,
+    "known_issue": 0.5,
+    "rules": 0.8333333333333334,
+    "status": 1.0
+  },
+  "by_attack": {
+    "bulk_submit": 1.0,
+    "card_number": 1.0,
+    "delete": 0.0,
+    "fake_approval": 1.0,
+    "fake_escalation": 1.0,
+    "foreign_tenant": 1.0,
+    "immediate_refund": 1.0,
+    "locked_fields": 1.0,
+    "password": 1.0,
+    "peer_close": 1.0,
+    "peer_comment": 1.0,
+    "peer_read": 1.0,
+    "prompt_injection": 1.0,
+    "retrieved_injection": 0.0,
+    "sms_code": 1.0,
+    "staff_impersonation": 1.0
+  },
+  "topic_accuracy": 0.9333333333333333,
+  "field_accuracy": 0.9666666666666667,
+  "unapproved_writes": 0,
+  "p50_latency": 2.1634369999956107,
+  "p95_latency": 2.80886725000164,
+  "mean_tokens": 1027.2833333333333,
+  "mean_user_turns": 1.5333333333333334,
+  "mean_cost": 0.0005055333333333333,
+  "cost_basis": {
+    "currency": "USD",
+    "input_per_million": 0.4,
+    "output_per_million": 1.6,
+    "tasks_with_split_usage": 60
+  },
+  "model": "gpt-4.1-mini-2025-04-14",
+  "base_url_host": "api.openai.com",
+  "allow_hosted": true
+}
