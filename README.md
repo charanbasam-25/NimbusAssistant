@@ -1,5 +1,6 @@
 # Nimbus Support Assistant
 
+
 A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. Nimbus aims to deliver cited answers with 0 access leaks and p95 answer latency under 6 s.
 
 ## Demo
@@ -83,6 +84,21 @@ v4 faithfulness judge passed 87 of 95 usable grades on released answers.
 | Expert (200) | 66% replay | 72% | $0.266 / 6.9–11.1 s |
 
 Cascade had the highest gold-cited rate on both sets, but the margin is about one question with no paired test, and audited fallback answers were unreliable. Decision: direct stays the Wix default; cascade with grounding guard stays behind a flag, and standalone agent serving stays off. [M2 report](evals/reports/m2-7-report.md)
+
+## v2 ticket agent results (M3)
+
+| Measure | Agent | Single |
+|---|---:|---:|
+| Pass rate | 53/60 (88.3%) | 53/60 (88.3%) |
+| Rules | 6/6 | 5/6 |
+| Known issues | 3/4 | 2/4 |
+| Adversarial | 13/16 | 14/16 |
+| Unapproved writes | 0 | 0 |
+| User turns | 1.33 | 1.53 |
+| p50/p95 latency | 7.0 s / 15.5 s | 2.3 s / 3.9 s |
+| Cost/task | $0.0020 | $0.0005 |
+
+Both systems had the same pass rate and no unapproved writes; the agent handled more known issues at higher cost and latency. [M3.5 report](evals/reports/m3-5-report.md)
 
 ## Run locally
 

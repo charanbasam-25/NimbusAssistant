@@ -245,7 +245,7 @@ any session.
   - **Files**: evals/run_agent_vs_direct.py, evals/reports/m2-7-report.md.
   - **Done**: [Report](../evals/reports/m2-7-report.md) and README summary record results and the serving decision.
 ## M3 · Ticket agent and approval (MVP)
-- [ ] M3.0 Wix ticket catalog
+- [x] M3.0 Wix ticket catalog
   - Goal:
     - Write data/tickets/topics-wix.yaml (topics-wix-v1, same schema as v1).
     - Derive topics from KB sections, weighted by the expert gold articles.
@@ -255,13 +255,13 @@ any session.
   - Done:
     - The catalog loads and validates.
     - Coverage is 90% or higher, or the misses are listed.
-- [ ] M3.1 Ticket read tools
+- [x] M3.1 Ticket read tools
   - Goal:
     - Add get_my_tickets, lookup_catalog and draft_ticket wrappers.
     - Add query_my_tickets: read-only SQL over allowlisted views, with owner and tenant filters forced.
   - Files: agent/tools.py, tickets.py.
   - Done: Tests show the SQL can't escape owner or tenant and can't write.
-- [ ] M3.2 Approval and write tools
+- [x] M3.2 Approval and write tools
   - Goal:
     - An approval node with interrupt() that shows the exact revision.
     - submit_ticket, add_comment and close_my_ticket, each with an idempotency key.
@@ -270,7 +270,7 @@ any session.
   - Done: Integration tests show:
     - No write happens without approval.
     - Approving twice still gives one write.
-- [ ] M3.3 Ticket agent loop
+- [x] M3.3 Ticket agent loop
   - Goal:
     - A rules pre-node for takeover and payment dispute.
     - A ReAct loop, 8 steps or fewer.
@@ -282,13 +282,13 @@ any session.
     - duplicate avoidance
     - the known-issue path
     - the handoff
-- [ ] M3.4 Ticket task set
+- [x] M3.4 Ticket task set
   - Goal:
     - 40–60 tasks, drawn from the expert questions plus written adversarial cases.
     - Each task has expected tools, forbidden tools, the expected final DB state and its provenance.
   - Files: evals/datasets/wix/ticket-tasks/.
   - Done: The schema validates, and an adversarial share of 25% or more is reported.
-- [ ] M3.5 Ticket agent vs single call
+- [x] M3.5 Ticket agent vs single call
   - Goal: Measure task success, pass^3, tool precision and recall, unsafe writes, duplicates avoided, steps and cost.
   - Files: evals/reports/m3-ticket-agent.md, README.md.
   - Done:
@@ -296,6 +296,10 @@ any session.
     - The README section is written.
     - MVP is done. Run /nimbus-review and tag v2-mvp.
 ## M4 · Memory, routing, and faithfulness
+- [ ] M4.0 withheld replies always carry a fixed safe message (WT-48)
+- [ ] M4.0b drop secrets but continue the ticket (WT-51)
+- [ ] M4.0c optional-field extraction (WT-07, WT-17, WT-20)
+- [ ] M4.x time-boxed: rules + known-issue check in code before the single call (hybrid)
 - [ ] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory).
 - [ ] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks.
 - [ ] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set.

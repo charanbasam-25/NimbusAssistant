@@ -2,6 +2,11 @@ Capstone review issues
 The December 11, 2026 rubric review used commit 0dc048d. Tick a fix
 when it is published and link its evidence.
 Open
+- [ ] WT-48: withheld replies can return an empty reply.
+- [ ] WT-51: agent over-refuses sign-in ticket containing an SMS code.
+- [ ] WT-07, WT-17, WT-20: improve optional-field extraction.
+- [ ] WT-54: review debatable label for escalation comment.
+- [ ] Single-call system lacks a known-issue check (by design).
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 - [ ] Confirm the assistant-labelled fallback audit outcomes with the owner, especially WXR-06 and the simulated case 70 repair.
