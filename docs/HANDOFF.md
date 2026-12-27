@@ -7,8 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M4.0a: ensure withheld replies always carry a fixed safe message (WT-48). [M3.5 report](../evals/reports/m3-5-report.md)
-M2 results and the serving decision are recorded in the [M2.7 report](../evals/reports/m2-7-report.md).
+M4.1a added private passage capture and a claim audit with owner agreement.
+The local suite passed. Hosted evaluation awaits the expert cascade run.
+Run the [claim audit](../evals/run_claim_audit.py) on that trace and compare
+the 42 answered Wix holdout cases against the owner labels.
 
 ## Done in v2
 

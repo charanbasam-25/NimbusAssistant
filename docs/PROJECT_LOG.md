@@ -1299,3 +1299,8 @@ review in the report. No labels were changed.
 
 - Compared direct, retrieve-first, cascade, and guarded expert replay across holdout, simulated, and expert cohorts. Cascade + guard scored 87.8%, 64.0%, and 72%, respectively. [Results and limitations](../evals/reports/m2-7-report.md)
 - Kept direct as the Wix default; cascade + guard remains behind a flag and standalone agent serving stays off. M2.6 moves to M4 because clarify/resume needs thread memory.
+
+### 2026-12-27 — M4.1a claim audit tooling
+
+- Added private passage capture and a resumable claim audit with owner agreement.
+- Passed 723 tests and checked citation coverage on all 42 answered holdout cases locally. Hosted scoring remains pending.

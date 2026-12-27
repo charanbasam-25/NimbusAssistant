@@ -9,6 +9,7 @@ import os
 import random
 import sys
 from collections import Counter
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -18,6 +19,40 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/api/src"))
+
+
+def passage_path(path: Path) -> Path:
+    traces = ROOT / "evals/traces"
+    resolved = path.resolve()
+    if traces.resolve() != traces or not resolved.is_relative_to(traces) or resolved == traces:
+        raise ValueError("--save-passages must be a file under evals/traces/")
+    if resolved.exists() and (not resolved.is_file() or resolved.stat().st_nlink != 1):
+        raise ValueError("--save-passages requires a regular, unshared file")
+    return resolved
+
+
+def private_stream(path, resume):
+    path = passage_path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | (os.O_APPEND if resume else os.O_TRUNC)
+    fd = os.open(path, flags, 0o600)
+    os.fchmod(fd, 0o600)
+    return os.fdopen(fd, "a", encoding="utf-8")
+
+
+def check_trace_resume(path, out, modes):
+    def read(file):
+        return list(map(json.loads, file.read_text().splitlines())) if file.exists() else []
+
+    saved = {(row["mode"], row["id"]): row for row in read(path)}
+    for mode in modes:
+        public = {row["id"]: row for row in read(out / f"{mode}.jsonl")}
+        private = {key: row for (name, key), row in saved.items() if name == mode}
+        if public.keys() != private.keys() or any(
+            public[key][field] != private[key][field]
+            for key in public for field in ("answer", "status")
+        ):
+            raise ValueError("Resume requires matching answer and passage files")
 
 
 @dataclass(frozen=True)
@@ -94,6 +129,8 @@ def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, com
 class UsageTracker:
     def __init__(self, llm):
         self.llm = llm
+        self.capture = False
+        self.messages = []
         self.prompt_tokens = self.completion_tokens = self.steps = self.tool_calls = 0
 
     @property
@@ -113,10 +150,51 @@ class UsageTracker:
         return response
 
     def chat(self, *args, **kwargs):
+        if self.capture:
+            self.messages = list(args[0])
         return self._record(self.llm.chat(*args, **kwargs))
 
     def chat_with_tools(self, *args, **kwargs):
+        if self.capture:
+            self.messages = list(args[0])
         return self._record(self.llm.chat_with_tools(*args, **kwargs))
+
+
+def research_passages(messages):
+    """Use the tool observations in the final prompt, including its truncation."""
+    import re
+
+    passages = []
+    for message in messages:
+        if message["role"] != "tool" or not message["content"].startswith("<retrieved>"):
+            continue
+        raw = message["content"][len("<retrieved>"):-len("</retrieved>")]
+        try:
+            data = json.loads(raw).get("data") or {}
+            items = data.get("items", [data])
+        except json.JSONDecodeError:
+            # The research loop caps the serialized observation at 6000 characters.
+            items = []
+            for match in re.finditer(r'\{"id": "[^"]+", "source_path": ', raw):
+                try:
+                    item, _ = json.JSONDecoder().raw_decode(raw, match.start())
+                except json.JSONDecodeError:
+                    partial = raw[match.start():]
+                    text = re.search(r'"(text|snippet)": "((?:[^"\\]|\\.)*)', partial)
+                    if not text:
+                        continue
+                    try:
+                        item = json.loads(partial[:text.end()] + '"}')
+                    except json.JSONDecodeError:
+                        continue
+                items.append(item)
+        for item in items:
+            content = item.get("snippet") or item.get("text")
+            if content and item.get("id"):
+                passages.append({"number": len(passages) + 1, "chunk_id": None,
+                                 "article_id": item["id"], "source_path": item.get("source_path"),
+                                 "content": content})
+    return passages
 
 
 def _ids(items):
@@ -136,7 +214,8 @@ def _source_paths(items):
                               if isinstance(item, dict) and item.get("source_path")))
 
 
-def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None, skip_router=False) -> dict[str, Any]:
+def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm=None, skip_router=False,
+                 capture=None) -> dict[str, Any]:
     from nimbus_api import main
     from nimbus_api.access import PERSONA_ACCESS
     from nimbus_api.agent.graph import AGENTIC_GRAPH, CASCADE_GRAPH, DIRECT_GRAPH, AnswerContext
@@ -152,6 +231,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
         from nimbus_api.llm import ChatLLM
         llm = ChatLLM.from_env()
     tracked = UsageTracker(llm)
+    tracked.capture = capture is not None
     router_tracked = UsageTracker(router_llm or llm)
     context_ids: list[str] = []
     config = load_tenant_config("wix")
@@ -161,8 +241,16 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
         context_ids.extend(_source_paths(hits))
         return hits
 
+    def generate(model, query, hits, *args):
+        try:
+            return main.checked_answer(model, query, hits, *args)
+        finally:
+            if capture is not None and model.messages:
+                capture.extend({"number": i, **{key: hit[key] for key in ("chunk_id", "source_path", "content")}}
+                               for i, hit in enumerate(hits, 1))
+
     context = AnswerContext(case.question, {"region": "R1", "tenant_id": "wix"}, connection, tracked,
-                            main.check_query, lambda tenant: config, retrieve, main.checked_answer,
+                            main.check_query, lambda tenant: config, retrieve, generate if capture is not None else main.checked_answer,
                             router_llm=router_tracked)
     started = perf_counter()
     try:
@@ -182,6 +270,8 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             graph_to_run = {"direct": DIRECT_GRAPH, "agentic": AGENTIC_GRAPH, "cascade": CASCADE_GRAPH}[mode]
             state = graph_to_run.invoke({}, context=context)
         result = state.get("result") or {}
+        if capture is not None and (mode == "agentic" or result.get("fallback")):
+            capture[:] = research_passages(tracked.messages)
         answer = str(result.get("answer") or "")
         sources = result.get("sources") or []
         cited = _source_paths(sources)
@@ -252,19 +342,38 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
 
 
 def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute: Callable = execute_case,
-        prompt_rate=0.0, completion_rate=0.0, cohort="simulated") -> dict[str, Any]:
+        prompt_rate=0.0, completion_rate=0.0, cohort="simulated", save_passages=None) -> dict[str, Any]:
+    if save_passages is not None:
+        save_passages = passage_path(save_passages)
+        outputs = {"summary.json"} | {f"{mode}.{ext}" for mode in modes for ext in ("jsonl", "json", "README.md")}
+        if any((out / name).resolve() == save_passages for name in outputs):
+            raise ValueError("Passage file overlaps the answer output")
+        if resume:
+            check_trace_resume(save_passages, out, modes)
     out.mkdir(parents=True, exist_ok=True)
     by_mode = {}
-    for mode in modes:
+    for index, mode in enumerate(modes):
         path = out / f"{mode}.jsonl"
         rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if resume and path.exists() else []
         finished = {row["id"] for row in rows}
-        with path.open("a" if resume else "w", encoding="utf-8") as stream:
+        private = private_stream(save_passages, resume or index > 0) if save_passages else nullcontext()
+        with private as trace, path.open("a" if resume else "w", encoding="utf-8") as stream:
             for case in cases:
                 if case.id in finished:
                     continue
-                row = execute(case, mode)
+                passages = []
+                row = execute(case, mode, capture=passages) if trace else execute(case, mode)
                 row.setdefault("id", case.id); row.setdefault("mode", mode); row.setdefault("gold_ids", list(case.gold_ids)); row.setdefault("quotes_verified", 0)
+                if trace:
+                    from nimbus_api.pii import mask_pii
+                    for passage in passages:
+                        passage["content"] = mask_pii(passage["content"]).text
+                    record = {key: row[key] for key in ("id", "mode", "status", "answer")}
+                    record.update(question=mask_pii(case.question).text, passages=passages)
+                    if any("article_id" in passage for passage in passages):
+                        record["cited_article_ids"] = row.get("cited_document_ids", [])
+                    trace.write(json.dumps(record, ensure_ascii=False) + "\n")
+                    trace.flush()
                 stream.write(json.dumps(row, ensure_ascii=False) + "\n")
                 stream.flush(); rows.append(row)
         summary = summarize(rows, mode, prompt_rate, completion_rate)
@@ -290,11 +399,17 @@ def main_cli(argv=None):
     parser.add_argument("--mode", choices=("direct", "agentic", "cascade", "both"), default="both")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--save-passages", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--skip-router", action="store_true", help="send agentic cases directly to research")
     parser.add_argument("--input-usd-per-m", type=float, default=0.40)
     parser.add_argument("--output-usd-per-m", type=float, default=1.60)
     args = parser.parse_args(argv)
+    if args.save_passages:
+        try:
+            args.save_passages = passage_path(args.save_passages)
+        except ValueError as error:
+            parser.error(str(error))
     cases = load_cohort(args.cohort)
     if args.ids:
         selected = set(args.ids.split(","))
@@ -324,10 +439,10 @@ def main_cli(argv=None):
     llm = ChatLLM.from_env()
     router_llm = ChatLLM.from_env()
     router_llm.model = os.getenv("ROUTER_MODEL", llm.model)
-    execute = lambda case, mode: execute_case(case, mode, llm=llm, router_llm=router_llm,
-                                               skip_router=args.skip_router)
+    execute = lambda case, mode, **kwargs: execute_case(case, mode, llm=llm, router_llm=router_llm,
+                                                        skip_router=args.skip_router, **kwargs)
     run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.input_usd_per_m,
-        completion_rate=args.output_usd_per_m, cohort=args.cohort)
+        completion_rate=args.output_usd_per_m, cohort=args.cohort, save_passages=args.save_passages)
 
 
 if __name__ == "__main__":
