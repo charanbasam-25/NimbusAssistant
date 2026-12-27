@@ -1,0 +1,4 @@
+# 2026-12-27T07:57:19Z at c9285c7
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+51 passed, 558 deselected, 1 warning in 2.30s
