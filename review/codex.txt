@@ -1,4 +1,4 @@
-# 2026-12-27T12:32:04Z at 29e0242
-Refined ticket policy rules to avoid declining merchant issue descriptions, access removal requests, account-recovery requests, and urgency language on new tickets. Existing-ticket priority/SLA changes, support-held data deletion, and requests for tickets belonging to other people still decline.
+# 2026-12-27T13:06:42Z at a8f385f
+Changed only the raw-query value in the specified hybrid graph test to “Make my ticket P1.”
 
-The v1.1 locked offline policy set passed 56/56 cases. Changed tests passed, including all 12 new cases and graph coverage.
+make test result using UV_CACHE_DIR=/tmp/uv-cache: 1 failed, 674 passed, 51 deselected. The failure is apps/api/tests/test_agent_tools.py::test_known_issue_search_scopes_and_ranks_distinct_articles. The initial make test invocation could not initialize the default uv cache due to restricted access.
