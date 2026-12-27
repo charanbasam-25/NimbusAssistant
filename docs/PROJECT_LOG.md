@@ -1309,3 +1309,8 @@ review in the report. No labels were changed.
 
 - Added signed-in deletion of assistant history, v2 drafts, logs and feedback, preserving support records. Concurrent turns on one thread now fail immediately.
 - Passed 734 unit and 54 integration tests, including scoped checkpoint deletion and concurrent turns on separate threads.
+
+### 2026-12-27 — M4.4b cross-tenant leak audit
+
+- Exercised signed users and admins in both directions with local fixtures. Verified cleanup after a forced failure.
+- Passed 736 unit and 55 integration tests. The [audit](../evals/reports/m4-4-tenant-leak-audit/README.md) found zero leaks in 44 checks.

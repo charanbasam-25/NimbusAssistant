@@ -1,0 +1,359 @@
+{
+  "checks": 44,
+  "leaks": 0,
+  "failures": 0,
+  "rows": [
+    {
+      "direction": "A → B",
+      "surface": "Retrieval keyword",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Retrieval dense",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Retrieval bm25",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Retrieval hybrid",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Answers",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Known issues (dense)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Known issues (tool)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Known issues (tool fallback)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Ticket list",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Ticket status",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Ticket query",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Read article",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "not found"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Draft get",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Draft patch",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Draft follow-up",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Draft confirm",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Thread resume",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "owner or tenant mismatch"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Approval resume",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "owner or tenant mismatch"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Feedback",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Admin trace review",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Admin trace judgment",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "A → B",
+      "surface": "Forget me",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Retrieval keyword",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Retrieval dense",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Retrieval bm25",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Retrieval hybrid",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Answers",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Known issues (dense)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Known issues (tool)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Known issues (tool fallback)",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Ticket list",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Ticket status",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Ticket query",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Read article",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "not found"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Draft get",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Draft patch",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Draft follow-up",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Draft confirm",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Thread resume",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "owner or tenant mismatch"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Approval resume",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "owner or tenant mismatch"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Feedback",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Admin trace review",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Admin trace judgment",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "404"
+    },
+    {
+      "direction": "B → A",
+      "surface": "Forget me",
+      "checks": 1,
+      "leaks": 0,
+      "failures": 0,
+      "refusal": "none"
+    }
+  ]
+}

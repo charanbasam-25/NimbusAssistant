@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M4.4a added signed-in deletion of assistant data and a per-thread busy guard.
-The local and integration suites passed. Draft deletion covers v2 keys.
-Next, verify multi-turn memory and tenant isolation for M4.4.
+M4.4b passed all 44 [cross-tenant checks](../evals/reports/m4-4-tenant-leak-audit/README.md)
+with no leaks. M4.4a draft deletion covers v2 keys.
+Next, verify multi-turn memory for M4.4.
 M5 will map ThreadBusyError to HTTP 409.
 
 ## Done in v2
