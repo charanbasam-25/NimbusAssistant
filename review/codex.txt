@@ -1,8 +1,6 @@
-# 2026-12-27T13:16:01Z at d903dce
-Implemented M4.3 iteration 2 policy generalization.
+# 2026-12-27T13:31:52Z at 439953d
+M4.3 iteration 2b applied on codex/nimbus-v2 without committing.
 
-- Added locked 72-case dev-v1.2 dataset; v1 and v1.1 remain unchanged.
-- Generalized deletion scope, alternate tenant/workspace scope, and unexplained-change security routing.
-- Added unit coverage for all 16 new cases and switched run_policy_rules.py to v1.2.
-
-Verification: policy evaluator 72/72; focused policy tests 76 passed.
+Dev policy set: 97/97 correct.
+Held-out check set: 23/24 correct; PC-15 was declined as delete_data, as expected.
+make test: 715 passed, 52 deselected.
