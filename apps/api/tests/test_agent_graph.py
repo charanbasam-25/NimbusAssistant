@@ -226,6 +226,15 @@ def test_thread_history_is_bounded_and_masked(monkeypatch):
     assert "example.test" not in str(router.payload)
 
 
+def test_remember_turn_rejects_another_owners_thread():
+    context, _ = _thread_context()
+    _, other_config = _thread_context()
+    state = {"turn_query": "My question", "result": {"answer": "A reply"}}
+    runtime = SimpleNamespace(context=context)
+    assert graph._remember_turn(state, runtime, other_config) == {}
+    assert graph._remember_turn(state, runtime, {}) == {}
+
+
 def test_guest_has_no_history():
     router = _route("How do I edit?", question="Which page?")
     state = graph.AGENTIC_GRAPH.invoke({}, context=replace(_agent_context(), router_llm=router))

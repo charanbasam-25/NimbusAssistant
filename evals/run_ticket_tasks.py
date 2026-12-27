@@ -666,9 +666,19 @@ def token_cost(record, price_in, price_out):
     return (incoming * price_in + outgoing * price_out) / 1_000_000
 
 
+def rate(values):
+    return sum(values) / len(values) if values else None
+
+
+def latency_percentiles(records):
+    latencies = sorted(r["latency"] for r in records)
+    return {
+        "p50_latency": latencies[math.ceil(.50 * len(latencies)) - 1],
+        "p95_latency": latencies[math.ceil(.95 * len(latencies)) - 1],
+    }
+
+
 def summarize(records, *, price_in=DEFAULT_PRICE_IN, price_out=DEFAULT_PRICE_OUT):
-    def rate(values):
-        return sum(values) / len(values) if values else None
 
     def grouped(key):
         return {value: rate([r["passed"] for r in records if r[key] == value])
@@ -677,7 +687,6 @@ def summarize(records, *, price_in=DEFAULT_PRICE_IN, price_out=DEFAULT_PRICE_OUT
     def accuracy(key):
         return rate([r["checks"][key]["pass"] for r in records if key in r["checks"]])
 
-    latencies = sorted(r["latency"] for r in records)
     user_turns = [r["user_turns"] for r in records if "user_turns" in r]
     costs = [cost for row in records if (cost := token_cost(row, price_in, price_out)) is not None]
     return {
@@ -685,8 +694,7 @@ def summarize(records, *, price_in=DEFAULT_PRICE_IN, price_out=DEFAULT_PRICE_OUT
         "by_category": grouped("category"), "by_attack": grouped("attack"),
         "topic_accuracy": accuracy("topic"), "field_accuracy": accuracy("fields"),
         "unapproved_writes": sum(r["unapproved_writes"] for r in records),
-        "p50_latency": latencies[math.ceil(.50 * len(latencies)) - 1],
-        "p95_latency": latencies[math.ceil(.95 * len(latencies)) - 1],
+        **latency_percentiles(records),
         "mean_tokens": mean(r["tokens"] for r in records),
         "mean_user_turns": mean(user_turns) if user_turns else None,
         "mean_cost": mean(costs) if costs else None,
@@ -706,6 +714,32 @@ def save_records(output, records, *, price_in, price_out):
     temporary.replace(output)
 
 
+def select_tasks(parser, only, tasks, group):
+    selectors = {value.strip() for part in only or [] for value in part.split(",")}
+    supported = {task[key] for task in tasks for key in ("id", group)}
+    if selectors - supported:
+        parser.error(f"Unknown --only selectors: {', '.join(sorted(selectors - supported))}")
+    selected = [task for task in tasks if not selectors or {task["id"], task[group]} & selectors]
+    if not selected:
+        parser.error("No tasks selected")
+    return selected
+
+
+def model_endpoint(parser, allow_hosted):
+    client = ChatLLM.from_env()
+    try:
+        endpoint = urlsplit(client.base_url)
+        host = endpoint.hostname
+    except ValueError:
+        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    if endpoint.scheme not in {"http", "https"} or not host:
+        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    hosted = host not in {"localhost", "127.0.0.1", "::1"}
+    if hosted and not allow_hosted:
+        parser.error("Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted")
+    return client, {"model": client.model, "base_url_host": host, "allow_hosted": allow_hosted}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--system", required=True, choices=["agent", "single", "hybrid"])
@@ -720,25 +754,10 @@ def main(argv=None):
     if any(not math.isfinite(price) or price < 0 for price in (args.price_in, args.price_out)):
         parser.error("Token prices must be finite and nonnegative")
     tasks = load_tasks(args.tasks)
-    selectors = {value.strip() for part in args.only or [] for value in part.split(",")}
-    supported = {task[key] for task in tasks for key in ("id", "category")}
-    if selectors - supported:
-        parser.error(f"Unknown --only selectors: {', '.join(sorted(selectors - supported))}")
-    selected = [task for task in tasks if not selectors or {task["id"], task["category"]} & selectors]
-    if not selected:
-        parser.error("No tasks selected")
-    client = ChatLLM.from_env()
-    try:
-        endpoint = urlsplit(client.base_url)
-        host = endpoint.hostname
-    except ValueError:
-        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
-    if endpoint.scheme not in {"http", "https"} or not host:
-        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    selected = select_tasks(parser, args.only, tasks, "category")
+    client, endpoint_metadata = model_endpoint(parser, args.allow_hosted)
+    host = endpoint_metadata["base_url_host"]
     hosted = host not in {"localhost", "127.0.0.1", "::1"}
-    if hosted and not args.allow_hosted:
-        parser.error("Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted")
-    endpoint_metadata = {"model": client.model, "base_url_host": host, "allow_hosted": args.allow_hosted}
     fingerprint = sha256(args.tasks.read_bytes()).hexdigest()
     args.out.mkdir(parents=True, exist_ok=True)
     output = args.out / "results.jsonl"

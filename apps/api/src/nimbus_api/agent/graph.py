@@ -69,6 +69,8 @@ class AnswerContext:
     known_issue_lookup: Callable[..., Any] | None = None
     continue_after_known_issue: bool = False
     approval_clock: Callable[[], datetime] = utc_now
+    # A trusted caller can scope public guest retrieval to a specific product.
+    guest_tenant: str | None = None
 
 
 def execution_mode() -> ExecutionMode:
@@ -83,7 +85,7 @@ def gate(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     raw_query = context.raw_query
     context.validate_query(raw_query)
     persona = persona_from_claims(context.claims)
-    tenant_id = tenant_from_claims(context.claims)
+    tenant_id = context.guest_tenant if context.claims is None and context.guest_tenant else tenant_from_claims(context.claims)
     context.resolve_config(tenant_id)
     return {"query": mask_pii(raw_query).text, "persona": persona, "tenant_id": tenant_id}
 
@@ -139,8 +141,10 @@ def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: R
     return update
 
 
-def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    if "turn_query" not in state or not _verified_owner(runtime.context):
+def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    owner = _verified_owner(runtime.context)
+    thread = config.get("configurable", {}).get("thread_id", "")
+    if "turn_query" not in state or not owner or not _owns_thread(owner, thread):
         return {}
     result = state["result"]
     reply = result.get("answer") or result.get("reply")

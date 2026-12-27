@@ -114,11 +114,12 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *,
     for turn in (history or [])[-HISTORY_LIMIT:]:
         if not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"}:
             raise ValueError("Router history has an unsupported role")
-        recent.append(
-            {"role": turn["role"], "content": _checked_text(
-                turn.get("content"), min_length=1, max_chars=HISTORY_ENTRY_CHARS
-            )}
-        )
+        try:
+            content = _checked_text(turn.get("content"), min_length=1, max_chars=HISTORY_ENTRY_CHARS)
+        except ValueError:
+            logger.warning("Dropped invalid router history entry")
+            continue
+        recent.append({"role": turn["role"], "content": content})
     payload = {"current_query": masked, "recent_turns": recent}
     normalized_query = " ".join(masked.lower().split())
     ticket_status_patterns = (
