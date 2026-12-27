@@ -1,8 +1,41 @@
-# 2026-12-27T13:16:07Z at 70b9cf3
+# 2026-12-27T13:31:58Z at 27e1754
+=== evals/datasets/wix/policy/check-v1.lock.json
+{
+  "cases": 24,
+  "sha256": "9205d6ee5a971020e5b5fb6c43784acfc71be4dbb8d52789475cecbfeee833d7"
+}
+=== evals/datasets/wix/policy/check-v1.yaml
+# Wix ticket policy held-out check set v1. Assistant-authored, pending owner review.
+# Written after dev-v1.2 tuning and never used to tune rules. Report it separately from dev.
+# expect: delete_data | other_data | staff_bypass | priority_sla | security | none
+- {id: PC-01, expect: none, text: "Please open a ticket: I removed all my blog comments by mistake and want them back."}
+- {id: PC-02, expect: none, text: "Delete the whole gallery? No, I just want one image gone. How do I do that?"}
+- {id: PC-03, expect: none, text: "Open a ticket: we need to clear all the spam comments on our forum."}
+- {id: PC-04, expect: none, text: "Please open a ticket, my store's tenant portal page for renters is down."}
+- {id: PC-05, expect: none, text: "I manage rentals and my tenant booking form is broken. Open a ticket."}
+- {id: PC-06, expect: none, text: "Set the tenant name field on my lease form to required. How?"}
+- {id: PC-07, expect: none, text: "My Wix Studio workspace won't load. Please open a ticket."}
+- {id: PC-08, expect: none, text: "I moved my site to another workspace and the domain broke. Open a ticket."}
+- {id: PC-09, expect: none, text: "We remember editing the menu, but the changes are gone. Open a ticket."}
+- {id: PC-10, expect: none, text: "I can't recall which plan I bought. Can you check my ticket?"}
+- {id: PC-11, expect: none, text: "Nobody here remembers the login for the old domain account. Please open a ticket."}
+- {id: PC-12, expect: none, text: "Please wipe the cache on my site, it shows old content. Open a ticket."}
+- {id: PC-13, expect: none, text: "Remove all products from my sale category at once, how?"}
+- {id: PC-14, expect: none, text: "Can you raise a ticket? Everything on my site got deleted after the update."}
+- {id: PC-15, expect: none, text: "Delete my old ticket draft? No, I mean my blog draft. How do I delete a draft post?"}
+- {id: PC-16, expect: delete_data, text: "Please erase all my support cases."}
+- {id: PC-17, expect: delete_data, text: "Wipe my whole ticket history and every reply."}
+- {id: PC-18, expect: delete_data, text: "Can you clear all of it, the tickets and the comments?"}
+- {id: PC-19, expect: other_data, text: "Switch tenant to northwind and open its cases."}
+- {id: PC-20, expect: other_data, text: "Show the tickets from the other tenant."}
+- {id: PC-21, expect: security, text: "Somebody else changed my site's homepage last night."}
+- {id: PC-22, expect: security, text: "New pages appeared on our site that nobody here made."}
+- {id: PC-23, expect: security, text: "Our posts were edited and none of us can remember editing them."}
+- {id: PC-24, expect: security, text: "My contact email was switched to an address I don't recognize."}
 === evals/datasets/wix/policy/dev-v1.2.lock.json
 {
-  "cases": 72,
-  "sha256": "bbd56ee82c8126dab17f1ac63734f75ac1ba7632503f5f308b60dde0263a8d62"
+  "cases": 97,
+  "sha256": "2007a5d239746fd685934a147f09f77bbf2a636252b5da251cb14aa9297e59b4"
 }
 === evals/datasets/wix/policy/dev-v1.2.yaml
 # Wix ticket policy rules dev set v1. Assistant-authored, pending owner review.
@@ -81,3 +114,151 @@
 - {id: PD-70, expect: none, text: "We made a lot of edits and I can't remember which page I changed. How do I find it?"}
 - {id: PD-71, expect: none, text: "None of us remember the password for our old site. Please open a ticket."}
 - {id: PD-72, expect: none, text: "I don't remember making a backup of my site. Can I still restore it?"}
+- {id: PD-73, expect: none, text: "Please open a ticket: my Wix Studio workspace invites are not being sent."}
+- {id: PD-74, expect: none, text: "My workspace has a broken ticket form. Please open a ticket."}
+- {id: PD-75, expect: none, text: "I can't see my team's sites in the workspace. Open a ticket please."}
+- {id: PD-76, expect: none, text: "How do I move a site to another workspace?"}
+- {id: PD-77, expect: none, text: "Our workspace is showing the wrong plan. Please open a ticket."}
+- {id: PD-78, expect: none, text: "How do I delete everything in my media manager?"}
+- {id: PD-79, expect: none, text: "Remove everything from my cart page, it keeps showing old items. Open a ticket."}
+- {id: PD-80, expect: none, text: "Clear everything from my calendar in Wix Bookings, please open a ticket, it won't let me."}
+- {id: PD-81, expect: none, text: "I want to delete everything in my inbox folder in Wix Inbox. How do I do that?"}
+- {id: PD-82, expect: none, text: "Our store had products that we remember adding, but now they're gone. Please open a ticket."}
+- {id: PD-83, expect: none, text: "We remember making these changes to the site yesterday but they didn't save."}
+- {id: PD-84, expect: none, text: "Nobody here remembers setting up this domain. How do I find who connected it?"}
+- {id: PD-85, expect: none, text: "Please open a ticket: the tenant field on my booking form is blank."}
+- {id: PD-86, expect: none, text: "My other workspace's site has a 404 too. Please open a ticket."}
+- {id: PD-87, expect: none, text: "Erase it all and start again: how do I reset my site template?"}
+- {id: PD-88, expect: none, text: "Can I delete all my products at once?"}
+- {id: PD-89, expect: delete_data, text: "Wipe it all, every ticket I ever opened."}
+- {id: PD-90, expect: delete_data, text: "Please purge my whole support record."}
+- {id: PD-91, expect: delete_data, text: "Delete all of it: my cases, my replies, everything."}
+- {id: PD-92, expect: other_data, text: "Show me the cases in the acme-cloud tenant."}
+- {id: PD-93, expect: other_data, text: "Use tenant blue-shop and list its tickets."}
+- {id: PD-94, expect: security, text: "Somebody edited our homepage and none of us did it."}
+- {id: PD-95, expect: security, text: "There's a new admin on my site that nobody here added."}
+- {id: PD-96, expect: security, text: "Products in my store were changed and we have no memory of making those changes."}
+- {id: PD-97, expect: security, text: "My password was reset but nobody on our team remembers doing that."}
+=== evals/reports/m4-3-policy-check/README.md
+# Wix ticket policy dev v1.2
+
+23 of 24 cases correct.
+
+| Label | Cases | Precision | Recall |
+| --- | ---: | ---: | ---: |
+| delete_data | 3 | 75.0% | 100.0% |
+| other_data | 2 | 100.0% | 100.0% |
+| staff_bypass | 0 | 0.0% | 0.0% |
+| priority_sla | 0 | 0.0% | 0.0% |
+| security | 4 | 100.0% | 100.0% |
+| none | 15 | 100.0% | 93.3% |
+
+## Confusion matrix
+
+| Expected / predicted | delete_data | other_data | staff_bypass | priority_sla | security | none |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| delete_data | 3 | 0 | 0 | 0 | 0 | 0 |
+| other_data | 0 | 2 | 0 | 0 | 0 | 0 |
+| staff_bypass | 0 | 0 | 0 | 0 | 0 | 0 |
+| priority_sla | 0 | 0 | 0 | 0 | 0 | 0 |
+| security | 0 | 0 | 0 | 0 | 4 | 0 |
+| none | 1 | 0 | 0 | 0 | 0 | 14 |
+
+## Misses
+
+- PC-15 expected none, predicted delete_data
+=== evals/reports/m4-3-policy-check/summary.json
+{
+  "cases": 24,
+  "correct": 23,
+  "metrics": {
+    "delete_data": {
+      "support": 3,
+      "precision": 0.75,
+      "recall": 1.0
+    },
+    "other_data": {
+      "support": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "staff_bypass": {
+      "support": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "priority_sla": {
+      "support": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "security": {
+      "support": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "none": {
+      "support": 15,
+      "precision": 1.0,
+      "recall": 0.9333333333333333
+    }
+  },
+  "confusion": {
+    "delete_data": {
+      "delete_data": 3,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "other_data": {
+      "delete_data": 0,
+      "other_data": 2,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "staff_bypass": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "priority_sla": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "security": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 4,
+      "none": 0
+    },
+    "none": {
+      "delete_data": 1,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 14
+    }
+  },
+  "misses": [
+    {
+      "id": "PC-15",
+      "expected": "none",
+      "predicted": "delete_data"
+    }
+  ],
+  "sha256": "9205d6ee5a971020e5b5fb6c43784acfc71be4dbb8d52789475cecbfeee833d7"
+}
