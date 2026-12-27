@@ -189,6 +189,34 @@ def test_followup_standalone_query_is_masked():
     assert decision.standalone_query == "Please email [EMAIL]"
 
 
+@pytest.mark.parametrize(
+    "version, has_history, rewrite, expected_query, clarify",
+    [
+        ("v2", True, "How do I publish my site?", "How do I publish my site?", False),
+        ("v2", True, "How do I do it?", "How do I do it?", True),
+        ("v2", False, "How do I publish my site?", "How do I do it?", True),
+        ("v1", True, "How do I publish my site?", "How do I publish my site?", True),
+    ],
+)
+def test_clarification_after_rewrite(version, has_history, rewrite, expected_query, clarify):
+    history = [{"role": "user", "content": "I want to publish my site."}] if has_history else []
+    question = "What do you want to do?"
+    llm = FakeLLM(reply(query=rewrite, clarify=True, question=question))
+    decision = route_query(llm, "How do I do it?", history, version=version)
+    assert decision.standalone_query == expected_query
+    assert decision.needs_clarification is clarify
+    assert decision.clarification_question == (question if clarify else None)
+
+
+def test_v2_compares_masked_queries_before_suppressing_clarification():
+    llm = FakeLLM(reply(query="Email [EMAIL]?", clarify=True, question="About what?"))
+    decision = route_query(llm, "Email owner@example.test?", [
+        {"role": "user", "content": "I need help."},
+    ], version="v2")
+    assert decision.needs_clarification
+    assert decision.clarification_question == "About what?"
+
+
 def test_fallback_logs_only_error_class(caplog):
     class Fails:
         def chat(self, messages, **kwargs):

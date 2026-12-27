@@ -210,6 +210,10 @@ def route_query(
         decision = decision.model_copy(
             update={"standalone_query": mask_pii(decision.standalone_query).text}
         )
+        if version == "v2" and decision.needs_clarification and decision.standalone_query != masked:
+            decision = decision.model_copy(
+                update={"needs_clarification": False, "clarification_question": None}
+            )
     return decision
 
 
