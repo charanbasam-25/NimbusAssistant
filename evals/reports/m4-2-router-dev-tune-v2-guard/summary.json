@@ -1,0 +1,88 @@
+{
+  "conversations": 26,
+  "turns": 49,
+  "labelled_turns": 29,
+  "pass_rate": 0.9655172413793104,
+  "intent_accuracy": 1.0,
+  "clarify_accuracy": 1.0,
+  "rewrite_accuracy": 0.96,
+  "by_kind": {
+    "clarify": {
+      "labelled_turns": 6,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "follow_up": {
+      "labelled_turns": 8,
+      "pass_rate": 0.875,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 0.875
+    },
+    "follow_up_3": {
+      "labelled_turns": 1,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "no_clarify_with_history": {
+      "labelled_turns": 3,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "single_turn_control": {
+      "labelled_turns": 4,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "status_after_answer": {
+      "labelled_turns": 1,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "switch": {
+      "labelled_turns": 3,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "ticket_handoff": {
+      "labelled_turns": 3,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    }
+  },
+  "by_split": {
+    "tune": {
+      "labelled_turns": 29,
+      "pass_rate": 0.9655172413793104,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 0.96
+    }
+  },
+  "p50_latency": 1.4135521249991143,
+  "p95_latency": 1.9951813329971628,
+  "mean_cost": 0.0006243102040816327,
+  "total_cost": 0.030591200000000002,
+  "turns_with_cost": 49,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "base_url_host": "api.openai.com",
+  "allow_hosted": true,
+  "prompt_version": "v2",
+  "prompt_sha256": "a46436820cbb23264c010c2650e73629d644e125e6c849088df9d021576c5bb0",
+  "fixture_sha256": "ea559fbc01f0f1d138e4c12df365efe2cc433590493965721d4eabdc2d41fe99",
+  "selected_split": "tune"
+}
