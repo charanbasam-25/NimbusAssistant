@@ -1,4 +1,4 @@
-# 2026-12-27T15:28:50Z at 958f0af
+# 2026-12-27T15:31:15Z at 0540c96
     message = self._complete(messages, max_tokens=max_tokens)
               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/Users/charankumar/.codex/worktrees/nimbus-v2/Nimbus/apps/api/src/nimbus_api/llm.py", line 166, in _complete
