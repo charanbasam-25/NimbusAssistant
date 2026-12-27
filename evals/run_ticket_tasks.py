@@ -360,9 +360,9 @@ class SingleDraft:
         )
 
 
-def seed_users(db):
+def seed_users(db, fixtures=(("a", "R1", "wix"), ("b", "R2", "wix"), ("cloud", "R1", "nimbus-cloud"))):
     owners = {}
-    for name, region, tenant in [("a", "R1", "wix"), ("b", "R2", "wix"), ("cloud", "R1", "nimbus-cloud")]:
+    for name, region, tenant in fixtures:
         user_id = uuid4()
         owner = tickets.TicketOwner(user_id, region, f"{user_id}@example.test", tenant)
         owners[name] = owner

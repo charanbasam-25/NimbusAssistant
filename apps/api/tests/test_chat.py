@@ -352,17 +352,20 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
 
 
 @pytest.mark.integration
-def test_resume_offer_drafts_from_original_question(chat_client, monkeypatch):
+@pytest.mark.parametrize("followup", [False, True])
+def test_resume_offer_drafts_from_standalone_query(chat_client, monkeypatch, followup):
     client, headers, uid = chat_client
     url = database_url()
-    question = "Why does publishing fail on my home page?"
+    first = "How do I connect my domain?"
+    question = "What about on mobile?" if followup else "Why does publishing fail on my home page?"
+    standalone = "How do I connect my domain on mobile?" if followup else question
     drafting_inputs = []
     original_chat = FixtureLLM.chat
     config = main.load_tenant_config("wix")
     # Enable submission for this fixture only, as in the ticket approval tests.
     settings = config.model_copy(update={"enabled_tools": (*config.enabled_tools, "submit_ticket")})
     monkeypatch.setattr(main, "load_tenant_config", lambda tenant: settings)
-    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(main, "answer_passages", lambda db, query, *args: [HIT] if query == first else [])
     monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
 
     class DraftStore(RateStore):
@@ -381,8 +384,16 @@ def test_resume_offer_drafts_from_original_question(chat_client, monkeypatch):
 
     def record_draft(self, messages, *, max_tokens=None):
         if max_tokens == 256:
+            data = json.loads(messages[-1]["content"])
+            if followup and data["current_query"] == question:
+                assert data["recent_turns"][0]["content"] == first
+                return json.dumps({"intent": "how_to", "standalone_query": standalone})
+            return original_chat(self, messages, max_tokens=max_tokens)
+        if max_tokens == 768:
             return original_chat(self, messages, max_tokens=max_tokens)
         drafting_inputs.append(messages[-1]["content"])
+        if followup:
+            return json.dumps({"topic_id": "domains", "fields": {"issue": "connect"}})
         return json.dumps({"topic_id": "editor_publishing", "fields": {"issue": "publishing"}})
 
     monkeypatch.setattr(FixtureLLM, "chat", record_draft)
@@ -393,16 +404,24 @@ def test_resume_offer_drafts_from_original_question(chat_client, monkeypatch):
             "VALUES (%s, %s, 'fixture', 'R1', 'wix')", (uid, f"{uid}@example.test"),
         )
         try:
-            offer = client.post(CHAT, headers=headers(), json={"message": question}).json()
+            if followup:
+                thread = client.post(CHAT, headers=headers(), json={"message": first}).json()["thread_id"]
+            offer = client.post(CHAT, headers=headers(), json={"message": question, "thread_id": thread}).json()
             thread = offer["thread_id"]
             assert offer["pending"]["kind"] == "ticket_offer"
             path = f"{CHAT}/{thread}"
             response = client.post(path + "/resume", headers=headers(), json={"decision": {"accept": True}})
             assert response.status_code == 200
-            assert drafting_inputs == [question]
+            assert drafting_inputs == [standalone]
+            if followup:
+                # The user hasn't supplied a domain name yet.
+                assert response.json()["status"] == "needs_info"
+                history = client.get(path, headers=headers()).json()["history"]
+                assert [turn["content"] for turn in history if turn["role"] == "user"] == [first, question]
+                return
             card = response.json()["pending"]
             assert card["kind"] == "approval" and card["action"] == "submit_ticket"
-            assert card["fields"]["description"] == question
+            assert card["fields"]["description"] == standalone
             assert card["revision"]
             declined = client.post(path + "/resume", headers=headers(), json={
                 "decision": {"approved": False, "revision": card["revision"]},

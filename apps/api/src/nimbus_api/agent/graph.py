@@ -374,8 +374,18 @@ def _run_ticket_node(state, runtime, config, handler):
         code_removed = False
     # Preserve raw input for secret rejection and the code removal notice.
     message = raw_query
-    if context.raw_query and masked is not None and not code_removed:
-        message = state["query"]
+    if masked is not None and not code_removed:
+        if context.raw_query:
+            message = state["query"]
+        else:
+            # The router may have resolved a follow-up using earlier turns.
+            try:
+                standalone, removed = ticket_assist.masked_issue_with_notice(state["query"])
+            except HTTPException:
+                pass
+            else:
+                if not removed:
+                    message = standalone
     try:
         history_message = ticket_assist.masked_issue(message)
     except HTTPException:
