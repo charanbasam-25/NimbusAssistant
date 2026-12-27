@@ -12,6 +12,7 @@ retrieval:
     bm25: 0.5
 prompts:
   answer: grounded-public
+  router: v2
 ticket_catalog: data/tickets/topics-wix.yaml
 ticket_rule_topics:
   security: security_concern

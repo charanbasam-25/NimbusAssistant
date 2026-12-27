@@ -285,6 +285,9 @@ def test_ticket_followup_uses_standalone_query(monkeypatch):
 
     def ticket(llm, message, *args):
         messages.append(message)
+        if len(messages) == 1:
+            return {"status": "needs_info", "answer": "Which page?", "topic_id": "store_orders",
+                    "asked_field": "page_name"}
         return {"status": "declined", "answer": "Ticket unavailable."}
 
     monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
@@ -293,6 +296,9 @@ def test_ticket_followup_uses_standalone_query(monkeypatch):
     ))
     assert messages == [combined]
     assert state["history"][-2]["content"] == "On mobile."
+    assert state["ticket_conversation"]["history"] == [combined]
+    compiled.invoke({}, config, context=replace(context, raw_query="The checkout page."))
+    assert messages[-1] == combined + "\nThe checkout page."
 
 
 @pytest.mark.integration

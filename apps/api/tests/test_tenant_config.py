@@ -25,7 +25,8 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
         5,
     )
     assert nimbus.prompts.answer == "grounded-regional"
-    assert nimbus.prompts.router == wix.prompts.router == "v1"
+    assert nimbus.prompts.router == "v1"
+    assert wix.prompts.router == "v2"
     assert (nimbus.retrieval.answer_max_tokens, nimbus.retrieval.answer_selection) == (
         240,
         "5+siblings",

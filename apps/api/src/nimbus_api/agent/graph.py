@@ -287,6 +287,10 @@ def _run_ticket_node(state, runtime, config, handler):
     )
     # Preserve raw input for secret rejection and the code removal notice.
     message = state["query"] if masked is not None and not code_removed else context.raw_query
+    try:
+        history_message = ticket_assist.masked_issue(message)
+    except HTTPException:
+        history_message = None
     result = handler(
         context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
     )
@@ -306,7 +310,7 @@ def _run_ticket_node(state, runtime, config, handler):
     output: AnswerState = {
         "result": result, "status": result["status"], "pending_approval": result.get("pending_approval"),
         "ticket_conversation": {
-            "history": [*history, masked] if masked else history,
+            "history": [*history, history_message] if history_message else history,
             "shown_issues": shown, "answers": answers, "question_counts": counts,
             "last_question": last_question,
             "draft": result.get("draft") or previous.get("draft"),
