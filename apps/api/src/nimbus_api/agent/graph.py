@@ -469,6 +469,23 @@ def postgres_checkpointer(connection_string: str):
         yield saver
 
 
+class ThreadBusyError(RuntimeError):
+    """Another turn is already running on this conversation."""
+
+
+@contextmanager
+def _thread_lock(connection, thread_id):
+    acquired = connection.execute(
+        "SELECT pg_try_advisory_lock(hashtextextended(%s, 0)) AS acquired", (thread_id,)
+    ).fetchone()
+    if not acquired["acquired"]:
+        raise ThreadBusyError("A reply is still in progress for this conversation.")
+    try:
+        yield
+    finally:
+        connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (thread_id,))
+
+
 def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None):
     """Invoke or resume a private ticket thread using the PostgreSQL saver."""
     owner = _verified_owner(context)
@@ -479,7 +496,7 @@ def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None)
     if thread_id is None:
         thread_id = approval.new_thread_id(owner.tenant_id, owner.user_id)
     config = {"configurable": {"thread_id": thread_id}}
-    with postgres_checkpointer(connection_string) as saver:
+    with postgres_checkpointer(connection_string) as saver, _thread_lock(saver.conn, thread_id):
         graph = build_agentic_graph(checkpointer=saver)
         interrupted = bool(graph.get_state(config).interrupts)
         if resume is not None and not interrupted:

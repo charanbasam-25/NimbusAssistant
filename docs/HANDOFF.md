@@ -7,10 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M4.1a added private passage capture and a claim audit with owner agreement.
-The local suite passed. Hosted evaluation awaits the expert cascade run.
-Run the [claim audit](../evals/run_claim_audit.py) on that trace and compare
-the 42 answered Wix holdout cases against the owner labels.
+M4.4a added signed-in deletion of assistant data and a per-thread busy guard.
+The local and integration suites passed. Draft deletion covers v2 keys.
+Next, verify multi-turn memory and tenant isolation for M4.4.
+M5 will map ThreadBusyError to HTTP 409.
 
 ## Done in v2
 

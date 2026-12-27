@@ -1,7 +1,9 @@
 """Replay five direct answers through the graph against the pre-graph pipeline."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from threading import Event
 from uuid import uuid4
 
 import pytest
@@ -329,6 +331,46 @@ def test_ticket_followup_uses_standalone_query(monkeypatch):
     assert state["ticket_conversation"]["history"] == [combined]
     compiled.invoke({}, config, context=replace(context, raw_query="The checkout page."))
     assert messages[-1] == combined + "\nThe checkout page."
+
+
+@pytest.mark.integration
+def test_concurrent_turns_reject_only_the_busy_thread():
+    from nimbus_api.config import database_url
+
+    url = database_url()
+    context, config = _thread_context()
+    thread = config["configurable"]["thread_id"]
+    owner = context.ticket_owner
+    other = graph.approval.new_thread_id(owner.tenant_id, owner.user_id)
+    started, release = Event(), Event()
+
+    class BlockingRouter(RecordingRouter):
+        def chat(self, messages, *, max_tokens=None):
+            started.set()
+            assert release.wait(timeout=10)
+            return super().chat(messages, max_tokens=max_tokens)
+
+    router = _route(context.raw_query, question="Which site?")
+    first = replace(context, router_llm=BlockingRouter(router.reply))
+    second = replace(context, router_llm=router)
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(graph.run_agentic_turn, url, first, thread_id=thread)
+            try:
+                assert started.wait(timeout=5)
+                with pytest.raises(graph.ThreadBusyError, match="A reply is still in progress"):
+                    graph.run_agentic_turn(url, second, thread_id=thread)
+                result = graph.run_agentic_turn(url, second, thread_id=other)
+                assert result["result"]["answer"] == "Which site?"
+                assert not pending.done()
+            finally:
+                release.set()
+            assert pending.result(timeout=5)["result"]["answer"] == "Which site?"
+        assert graph.run_agentic_turn(url, second, thread_id=thread)["thread_id"] == thread
+    finally:
+        with graph.postgres_checkpointer(url) as saver:
+            saver.delete_thread(thread)
+            saver.delete_thread(other)
 
 
 @pytest.mark.integration

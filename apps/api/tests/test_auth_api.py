@@ -63,6 +63,45 @@ def client(monkeypatch):
     original_settings_loader.cache_clear()
 
 
+def test_guest_cannot_forget_data(client, monkeypatch):
+    monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection,
+                        lambda: pytest.fail("guest reached storage"))
+    response = client[0].delete("/v1/me/data")
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_forget_data_uses_only_signed_identity(client, monkeypatch):
+    from contextlib import nullcontext
+
+    test_client, connection, settings = client
+    user_id = uuid4()
+    token = issue_token(settings, user_id, "user", "R1", tenant_id="wix")
+    store = object()
+    counts = {"threads": 2, "drafts": 1, "query_log": 3, "answer_feedback": 4}
+
+    def forget(db, redis, saver, tenant, user):
+        assert db is connection and saver.conn is db and redis is store
+        assert (tenant, user) == ("wix", user_id)
+        return counts
+
+    monkeypatch.setattr(main, "get_rate_store", lambda: nullcontext(store))
+    monkeypatch.setattr(main, "forget_user", forget)
+    response = test_client.request(
+        "DELETE", "/v1/me/data", headers={"Authorization": f"Bearer {token}"},
+        json={"tenant_id": "other", "user_id": str(uuid4())},
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        **counts,
+        "retained": ["tickets", "ticket_comments", "approval_records"],
+        "message": (
+            "Your assistant history, drafts and feedback were deleted. "
+            "Support tickets are kept as support records."
+        ),
+    }
+
+
 def test_guest_search_uses_global_public_scope(client) -> None:
     test_client, connection, _ = client
 

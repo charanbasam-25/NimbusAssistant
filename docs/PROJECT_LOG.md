@@ -1304,3 +1304,8 @@ review in the report. No labels were changed.
 
 - Added private passage capture and a resumable claim audit with owner agreement.
 - Passed 723 tests and checked citation coverage on all 42 answered holdout cases locally. Hosted scoring remains pending.
+
+### 2026-12-27 — M4.4a personal data deletion and concurrent turns
+
+- Added signed-in deletion of assistant history, v2 drafts, logs and feedback, preserving support records. Concurrent turns on one thread now fail immediately.
+- Passed 734 unit and 54 integration tests, including scoped checkpoint deletion and concurrent turns on separate threads.

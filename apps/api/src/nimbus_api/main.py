@@ -19,6 +19,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from langgraph.checkpoint.postgres import PostgresSaver
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field
 from redis.exceptions import RedisError
@@ -52,6 +53,7 @@ from nimbus_api.dense import (
     select_answer_evidence,
 )
 from nimbus_api.feedback import record_vote, register_answer
+from nimbus_api.forget import forget_user
 from nimbus_api.guardrails import check_input
 from nimbus_api.hybrid import (
     hybrid_candidates,
@@ -276,6 +278,37 @@ def me(
         "role": claims["role"],
         "region": claims["region"],
         "expires_at": claims["exp"],
+    }
+
+
+def data_owner(
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+) -> tuple[str, UUID]:
+    if claims is None:
+        raise _unauthorized()
+    try:
+        return tenant_from_claims(claims), UUID(claims["sub"])
+    except ValueError as error:
+        raise _unauthorized() from error
+
+
+@app.delete("/v1/me/data", tags=["auth"])
+def delete_my_data(
+    owner: Annotated[tuple[str, UUID], Depends(data_owner)],
+    connection: Annotated[psycopg.Connection[Any], Depends(get_db_connection)],
+):
+    try:
+        with get_rate_store() as redis:
+            counts = forget_user(connection, redis, PostgresSaver(connection), *owner)
+    except RedisError as error:
+        raise HTTPException(status_code=503, detail="Draft storage is unavailable") from error
+    return {
+        **counts,
+        "retained": ["tickets", "ticket_comments", "approval_records"],
+        "message": (
+            "Your assistant history, drafts and feedback were deleted. "
+            "Support tickets are kept as support records."
+        ),
     }
 
 
