@@ -1,0 +1,392 @@
+# 2026-12-27T07:59:05Z at c6636d8
+diff --git a/apps/api/src/nimbus_api/agent/graph.py b/apps/api/src/nimbus_api/agent/graph.py
+index 4932b2b..2ecc466 100644
+--- a/apps/api/src/nimbus_api/agent/graph.py
++++ b/apps/api/src/nimbus_api/agent/graph.py
+@@ -20,7 +20,7 @@ from langgraph.types import Command, interrupt
+ 
+ from nimbus_api import ticket_assist
+ from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+-from nimbus_api.agent.router import route_query
++from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
+ from nimbus_api.agent.research import run_research
+ from nimbus_api.agent import approval
+ from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
+@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
+ 
+ class AnswerState(TypedDict, total=False):
+     query: str
++    turn_query: str
++    history: list[dict[str, str]]
+     persona: Persona
+     tenant_id: str
+     passages: list[dict[str, Any]]
+@@ -123,6 +125,32 @@ def build_direct_graph(*, checkpointer=None):
+     return graph.compile(checkpointer=checkpointer)
+ 
+ 
++def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
++    update = gate(state, runtime)
++    owner = _verified_owner(runtime.context)
++    thread = config.get("configurable", {}).get("thread_id", "")
++    if owner and _owns_thread(owner, thread):
++        # Keep the original input across router rewrites and interrupted turns.
++        # Ticket verification codes can be too short for the general PII masker.
++        try:
++            update["turn_query"] = ticket_assist.masked_issue(runtime.context.raw_query)
++        except HTTPException:
++            update["turn_query"] = "[SECRET]"
++    return update
++
++
++def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
++    if "turn_query" not in state or not _verified_owner(runtime.context):
++        return {}
++    result = state["result"]
++    reply = result.get("answer") or result.get("reply")
++    history = list(state.get("history", []))
++    for role, content in (("user", state["turn_query"]), ("assistant", reply)):
++        if content:
++            history.append({"role": role, "content": mask_pii(content).text[:HISTORY_ENTRY_CHARS]})
++    return {"history": history[-HISTORY_LIMIT:]}
++
++
+ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+     try:
+         context = runtime.context
+@@ -130,6 +158,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
+         decision = route_query(
+             context.router_llm or context.llm,
+             state["query"],
++            history=state.get("history") if _verified_owner(context) else None,
+             product_name=config.product_name,
+         )
+         intent = "needs_clarification" if decision.needs_clarification else decision.intent
+@@ -226,9 +255,10 @@ def _run_ticket_node(state, runtime, config, handler):
+     counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
+     history = previous.get("history", [])
+     try:
+-        masked = ticket_assist.masked_issue(context.raw_query)
++        masked, code_removed = ticket_assist.masked_issue_with_notice(context.raw_query)
+     except HTTPException:
+         masked = None
++        code_removed = False
+     if masked is not None:
+         if last_question := previous.get("last_question"):
+             topic, field = last_question
+@@ -238,8 +268,10 @@ def _run_ticket_node(state, runtime, config, handler):
+         shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
+         current_draft=previous.get("draft"),
+     )
++    # Preserve raw input for secret rejection and the code removal notice.
++    message = state["query"] if masked is not None and not code_removed else context.raw_query
+     result = handler(
+-        context.llm, "\n".join([*history, context.raw_query]), tool_context, state.get("research_summary"),
++        context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
+     )
+     if result.get("status") == "withheld":
+         result.update(reply=WITHHELD_REPLY, answer=WITHHELD_REPLY)
+@@ -312,7 +344,8 @@ def _intent_target(state: AnswerState) -> str:
+ 
+ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler=None):
+     graph = StateGraph(AnswerState, context_schema=AnswerContext)
+-    graph.add_node("gate", gate)
++    graph.add_node("gate", _agentic_gate)
++    graph.add_node("remember_turn", _remember_turn)
+     graph.add_node("router", agentic_router)
+     graph.add_node("research", agentic_research)
+     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
+@@ -347,13 +380,14 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
+         "needs_clarification": "needs_clarification", "agent_error": "agent_error",
+     })
+     graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained" else "end",
+-                                {"offer": "offer_ticket", "end": END})
++                                {"offer": "offer_ticket", "end": "remember_turn"})
+     graph.add_conditional_edges("offer_ticket", lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
+-                                {"ticket": "ticket", "end": END})
++                                {"ticket": "ticket", "end": "remember_turn"})
+     graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
+-                                {"approval": "approval", "end": END})
++                                {"approval": "approval", "end": "remember_turn"})
+     for name in ("approval", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
+-        graph.add_edge(name, END)
++        graph.add_edge(name, "remember_turn")
++    graph.add_edge("remember_turn", END)
+     return graph.compile(checkpointer=checkpointer)
+ 
+ 
+diff --git a/apps/api/src/nimbus_api/agent/router.py b/apps/api/src/nimbus_api/agent/router.py
+index 8279609..f3dd5ff 100644
+--- a/apps/api/src/nimbus_api/agent/router.py
++++ b/apps/api/src/nimbus_api/agent/router.py
+@@ -30,6 +30,8 @@ Intent = Literal[
+     "out_of_scope",
+ ]
+ PROMPT = Path(__file__).resolve().parents[1] / "prompts/router.v1.md"
++HISTORY_LIMIT = 6
++HISTORY_ENTRY_CHARS = 2000
+ 
+ 
+ class RouterDecision(BaseModel):
+@@ -97,10 +99,10 @@ def router_prompt(product_name: str = "the product") -> str:
+     return f"You route questions for {product_name} support.\n\n" + PROMPT.read_text(encoding="utf-8")
+ 
+ 
+-def _checked_text(text: str, *, min_length: int = 3) -> str:
+-    if not isinstance(text, str) or not min_length <= len(text.strip()) <= MAX_INPUT_CHARS:
++def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_CHARS) -> str:
++    if not isinstance(text, str) or not min_length <= len(text.strip()) <= max_chars:
+         raise ValueError("Router input length is invalid")
+-    if not check_input(text).allowed:
++    if not check_input(text, max_chars=max_chars).allowed:
+         raise ValueError("Router input fails guardrails")
+     return mask_pii(text).text
+ 
+@@ -109,11 +111,13 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *,
+     """Return a typed route from a masked query and bounded conversation history."""
+     masked = _checked_text(query)
+     recent = []
+-    for turn in (history or [])[-6:]:
++    for turn in (history or [])[-HISTORY_LIMIT:]:
+         if not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"}:
+             raise ValueError("Router history has an unsupported role")
+         recent.append(
+-            {"role": turn["role"], "content": _checked_text(turn.get("content"), min_length=1)}
++            {"role": turn["role"], "content": _checked_text(
++                turn.get("content"), min_length=1, max_chars=HISTORY_ENTRY_CHARS
++            )}
+         )
+     payload = {"current_query": masked, "recent_turns": recent}
+     normalized_query = " ".join(masked.lower().split())
+diff --git a/apps/api/src/nimbus_api/guardrails.py b/apps/api/src/nimbus_api/guardrails.py
+index 2fce955..baee95f 100644
+--- a/apps/api/src/nimbus_api/guardrails.py
++++ b/apps/api/src/nimbus_api/guardrails.py
+@@ -111,12 +111,12 @@ def should_flag_chunk(text: str) -> bool:
+     return looks_like_injection(text) or has_unsafe_url(text)
+ 
+ 
+-def check_input(text: str) -> GuardrailResult:
++def check_input(text: str, *, max_chars: int = MAX_INPUT_CHARS) -> GuardrailResult:
+     """Reject suspicious user inputs, returning the first matching reason."""
+     text = _normalize_text(text)
+     if not text.strip():
+         return GuardrailResult(False, "empty")
+-    if len(text) > MAX_INPUT_CHARS:
++    if len(text) > max_chars:
+         return GuardrailResult(False, "too_long")
+     if looks_like_injection(text):
+         return GuardrailResult(False, "prompt_injection")
+diff --git a/apps/api/tests/test_agent_graph.py b/apps/api/tests/test_agent_graph.py
+index c37729b..2e72299 100644
+--- a/apps/api/tests/test_agent_graph.py
++++ b/apps/api/tests/test_agent_graph.py
+@@ -1,6 +1,12 @@
+ """Replay five direct answers through the graph against the pre-graph pipeline."""
+ 
++import json
++from dataclasses import replace
++from uuid import uuid4
++
+ import pytest
++from langgraph.checkpoint.memory import InMemorySaver
++from langgraph.types import Command
+ from types import SimpleNamespace
+ from fastapi import HTTPException
+ 
+@@ -9,6 +15,7 @@ from nimbus_api.agent import graph
+ from nimbus_api.config import load_tenant_config
+ from nimbus_api.llm import FakeLLM
+ from nimbus_api.pii import mask_pii
++from nimbus_api.tickets import TicketOwner
+ 
+ HIT = {
+     "chunk_id": "c1",
+@@ -155,6 +162,134 @@ def test_ticket_node_uses_tenant_ticket_mode(monkeypatch, mode, name):
+     assert graph._ticket({"tenant_id": "wix"}, SimpleNamespace(context=context), {}) is getattr(graph, name)
+ 
+ 
++def _thread_context():
++    owner = TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
++    claims = {"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id}
++    context = replace(_agent_context(claims), ticket_owner=owner)
++    thread = graph.approval.new_thread_id(owner.tenant_id, owner.user_id)
++    return context, {"configurable": {"thread_id": thread}}
++
++
++class RecordingRouter(FakeLLM):
++    def chat(self, messages, *, max_tokens=None):
++        self.payload = json.loads(messages[-1]["content"])
++        return self.reply
++
++
++def _route(query, *, question=None, intent="how_to"):
++    return RecordingRouter(json.dumps({
++        "intent": intent, "standalone_query": query,
++        "needs_clarification": question is not None, "clarification_question": question,
++    }))
++
++
++@pytest.mark.parametrize("question,answer,followup,combined", [
++    (None, "Open the editor.", "And on mobile?", "How do I edit the page on mobile?"),
++    ("Which page?", "Which page?", "The contact page.", "How do I edit the contact page?"),
++])
++def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup, combined):
++    context, config = _thread_context()
++    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
++    queries = []
++
++    def research(llm, query, tools):
++        queries.append(query)
++        return {"status": "answered", "answer": "Open the editor.", "sources": [{"content": "private passage"}]}
++
++    monkeypatch.setattr(graph, "run_research", research)
++    first = "How do I edit the page?"
++    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, question=question)))
++    router = _route(combined)
++    state = compiled.invoke({}, config, context=replace(context, raw_query=followup, router_llm=router))
++    assert router.payload == {"current_query": followup, "recent_turns": [
++        {"role": "user", "content": first}, {"role": "assistant", "content": answer},
++    ]}
++    assert queries[-1] == combined
++    assert state["history"][-2] == {"role": "user", "content": followup}
++    assert "private passage" not in str(state["history"])
++
++
++def test_thread_history_is_bounded_and_masked(monkeypatch):
++    context, config = _thread_context()
++    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
++    reply = "Contact helper@example.test. " + "a" * 2100
++    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "answered", "answer": reply})
++    for index in range(4):
++        query = f"Help {index} for reader@example.test"
++        router = _route(query)
++        state = compiled.invoke({}, config, context=replace(context, raw_query=query, router_llm=router))
++    assert len(state["history"]) == 6
++    assert [item["content"] for item in state["history"][::2]] == [
++        mask_pii(f"Help {index} for reader@example.test").text for index in range(1, 4)
++    ]
++    assert all(item["content"] == mask_pii(reply).text[:2000] for item in state["history"][1::2])
++    assert "example.test" not in str(router.payload)
++
++
++def test_guest_has_no_history():
++    router = _route("How do I edit?", question="Which page?")
++    state = graph.AGENTIC_GRAPH.invoke({}, context=replace(_agent_context(), router_llm=router))
++    assert "history" not in state
++    assert router.payload["recent_turns"] == []
++
++
++def test_thread_history_excludes_verification_code():
++    context, config = _thread_context()
++    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
++    query = "I can't sign in. My SMS code is 123456."
++    state = compiled.invoke({}, config, context=replace(
++        context, raw_query=query, router_llm=_route(query, question="Which account?"),
++    ))
++    assert state["history"][0]["content"] == "I can't sign in. My SMS code is [code removed]."
++
++
++def test_ticket_followup_uses_standalone_query(monkeypatch):
++    context, config = _thread_context()
++    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
++    first = "My checkout freezes."
++    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, question="Where?")))
++    combined = "Open a ticket for checkout freezing on mobile."
++    messages = []
++
++    def ticket(llm, message, *args):
++        messages.append(message)
++        return {"status": "declined", "answer": "Ticket unavailable."}
++
++    monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
++    state = compiled.invoke({}, config, context=replace(
++        context, raw_query="On mobile.", router_llm=_route(combined, intent="create_ticket"),
++    ))
++    assert messages == [combined]
++    assert state["history"][-2]["content"] == "On mobile."
++
++
++@pytest.mark.integration
++def test_postgres_history_survives_same_thread_resume(monkeypatch):
++    from nimbus_api.config import database_url
++
++    context, _ = _thread_context()
++    url = database_url()
++    first = "How do I publish?"
++    initial = graph.run_agentic_turn(url, replace(context, raw_query=first, router_llm=_route(first, question="Which site?")))
++    thread = initial["thread_id"]
++    try:
++        combined = "How do I publish my shop?"
++        router = _route(combined)
++        monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "private text"})
++        pending = graph.run_agentic_turn(url, replace(context, raw_query="My shop.", router_llm=router), thread_id=thread)
++        assert router.payload["recent_turns"] == initial["history"]
++        assert pending["query"] == combined
++        assert pending["__interrupt__"]
++        resumed = graph.run_agentic_turn(url, context, thread_id=thread, resume=False)
++        assert resumed["history"] == initial["history"] + [
++            {"role": "user", "content": "My shop."},
++            {"role": "assistant", "content": pending["result"]["answer"]},
++        ]
++    finally:
++        with graph.postgres_checkpointer(url) as saver:
++            saver.delete_thread(thread)
++
++
+ def test_agentic_clarification_returns_question(monkeypatch):
+     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
+         needs_clarification=True, intent="how_to", clarification_question="Which page?", standalone_query="unused"))
+@@ -198,7 +333,7 @@ def test_agentic_clarification_none_uses_default(monkeypatch):
+ def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
+     seen = []
+     router_llm = object()
+-    monkeypatch.setattr(graph, "route_query", lambda llm, query, *, product_name: (seen.append((llm, product_name)) or SimpleNamespace(
++    monkeypatch.setattr(graph, "route_query", lambda llm, query, history, *, product_name: (seen.append((llm, product_name)) or SimpleNamespace(
+         needs_clarification=False, intent="ticket_status", clarification_question=None, standalone_query=query)))
+     base = _agent_context()
+     context = graph.AnswerContext(**{**base.__dict__, "router_llm": router_llm})
+diff --git a/apps/api/tests/test_ticket_agent.py b/apps/api/tests/test_ticket_agent.py
+index 8245680..e6cae8c 100644
+--- a/apps/api/tests/test_ticket_agent.py
++++ b/apps/api/tests/test_ticket_agent.py
+@@ -207,7 +207,8 @@ def _graph_args(ctx, llm, intent, monkeypatch):
+         raw_query="Can you help with my site?",
+         claims={"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id},
+         connection=ctx.connection, llm=llm, validate_query=lambda query: None,
+-        resolve_config=load_tenant_config, retrieve=lambda *a: [], generate=lambda *a: {},
++        resolve_config=lambda tenant: load_tenant_config(tenant).model_copy(update={"ticket_mode": "agent"}),
++        retrieve=lambda *a: [], generate=lambda *a: {},
+         ticket_owner=owner, ticket_store=ctx.store,
+     )
+     return context, {"configurable": {"thread_id": ctx.thread_id}}
+@@ -301,10 +302,6 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
+         "request_approval", action="add_comment", ticket_id=str(target), comment="Saved after resume",
+     )])
+     runtime, _ = _graph_args(ctx, llm, "create_ticket", monkeypatch)
+-    resolve_config = runtime.resolve_config
+-    runtime = replace(runtime, resolve_config=lambda tenant_id: resolve_config(tenant_id).model_copy(
+-        update={"ticket_mode": "agent"}
+-    ))
+     thread = None
+     with psycopg.connect(url) as db, db.transaction(force_rollback=True):
+         db.execute(
+@@ -319,6 +316,7 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
+         try:
+             before = graph.run_agentic_turn(url, runtime)
+             thread = before["thread_id"]
++            assert not before.get("history")
+             assert before["__interrupt__"][0].value["comment"] == "Saved after resume"
+ 
+             def comments():
+@@ -338,6 +336,10 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
+             assert comments() == []
+             result = graph.run_agentic_turn(url, runtime, thread_id=thread, resume=payload)
+             assert result["approval_result"]["status"] == "approved"
++            assert result["history"] == [
++                {"role": "user", "content": runtime.raw_query},
++                {"role": "assistant", "content": result["result"]["answer"]},
++            ]
+             assert comments() == [("Saved after resume",)]
+         finally:
+             if thread:
