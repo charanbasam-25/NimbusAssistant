@@ -57,7 +57,8 @@ def is_abstention(answer, question):
 def citation_references(answer):
     # Array indices and Markdown link labels are not evidence citations.
     prose = re.sub(r"```.*?(?:```|$)|`[^`\n]*`", "", answer, flags=re.DOTALL)
-    return set(re.findall(r"(?<![\w\\])\[([0-9]+)\](?!\()", prose))
+    groups = re.findall(r"(?<![\w\\])\[([0-9]+(?:[ \t]*,[ \t]*[0-9]+)*)\](?!\()", prose)
+    return {number.strip() for group in groups for number in group.split(",")}
 
 
 def citation_status(answer, passage_numbers, question=None):

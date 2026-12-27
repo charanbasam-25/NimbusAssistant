@@ -3,7 +3,7 @@ import json
 import pytest
 import run_v0
 from nimbus_api import dense
-from nimbus_api.answers import citation_status, generate_answer, public_answer
+from nimbus_api.answers import citation_references, citation_status, generate_answer, public_answer
 from nimbus_api.llm import FakeLLM
 
 
@@ -72,6 +72,23 @@ def test_blocked_query_skips_retrieval():
 )
 def test_citation_status_uses_supplied_numbers(answer, status):
     assert citation_status(answer, [2]) == status
+
+
+@pytest.mark.parametrize("answer", ["[1,4]", "[1, 4]"])
+def test_comma_list_citations(answer):
+    assert citation_references(answer) == {"1", "4"}
+
+
+def test_comma_list_checks_every_number():
+    assert citation_status("[1, 9]", range(1, 6)) == "unknown_number"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["arr[1,2]", "[1,4](https://x.y)", "`[1,2]`", "```\n[1,2]\n```", r"\[1,2]"],
+)
+def test_comma_lists_outside_citations_are_ignored(answer):
+    assert citation_references(answer) == set()
 
 
 def test_question_restatement_can_abstain_but_appended_advice_needs_citation():
