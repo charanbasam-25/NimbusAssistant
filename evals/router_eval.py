@@ -1,5 +1,6 @@
 """Shared prompt provenance, metering and rewrite checks for Wix router replays."""
 
+from collections import Counter
 from hashlib import sha256
 import json
 
@@ -7,6 +8,14 @@ from nimbus_api.agent.router import PROMPTS
 from run_ticket_tasks import MeteredModel, rate
 
 REWRITE_KEYS = ("has_any", "has_all", "has_none")
+
+
+def speculation_summary(rows):
+    counts = Counter(row.get("speculative") for row in rows)
+    return {
+        "speculative_counts": {key: counts[key] for key in ("used", "discarded", "skipped")},
+        "wasted_answer_tokens": sum(row.get("wasted_answer_tokens", 0) for row in rows),
+    }
 
 
 def prompt_metadata(version):

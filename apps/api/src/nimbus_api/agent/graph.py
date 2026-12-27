@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import logging
+import os
 from collections.abc import Callable
-from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
+from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from typing import Any, Literal, TypedDict, cast
@@ -43,6 +45,7 @@ class AnswerState(TypedDict, total=False):
     tenant_id: str
     passages: list[dict[str, Any]]
     result: dict[str, Any]
+    speculation: dict[str, Any]
     intent: str
     status: str
     research_summary: dict[str, Any]
@@ -135,6 +138,7 @@ def build_direct_graph(*, checkpointer=None):
 
 def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     update = gate(state, runtime)
+    update["speculation"] = {"speculative": "skipped", "wasted_answer_tokens": 0}
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
     if owner and _owns_thread(owner, thread):
@@ -148,46 +152,98 @@ def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: R
 
 
 def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    result = {**state["result"], **state.get("speculation", {})}
+    update: AnswerState = {"result": result} if "speculation" in state else {}
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
     if "turn_query" not in state or not owner or not _owns_thread(owner, thread):
-        return {}
-    result = state["result"]
+        return update
     reply = result.get("answer") or result.get("reply")
     history = list(state.get("history", []))
     for role, content in (("user", state["turn_query"]), ("assistant", reply)):
         if content:
             history.append({"role": role, "content": mask_pii(content).text[:HISTORY_ENTRY_CHARS]})
-    return {"history": history[-HISTORY_LIMIT:]}
+    return {**update, "history": history[-HISTORY_LIMIT:]}
+
+
+def _direct_step(state: AnswerState, runtime: Runtime[AnswerContext]) -> dict[str, Any]:
+    return respond({**state, **retrieve(state, runtime)}, runtime)["result"]
+
+
+def _normalized_query(query: str) -> str:
+    return " ".join(query.casefold().split())
+
+
+def _answer_tokens(usage: dict[str, int]) -> int:
+    return usage.get("total_tokens", usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0))
+
+
+def _speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext]):
+    context = runtime.context
+    # Roll back a failed lookup before the routed path reuses the connection.
+    transaction = getattr(context.connection, "transaction", nullcontext)
+    try:
+        with transaction():
+            passages = retrieve(state, runtime)
+    except Exception as error:
+        logger.warning("Speculative lookup failed: %s", type(error).__name__)
+        return None, 0
+    try:
+        answer = respond({**state, **passages}, runtime)["result"]
+        if answer["status"] not in {"answered", "abstained", "withheld"}:
+            raise ValueError("Invalid direct answer status")
+        return answer, _answer_tokens(answer.get("usage") or {})
+    except Exception as error:
+        logger.warning("Speculative generation failed: %s", type(error).__name__)
+        return None, _answer_tokens(getattr(context.llm, "usage", {}) or {})
 
 
 def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    speculation = {"speculative": "skipped", "wasted_answer_tokens": 0}
     try:
         context = runtime.context
         config = context.resolve_config(state["tenant_id"])
-        decision = route_query(
-            context.router_llm or context.llm,
-            state["query"],
-            history=state.get("history") if _verified_owner(context) else None,
-            product_name=config.product_name,
-            version=config.prompts.router,
-        )
+        query = state["query"]
+        history = state.get("history") if _verified_owner(context) else None
+        router = context.router_llm or context.llm
+        options = {"history": history, "product_name": config.product_name, "version": config.prompts.router}
+        direct = None
+        if policy_decline(context.raw_query) or policy_decline(query):
+            decision = route_query(router, query, **options)
+        else:
+            # Chat clients keep mutable usage, finish reason and response format per call.
+            if router is context.llm:
+                router = copy(router)
+            speculation["speculative"] = "discarded"
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                route = pool.submit(route_query, router, query, **options)
+                answer = pool.submit(_speculative_direct, state, runtime)
+                direct, speculation["wasted_answer_tokens"] = answer.result()
+                decision = route.result()
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
         result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
-        return {"intent": intent, "query": decision.standalone_query, "result": result}
+        if (direct is not None and intent in {"how_to", "troubleshoot"}
+                and _normalized_query(decision.standalone_query) == _normalized_query(query)):
+            speculation = {"speculative": "used", "wasted_answer_tokens": 0}
+            result = direct
+        return {"intent": intent, "query": decision.standalone_query, "result": result,
+                "speculation": speculation}
     except Exception as error:
         logger.warning("Agent router failed: %s", type(error).__name__)
-        return {"intent": "withheld", "status": "withheld", "result": _agentic_error()}
+        return {"intent": "withheld", "status": "withheld", "result": _agentic_error(),
+                "speculation": speculation}
 
 
 def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     fallback = False
+    speculation = state.get("speculation", {})
     try:
-        direct = respond({**state, **retrieve(state, runtime)}, runtime)["result"]
+        direct = state["result"] if speculation.get("speculative") == "used" else _direct_step(state, runtime)
         if direct["status"] == "answered":
-            return {"result": {**direct, "answer_path": "direct", "fallback": False}, "status": "answered"}
+            return {"result": {**direct, **speculation, "answer_path": "direct", "fallback": False},
+                    "status": "answered"}
         fallback = True
-        result = _cascade_research(state, runtime)["result"]
+        result = {**_cascade_research(state, runtime)["result"], **speculation}
         if result["status"] == "abstained":
             summary = {"query": state["query"], "result": result}
             result = {**result, "answer": "I couldn't find a verified answer. Would you like to open a ticket?"}
@@ -195,7 +251,7 @@ def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> Ans
         return {"result": result, "status": result["status"]}
     except Exception as error:
         logger.warning("Agent research failed: %s", type(error).__name__)
-        return {"result": {**_agentic_error(), "fallback": fallback}, "status": "withheld"}
+        return {"result": {**_agentic_error(), **speculation, "fallback": fallback}, "status": "withheld"}
 
 
 def _agentic_error() -> dict[str, Any]:
@@ -357,7 +413,8 @@ def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: R
     thread = config.get("configurable", {}).get("thread_id", "")
     if owner is None or not _owns_thread(owner, thread):
         return {"ticket_offer_accepted": False}
-    return {"ticket_offer_accepted": interrupt({"offer": state["result"]["answer"]}) is True}
+    return {"ticket_offer_accepted": interrupt({"offer": state["result"]["answer"]}) is True,
+            "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0}}
 
 
 def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
@@ -372,12 +429,13 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
         pending["action"] == "submit_ticket" and "submit_ticket" not in settings.enabled_tools
     ):
         return {"approval_result": {"status": "rejected", "reason": "tool unavailable"}}
-    return approval.approval_node(
+    result = approval.approval_node(
         state, Runtime(context=approval.ApprovalContext(
             context.connection, context.ticket_store, owner, owner.tenant_id, thread,
             clock=context.approval_clock,
         )),
     )
+    return {**result, "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0}}
 
 
 def _intent_target(state: AnswerState) -> str:

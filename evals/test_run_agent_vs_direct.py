@@ -186,6 +186,34 @@ def test_agentic_direct_uses_numbered_citations_and_passages(monkeypatch):
     assert summary["fallback_count"] == 0
 
 
+def test_discarded_answer_tokens_are_counted_without_leaking_passages(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.llm import FakeLLM
+
+    class MeteredFake(FakeLLM):
+        def chat(self, messages, *, max_tokens=None):
+            self.usage = {"prompt_tokens": 30, "completion_tokens": 7}
+            return self.reply
+
+    hit = {"chunk_id": "c", "source_path": "guide", "source_url": "url",
+           "heading": "Guide", "content": "Private text", "score": 1.0}
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [hit])
+    router = MeteredFake(json.dumps({"intent": "how_to", "standalone_query": "Question",
+                                     "needs_clarification": True, "clarification_question": "Which page?"}))
+    capture = []
+    row = runner.execute_case(runner.Case("a", "Question", (), True), "agentic",
+                              connection=object(), llm=MeteredFake("Private text [1]."),
+                              router_llm=router, capture=capture)
+    assert row["answer"] == "Which page?"
+    assert row["speculative"] == "discarded"
+    assert row["wasted_answer_tokens"] == 37
+    assert not capture and not row["context_ids"] and not row["evidence_ids"]
+    summary = runner.summarize([row], "agentic")
+    assert summary["total_tokens"] == 74
+    assert summary["wasted_answer_tokens"] == 37
+    assert summary["speculative_counts"] == {"discarded": 1, "used": 0, "skipped": 0}
+
+
 def test_ids_filter_cases():
     cases = [runner.Case("a", "q", (), True), runner.Case("b", "q", (), True)]
     assert [c.id for c in cases if c.id in set("b".split(","))] == ["b"]

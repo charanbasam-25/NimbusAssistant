@@ -7,8 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.1a sets Wix to cascade and Nimbus Cloud to direct. Agentic answers now try direct first.
-The local suites passed. Hosted scoring awaits the holdout, expert and multi-turn runs.
+M5.1a overlaps routing and direct answers for eligible turns. Wix uses cascade and Nimbus Cloud uses direct.
+The local suites passed. Recheck expert p95 against the 7.01 s gate and review discarded answer tokens.
 Next, review those results and implement stateful chat in M5.1b.
 
 ## Done in v2

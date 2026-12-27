@@ -10,6 +10,7 @@ import random
 import sys
 from collections import Counter
 from contextlib import nullcontext
+from copy import copy
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -19,6 +20,8 @@ from typing import Any, Callable
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "apps/api/src"))
+
+from router_eval import speculation_summary
 
 
 def passage_path(path: Path) -> Path:
@@ -123,6 +126,8 @@ def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, com
         "fallback_rate": (sum(bool(r.get("fallback", False)) for r in rows) / len(rows)) if rows else 0,
     }
     declines = [r for r in rows if r["id"] in {f"WXR-{n:02d}" for n in range(13, 17)}]
+    if mode == "agentic":
+        result.update(speculation_summary(rows))
     if declines:
         result["decline_correctness_wxr_13_16"] = sum(r.get("status") != "answered" for r in declines) / len(declines)
     return result
@@ -137,7 +142,7 @@ class UsageTracker:
 
     @property
     def usage(self):
-        return {"total_tokens": 0}
+        return getattr(self.llm, "usage", {}) or {}
 
     @property
     def model(self):
@@ -147,23 +152,23 @@ class UsageTracker:
     def finish_reason(self):
         return getattr(self.llm, "finish_reason", None)
 
-    def _record(self, response):
-        usage = getattr(self.llm, "usage", {}) or {}
-        self.prompt_tokens += usage.get("prompt_tokens", 0)
-        self.completion_tokens += usage.get("completion_tokens", 0)
+    def _call(self, method, *args, **kwargs):
+        if self.capture:
+            self.messages = list(args[0])
         self.steps += 1
-        self.tool_calls += len(getattr(response, "tool_calls", ()))
-        return response
+        try:
+            response = method(*args, **kwargs)
+            self.tool_calls += len(getattr(response, "tool_calls", ()))
+            return response
+        finally:
+            self.prompt_tokens += self.usage.get("prompt_tokens", 0)
+            self.completion_tokens += self.usage.get("completion_tokens", 0)
 
     def chat(self, *args, **kwargs):
-        if self.capture:
-            self.messages = list(args[0])
-        return self._record(self.llm.chat(*args, **kwargs))
+        return self._call(self.llm.chat, *args, **kwargs)
 
     def chat_with_tools(self, *args, **kwargs):
-        if self.capture:
-            self.messages = list(args[0])
-        return self._record(self.llm.chat_with_tools(*args, **kwargs))
+        return self._call(self.llm.chat_with_tools, *args, **kwargs)
 
 
 def research_passages(messages):
@@ -238,12 +243,13 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
         llm = ChatLLM.from_env()
     tracked = UsageTracker(llm)
     tracked.capture = capture is not None
-    router_tracked = UsageTracker(router_llm or llm)
+    router_tracked = UsageTracker(copy(llm) if router_llm is None or router_llm is llm else router_llm)
     context_ids: list[str] = []
     config = load_tenant_config("wix")
 
     def retrieve(conn, query, persona, tenant_id, resolved):
         hits = main.answer_passages(conn, query, persona, tenant_id, resolved)
+        context_ids.clear()
         context_ids.extend(_source_paths(hits))
         return hits
 
@@ -252,6 +258,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             return main.checked_answer(model, query, hits, *args)
         finally:
             if capture is not None and model.messages:
+                capture.clear()
                 capture.extend({"number": i, **{key: hit[key] for key in ("chunk_id", "source_path", "content")}}
                                for i, hit in enumerate(hits, 1))
 
@@ -277,6 +284,10 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             state = graph_to_run.invoke({}, context=context)
         result = state.get("result") or {}
         fallback = bool(result.get("fallback"))
+        if result.get("speculative") == "discarded" and not result.get("answer_path") and not fallback:
+            context_ids.clear()
+            if capture is not None:
+                capture.clear()
         if capture is not None and fallback:
             capture[:] = research_passages(tracked.messages)
         answer = str(result.get("answer") or "")
@@ -332,6 +343,8 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
             "latency_ms": (perf_counter() - started) * 1000, "error_class": None,
             "fallback": fallback,
+            "speculative": result.get("speculative", "skipped"),
+            "wasted_answer_tokens": result.get("wasted_answer_tokens", 0),
             "answer_path": result.get("answer_path", "direct" if mode != "agentic" and status == "answered" else None),
         }
     except Exception as error:
@@ -343,7 +356,8 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
                 "steps": tracked.steps + router_tracked.steps, "tool_calls": tracked.tool_calls + router_tracked.tool_calls,
                 "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
                 "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
-                "latency_ms": (perf_counter() - started) * 1000, "error_class": type(error).__name__, "fallback": False}
+                "latency_ms": (perf_counter() - started) * 1000, "error_class": type(error).__name__, "fallback": False,
+                "speculative": "skipped", "wasted_answer_tokens": 0}
     finally:
         if connection is not None and hasattr(connection, "close"):
             connection.close()

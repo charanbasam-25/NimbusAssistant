@@ -243,7 +243,10 @@ def test_ticket_offer_rejects_truthy_non_boolean_resumes(monkeypatch, resume_val
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
     initial = compiled.invoke({}, config, context=runtime)
     assert initial["__interrupt__"]
-    resumed = compiled.invoke(Command(resume=resume_value), config, context=runtime)
+    resumed = compiled.invoke(Command(resume=resume_value), config, context=replace(
+        runtime, retrieve=lambda *args: pytest.fail("resume reached retrieval"),
+    ))
+    assert resumed["result"]["speculative"] == "skipped"
     assert resumed["ticket_offer_accepted"] is False
     assert resumed["status"] == "abstained"
 

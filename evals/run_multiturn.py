@@ -15,7 +15,9 @@ from nimbus_api.agent.router import PROMPTS, ROUTER_RESPONSE_FORMAT
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.main import answer_passages, check_query, checked_answer
 from nimbus_api.rate_limit import get_rate_store
-from router_eval import RouterMeter, contains, prompt_metadata, rewrite_accuracy, rewrite_checks
+from router_eval import (
+    RouterMeter, contains, prompt_metadata, rewrite_accuracy, rewrite_checks, speculation_summary,
+)
 from run_retrieval_v2 import ROOT, WIX, top_k_documents, wix_coverage, wix_search
 from run_ticket_tasks import (
     ACCEPT_TICKET, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT, DraftStore, MeteredModel, field_matches,
@@ -145,6 +147,8 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
         "reason": result.get("reason"), "research_steps": research.get("steps"),
         "tool_calls": research.get("tool_calls"), "answer_path": research.get("answer_path"),
         "fallback": research.get("fallback", False),
+        "speculative": research.get("speculative", "skipped"),
+        "wasted_answer_tokens": research.get("wasted_answer_tokens", 0),
         "latency": latency, "tokens": sum(meter.tokens for meter in meters), **usage,
         "cost": token_cost(usage, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT), "article_ids": ids,
         "has_thread": bool(thread), "history_empty": router.history_empty, "refused": refused,
@@ -212,6 +216,7 @@ def summarize(records, model):
     costs = [turn["cost"] for turn in turns if turn["cost"] is not None]
     return {
         "model": model, "conversations": len(records), "turns": len(turns),
+        **speculation_summary(turns),
         "pass_rate": rate([record["passed"] for record in records]),
         "by_kind": {kind: rate([r["passed"] for r in records if r["kind"] == kind])
                     for kind in sorted({r["kind"] for r in records})},

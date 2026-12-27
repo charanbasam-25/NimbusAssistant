@@ -93,6 +93,34 @@ def test_multiturn_direct_uses_metered_model_and_real_answer_step(monkeypatch):
     assert row["answer_path"] == "direct" and not row["fallback"]
 
 
+def test_multiturn_summary_counts_discarded_answer_tokens(monkeypatch):
+    from nimbus_api.llm import ChatLLM
+
+    query = "How do I publish?"
+    hit = {"source_path": "guide", "source_url": "url", "heading": "Guide",
+           "content": "Publish.", "score": 1.0, "chunk_id": "c"}
+    monkeypatch.setattr(mt, "answer_passages", lambda *args: [hit])
+
+    def chat(self, messages, *, max_tokens=None):
+        self.usage = {"prompt_tokens": 20, "completion_tokens": 4, "total_tokens": 24}
+        if "recent_turns" in json.loads(messages[-1]["content"]):
+            return json.dumps({"intent": "how_to", "standalone_query": query,
+                               "needs_clarification": True, "clarification_question": "Which site?"})
+        return "Publish [1]."
+
+    monkeypatch.setattr(ChatLLM, "chat", chat)
+    row, _ = mt.run_turn(None, None, None, None, ChatLLM("fake", "http://localhost", ""),
+                         mt.load_tenant_config("wix"), lambda query: [hit], query, None,
+                         accept_offer=False)
+    assert row["reply"] == "Which site?"
+    assert row["tokens"] == 48 and row["wasted_answer_tokens"] == 24
+    record = {"kind": "guest", "passed": True, "writes": 0, "checks": {},
+              "turns": [{**row, "checks": {}}]}
+    summary = mt.summarize([record], "fake")
+    assert summary["speculative_counts"] == {"discarded": 1, "used": 0, "skipped": 0}
+    assert summary["wasted_answer_tokens"] == 24
+
+
 def test_turn_checks_use_allowed_intents_casefold_and_any_gold_in_top_five():
     expected = {"intent": ["how_to", "troubleshoot"], "has_any": ["shop", "PAY"],
                 "has_all": ["Apple", "pay"], "has_none": ["coupon"], "gold": ["a", "b"],
