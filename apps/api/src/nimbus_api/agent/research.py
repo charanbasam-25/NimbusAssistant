@@ -62,6 +62,7 @@ def _result(status: str, answer: str = "", sources: list[dict[str, str]] | None 
 
 
 def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
+    raise_unavailable = getattr(context, "raise_unavailable", False)
     messages: list[dict[str, Any]] = [{"role": "system", "content": research_prompt()},
                                      {"role": "user", "content": query}]
     evidence_ids: set[str] = set()
@@ -75,6 +76,8 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
 
     initial_call = ToolCall("initial-search", "search_kb", {"query": query})
     initial_result: ToolResult = run_tool("search_kb", {"query": query}, context)
+    if raise_unavailable and initial_result.error == "search unavailable":
+        raise ChatServiceError("Retrieval unavailable")
     if initial_result.ok:
         evidence_ids.update(initial_result.evidence_ids)
     initial_data = initial_result.data or {}
@@ -184,6 +187,8 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                     terminal_result["quotes_verified"] = len(verified)
                 continue
             result: ToolResult = run_tool(call.name, call.arguments, context)
+            if raise_unavailable and result.error in {"search unavailable", "article unavailable"}:
+                raise ChatServiceError("Retrieval unavailable")
             if result.ok:
                 evidence_ids.update(result.evidence_ids)
             data = result.data or {}

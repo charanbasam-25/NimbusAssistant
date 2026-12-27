@@ -1,0 +1,351 @@
+"""Stateful chat with signed identities and offline model fixtures."""
+
+import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from threading import Event
+from types import SimpleNamespace
+from uuid import uuid4
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from langgraph.checkpoint.memory import InMemorySaver
+
+from nimbus_api import main
+from nimbus_api.agent import approval, graph, research, tools
+from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
+from nimbus_api.config import database_url
+from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, ToolTurn
+
+HIT = {
+    "source_path": "guide", "source_url": "synthetic://guide", "heading": "Guide",
+    "content": "Open the guide.", "chunk_id": "private-chunk", "score": 1.0,
+}
+CHAT = "/v1/chat"
+TICKET_DISABLED = "Ticket help in chat is temporarily unavailable. Please use the ticket form."
+
+
+class FixtureLLM(ChatLLM):
+    def chat(self, messages, *, max_tokens=None):
+        if max_tokens == 256:
+            data = json.loads(messages[-1]["content"])
+            query = data["current_query"]
+            if query == "On mobile?":
+                assert data["recent_turns"]
+                query = "How do I publish on mobile?"
+            intent = "create_ticket" if "open a ticket" in query.lower() else "how_to"
+            return json.dumps({"intent": intent, "standalone_query": query})
+        assert self.response_format is None
+        return "Open the guide [1]."
+
+    def chat_with_tools(self, messages, tools, **kwargs):
+        assert self.response_format is None
+        call = ToolCall("finish", "finish", {
+            "answer": "", "answer_found": False, "citations": [], "support_quotes": [],
+        })
+        return ToolTurn(None, (call,))
+
+
+class RateStore:
+    def eval(self, *args):
+        return 0
+
+
+@pytest.fixture
+def chat_client(monkeypatch):
+    monkeypatch.delenv("MODE", raising=False)
+    private, public = generate_keypair()
+    settings = TokenSettings(private_key_pem=private, public_key_pem=public)
+    monkeypatch.setattr(main, "get_token_settings", lambda: settings)
+    monkeypatch.setattr(main, "get_rate_store", RateStore)
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [HIT])
+    monkeypatch.setattr(research, "run_tool", lambda *args: tools.ToolResult(True, {"items": []}))
+    monkeypatch.setitem(main.app.dependency_overrides, ChatLLM.from_env,
+                        lambda: FixtureLLM("fake", "http://localhost", ""))
+    uid = uuid4()
+
+    def headers(user=uid, tenant="wix"):
+        token = issue_token(settings, user, "user", "R1", tenant_id=tenant)
+        return {"Authorization": f"Bearer {token}"}
+
+    with TestClient(main.app) as client:
+        yield client, headers, uid
+
+
+@pytest.fixture
+def offline(chat_client, monkeypatch):
+    db = SimpleNamespace(transaction=nullcontext,
+                         execute=lambda *args: SimpleNamespace(fetchone=lambda: ("owner@example.test",)))
+    monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection, lambda: db)
+    saver = InMemorySaver()
+    saver.conn = db
+    monkeypatch.setattr(graph, "postgres_checkpointer", lambda url: nullcontext(saver))
+    monkeypatch.setattr(graph, "_thread_lock", lambda *args: nullcontext())
+    monkeypatch.setattr(main, "database_url", lambda: "fixture")
+    return chat_client
+
+
+def test_chat_and_reload_mask_history_and_project_public_fields(offline, monkeypatch):
+    client, headers, uid = offline
+    metrics = []
+    monkeypatch.setattr(main, "observe_answer", lambda *args: metrics.append(args[:3]))
+    response = client.post(CHAT, headers=headers(), json={"message": "Help reader@example.test"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    thread = data["thread_id"]
+    assert thread.startswith(f"wix:{uid}:")
+    assert data == {
+        "thread_id": thread, "status": "answered", "answer": "Open the guide [1].",
+        "intent": "how_to", "pending": None,
+        "sources": [{"number": 1, "source_path": "guide", "source_url": "synthetic://guide",
+                     "heading": "Guide"}],
+    }
+    assert metrics == [("chat", "signed_in", "answered")]
+    reload = client.get(f"{CHAT}/{thread}", headers=headers())
+    assert reload.json() == {
+        "thread_id": thread, "pending": None, "history": [
+            {"role": "user", "content": "Help [EMAIL]"},
+            {"role": "assistant", "content": "Open the guide [1]."},
+        ],
+    }
+    for field in ("user_id", "region", "tenant_id"):
+        assert client.post(CHAT, headers=headers(), json={"message": "Help", field: "other"}).status_code == 422
+
+
+def test_unknown_and_foreign_threads_share_the_same_404(offline):
+    client, headers, uid = offline
+    thread = client.post(CHAT, headers=headers(), json={"message": "Help"}).json()["thread_id"]
+    missing = approval.new_thread_id("wix", uid)
+    for target, auth in [(thread, headers(uuid4())), (thread, headers(tenant="nimbus-cloud")),
+                         (missing, headers()), ("invalid", headers())]:
+        path = f"{CHAT}/{target}"
+        for response in (
+            client.get(path, headers=auth),
+            client.post(CHAT, headers=auth, json={"message": "Help", "thread_id": target}),
+            client.post(path + "/resume", headers=auth, json={"decision": False}),
+        ):
+            assert response.status_code == 404
+            assert response.json() == {"detail": "Conversation not found"}
+
+
+def test_guest_chat_has_no_thread_or_ticket_access(offline):
+    client, _, _ = offline
+    answer = client.post(CHAT, json={"message": "Help"}).json()
+    assert answer["thread_id"] is None and answer["status"] == "answered"
+    ticket = client.post(CHAT, json={"message": "Please open a ticket"}).json()
+    assert ticket["answer"] == "Please sign in to open or check support tickets."
+    assert ticket["thread_id"] is None and ticket["pending"] is None
+    assert client.get(CHAT + "/any").status_code == 401
+    assert client.post(CHAT + "/any/resume", json={"decision": True}).status_code == 401
+
+
+@pytest.mark.parametrize("mode,tenant", [("direct", "wix"), ("cascade", "wix"), (None, "nimbus-cloud")])
+def test_stateless_chat_and_ticket_kill_switch(offline, monkeypatch, mode, tenant):
+    client, headers, _ = offline
+    if mode:
+        monkeypatch.setenv("MODE", mode)
+    monkeypatch.setattr(graph, "run_agentic_turn", lambda *args, **kwargs: pytest.fail("agentic turn"))
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(graph, "run_research", lambda *args: {
+        "status": "answered", "answer": "Research reply", "sources": [],
+    })
+    auth = headers(tenant=tenant)
+    result = client.post(CHAT, headers=auth, json={"message": "Help"}).json()
+    assert result["thread_id"] is None and result["pending"] is None
+    assert result["status"] == ("answered" if mode == "cascade" else "abstained")
+    ticket = client.post(CHAT, headers=auth, json={"message": "Please open a ticket"}).json()
+    assert ticket["answer"] == TICKET_DISABLED and ticket["thread_id"] is None
+
+
+def test_chat_pending_conflicts_wrong_decision_and_declined_offer(offline, monkeypatch):
+    client, headers, _ = offline
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    response = client.post(CHAT, headers=headers(), json={"message": "Help"}).json()
+    thread = response["thread_id"]
+    path = f"{CHAT}/{thread}"
+    assert response["pending"] == {"kind": "ticket_offer", "offer": response["answer"]}
+    assert client.get(path, headers=headers()).json()["pending"] == response["pending"]
+    conflict = client.post(CHAT, headers=headers(), json={"message": "Help", "thread_id": thread})
+    assert conflict.status_code == 409 and "pending" in conflict.json()["detail"]
+    wrong = client.post(path + "/resume", headers=headers(), json={"decision": {"approved": True}})
+    assert wrong.status_code == 422
+    declined = client.post(path + "/resume", headers=headers(), json={"decision": False})
+    assert declined.status_code == 200 and declined.json()["pending"] is None
+    again = client.post(path + "/resume", headers=headers(), json={"decision": True})
+    assert again.status_code == 409 and "no pending" in again.json()["detail"]
+
+
+def test_chat_busy_and_pending_approval_with_fake_services(offline, monkeypatch):
+    client, headers, uid = offline
+    revision = str(uuid4())
+    calls = []
+
+    def ticket(llm, message, context, summary):
+        return {
+            "status": "pending_approval", "answer": "Review the action.",
+            "pending_approval": {
+                "action": "add_comment", "thread_id": context.thread_id,
+                "owner_id": str(uid), "tenant_id": "wix", "target_id": str(uuid4()),
+                "comment": "Details", "revision": revision,
+            },
+        }
+
+    def resume(pending, payload, context):
+        calls.append(payload)
+        return {"status": "approved"}
+
+    monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
+    monkeypatch.setattr(approval, "resume_approval", resume)
+    response = client.post(CHAT, headers=headers(), json={"message": "Please open a ticket"})
+    data = response.json()
+    assert data["pending"] == {
+        "kind": "approval", "action": "add_comment", "comment": "Details", "revision": revision,
+    }
+    path = f"{CHAT}/{data['thread_id']}/resume"
+    decision = {"decision": {"approved": True, "revision": revision}}
+    assert client.post(path, headers=headers(), json={"decision": {"approved": True, "other": 1}}).status_code == 422
+    assert client.post(path, headers=headers(), json=decision).json()["status"] == "approved"
+    assert client.post(path, headers=headers(), json=decision).status_code == 409
+    assert calls == [decision["decision"]]
+
+    def busy(*args, **kwargs):
+        raise graph.ThreadBusyError("A reply is still in progress for this conversation.")
+
+    monkeypatch.setattr(graph, "run_agentic_turn", busy)
+    response = client.post(CHAT, headers=headers(), json={"message": "Help", "thread_id": data["thread_id"]})
+    assert response.status_code == 409
+    assert response.json()["detail"] == "A reply is still in progress for this conversation."
+
+
+@pytest.mark.parametrize("failure", ["model", "retrieval", "router", "research", "search", "ticket", "mode"])
+def test_chat_unavailable_returns_503(offline, monkeypatch, failure):
+    client, headers, _ = offline
+
+    def unavailable(*args, **kwargs):
+        raise ChatServiceError("private error")
+
+    if failure == "retrieval":
+        monkeypatch.setattr(main, "answer_passages", lambda *args: (_ for _ in ()).throw(
+            main.DenseUnavailable("private error")))
+    elif failure == "mode":
+        monkeypatch.setenv("MODE", "invalid")
+    elif failure in {"research", "search"}:
+        monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+        if failure == "research":
+            monkeypatch.setattr(FixtureLLM, "chat_with_tools", unavailable)
+        else:
+            monkeypatch.setattr(research, "run_tool", lambda *args: tools.ToolResult(False, error="search unavailable"))
+    else:
+        original = FixtureLLM.chat
+
+        def chat(self, messages, *, max_tokens=None):
+            if (max_tokens == 256) == (failure == "router"):
+                unavailable()
+            return original(self, messages, max_tokens=max_tokens)
+
+        monkeypatch.setattr(FixtureLLM, "chat", chat)
+    message = "Please open a ticket" if failure == "ticket" else "Help"
+    if failure == "ticket":
+        monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
+    response = client.post(CHAT, headers=headers(), json={"message": message})
+    assert response.status_code == 503
+    assert "private error" not in response.text
+
+
+def test_chat_uses_shared_budget_and_chat_metrics(offline, monkeypatch):
+    client, headers, _ = offline
+    monkeypatch.setattr(main, "answer_retry_after", lambda *args: 12)
+    for path, data in [(CHAT, {"message": "Help"}), (CHAT + "/any/resume", {"decision": True})]:
+        response = client.post(path, headers=headers(), json=data)
+        assert response.status_code == 429 and response.headers["retry-after"] == "12"
+    assert 'delivery="chat",outcome="rate_limited"' in client.get("/metrics").text
+
+
+@pytest.mark.integration
+def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client, monkeypatch):
+    from nimbus_api.agent import ticket
+
+    client, headers, uid = chat_client
+    auth = headers()
+    url = database_url()
+    target = uuid4()
+    started, release = Event(), Event()
+    thread = None
+    original_chat = FixtureLLM.chat
+
+    def blocking_chat(self, messages, *, max_tokens=None):
+        if max_tokens == 256 and json.loads(messages[-1]["content"])["current_query"] == "On mobile?":
+            started.set()
+            assert release.wait(timeout=10)
+        return original_chat(self, messages, max_tokens=max_tokens)
+
+    monkeypatch.setattr(FixtureLLM, "chat", blocking_chat)
+    monkeypatch.setattr(main, "answer_passages", lambda db, query, *args: [] if "invoice" in query else [HIT])
+    monkeypatch.setattr(ticket, "_known_issues", lambda *args: ({}, tools.ToolResult(True), []))
+    with psycopg.connect(url, autocommit=True) as db:
+        try:
+            db.execute(
+                "INSERT INTO users (id, email, password_hash, home_region, tenant_id) "
+                "VALUES (%s, %s, 'fixture', 'R1', 'wix')", (uid, f"{uid}@example.test"),
+            )
+            db.execute(
+                "INSERT INTO tickets (id, owner_user_id, tenant_id, region, topic_id, subject, "
+                "category, body, status) VALUES (%s, %s, 'wix', 'R1', 'plans_billing', 'Invoice', "
+                "'billing', 'Fixture', 'open')", (target, uid),
+            )
+            first = client.post(CHAT, headers=auth, json={"message": "How do I publish?"})
+            assert first.status_code == 200
+            thread = first.json()["thread_id"]
+            path = f"{CHAT}/{thread}"
+            message = {"message": "On mobile?", "thread_id": thread}
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                pending = pool.submit(client.post, CHAT, headers=auth, json=message)
+                try:
+                    assert started.wait(timeout=5)
+                    busy = client.post(CHAT, headers=auth, json=message)
+                    assert busy.status_code == 409
+                    assert busy.json()["detail"] == "A reply is still in progress for this conversation."
+                finally:
+                    release.set()
+                assert pending.result(timeout=5).json()["answer"] == "Open the guide [1]."
+            history = client.get(path, headers=auth).json()["history"]
+            assert len(history) == 4 and history[2]["content"] == "On mobile?"
+
+            offer = client.post(CHAT, headers=auth, json={
+                "message": "My invoice is incorrect.", "thread_id": thread,
+            }).json()
+            assert offer["pending"]["kind"] == "ticket_offer"
+            accepted = client.post(path + "/resume", headers=auth, json={"decision": {"accept": True}})
+            assert accepted.status_code == 200
+            card = accepted.json()["pending"]
+            assert card["kind"] == "approval" and card["action"] == "add_comment"
+            assert card["ticket"]["id"] == str(target)
+            assert set(card) == {"kind", "action", "ticket", "comment", "revision"}
+            assert client.get(path, headers=auth).json()["pending"] == card
+            wrong = client.post(path + "/resume", headers=auth, json={"decision": True})
+            assert wrong.status_code == 422
+            decision = {"decision": {"approved": True, "revision": None}}
+            approved = client.post(path + "/resume", headers=auth, json=decision)
+            assert approved.status_code == 200
+            assert approved.json()["status"] == "approved" and approved.json()["pending"] is None
+            assert client.post(path + "/resume", headers=auth, json=decision).status_code == 409
+            reloaded = client.get(path, headers=auth).json()
+            assert reloaded["pending"] is None
+            assert reloaded["history"][-1]["content"] == "Your comment was added."
+            assert db.execute(
+                "SELECT count(*) FROM events WHERE event_type = 'ticket_comment' "
+                "AND attributes->>'ticket_id' = %s", (str(target),),
+            ).fetchone()[0] == 1
+            assert db.execute(
+                "SELECT count(*) FROM ticket_approval_results WHERE thread_id = %s", (thread,),
+            ).fetchone()[0] == 1
+        finally:
+            if thread:
+                with graph.postgres_checkpointer(url) as saver:
+                    saver.delete_thread(thread)
+            db.execute("DELETE FROM ticket_approval_results WHERE owner_user_id = %s", (uid,))
+            db.execute("DELETE FROM events WHERE attributes->>'ticket_id' = %s", (str(target),))
+            db.execute("DELETE FROM tickets WHERE id = %s", (target,))
+            db.execute("DELETE FROM users WHERE id = %s", (uid,))

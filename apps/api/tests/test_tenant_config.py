@@ -20,7 +20,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     nimbus = load_tenant_config("nimbus-cloud")
     wix = load_tenant_config("wix")
     assert nimbus.answer_flow == "direct"
-    assert wix.answer_flow == "cascade"
+    assert wix.answer_flow == "agentic"
     assert (nimbus.retrieval.search_mode, nimbus.retrieval.answer_mode, nimbus.retrieval.top_k) == (
         "keyword",
         "dense",

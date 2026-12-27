@@ -6,6 +6,8 @@ import json
 import os
 from asyncio import gather
 from collections.abc import AsyncIterator, Iterator
+from contextlib import contextmanager
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 from time import perf_counter
@@ -21,12 +23,14 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.postgres import PostgresSaver
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.agent import approval, graph
 from nimbus_api.agent.graph import CASCADE_GRAPH, AnswerContext, execution_mode, research_fallback
+from nimbus_api.agent.router import route_query
 from nimbus_api.agent.tools import ToolContext
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
@@ -62,7 +66,7 @@ from nimbus_api.hybrid import (
     promote_article_heads,
     rank_answer_articles,
 )
-from nimbus_api.llm import ChatLLM
+from nimbus_api.llm import ChatLLM, ChatServiceError, temporary_response_format
 from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
 from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
@@ -170,7 +174,9 @@ def check_answer_budget(
         if claims is not None
         else (request.client.host if request.client else "unknown-peer")
     )
-    delivery = "stream" if request.scope["route"].name == "stream_answer" else "json"
+    delivery = {"stream_answer": "stream", "chat": "chat", "resume_chat": "chat"}.get(
+        request.scope["route"].name, "json"
+    )
     try:
         retry = answer_retry_after(get_rate_store(), caller, identity)
     except (RedisError, ValueError) as error:
@@ -394,11 +400,15 @@ def answer(
         observe_answer("json", caller, result["status"] if result else "error", started, result)
 
 
-def answer_mode(config: TenantConfig) -> Literal["direct", "cascade"]:
+def _resolved_flow(config: TenantConfig) -> graph.ExecutionMode:
     try:
-        mode = execution_mode(config)
+        return execution_mode(config)
     except ValueError as error:
         raise HTTPException(status_code=503, detail="Answer mode is misconfigured") from error
+
+
+def answer_mode(config: TenantConfig) -> Literal["direct", "cascade"]:
+    mode = _resolved_flow(config)
     return "direct" if mode == "direct" else "cascade"
 
 
@@ -661,8 +671,8 @@ def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicke
     llm = ChatLLM.from_env()
     llm.timeout = 15
     llm.max_tokens = 300
-    llm.response_format = ticket_assist.draft_response_format(tenant_id=owner.tenant_id)
-    proposal = ticket_assist.propose_draft(llm, issue, owner.tenant_id)
+    with temporary_response_format(llm, ticket_assist.draft_response_format(tenant_id=owner.tenant_id)):
+        proposal = ticket_assist.propose_draft(llm, issue, owner.tenant_id)
     return {
         "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None,
         "reply": ticket_assist.CODE_NOTICE if code_removed else None,
@@ -695,6 +705,7 @@ def confirm_ticket(
     owner: VerifiedTicketOwner,
     connection: TicketConnection,
 ):
+    # This is the second write path. Remove it in M5.3 when the UI uses chat approvals.
     enabled_tenant_tool(owner.tenant_id, "submit_ticket")
     store = get_rate_store()
     with connection.transaction():
@@ -710,6 +721,186 @@ def list_my_tickets(owner: VerifiedTicketOwner, connection: TicketConnection):
 
 
 app.include_router(ticket_router)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    message: str = Field(min_length=3, max_length=1000)
+    thread_id: str | None = None
+
+
+class TicketOfferDecision(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    accept: StrictBool
+
+
+class ChatResumeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    decision: StrictBool | TicketOfferDecision | approval.ResumeApproval
+
+
+def chat_claims(
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+) -> dict[str, Any]:
+    if claims is None:
+        raise _unauthorized()
+    return claims
+
+
+@contextmanager
+def _chat_errors():
+    try:
+        yield
+    except PermissionError as error:
+        raise HTTPException(status_code=404, detail="Conversation not found") from error
+    except (graph.ThreadBusyError, graph.ThreadConflictError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except graph.InvalidDecisionError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except (ChatServiceError, DenseUnavailable, RedisError, psycopg.Error) as error:
+        raise HTTPException(status_code=503, detail="Chat is temporarily unavailable") from error
+
+
+def _pending_chat(interrupts):
+    if not interrupts:
+        return None
+    payload = interrupts[0].value
+    if "offer" in payload:
+        return {"kind": "ticket_offer", "offer": payload["offer"]}
+    fields = ("action", "topic", "fields", "revision", "ticket", "comment")
+    return {"kind": "approval", **{key: payload[key] for key in fields if key in payload}}
+
+
+def _chat_reply(state):
+    result = state["result"]
+    if result.get("reason") in {"model unavailable", "search unavailable", "agent unavailable"}:
+        raise HTTPException(status_code=503, detail="Chat is temporarily unavailable")
+    source_fields = ("number", "id", "title", "heading", "source_path", "source_url", "url")
+    return {
+        "thread_id": state.get("thread_id"),
+        "status": result["status"],
+        "answer": result.get("answer", result.get("reply", "")),
+        "sources": [
+            {key: source[key] for key in source_fields if key in source}
+            for source in result.get("sources", [])
+        ],
+        "intent": state.get("intent"),
+        "pending": _pending_chat(state.get("__interrupt__")),
+    }
+
+
+def _stateless_chat(context, config):
+    decision = route_query(
+        context.llm, mask_pii(context.raw_query).text, product_name=config.product_name,
+        version=config.prompts.router, raise_unavailable=True,
+    )
+    if decision.intent in {"create_ticket", "ticket_status", "feature_request"}:
+        result = {
+            "status": "withheld",
+            "answer": "Ticket help in chat is temporarily unavailable. Please use the ticket form.",
+        }
+        return {"intent": decision.intent, "result": result}
+    state = CASCADE_GRAPH.invoke({}, context=context)
+    return {**state, "intent": decision.intent}
+
+
+def _chat_turn(message, thread_id, decision, claims, caller, connection, llm):
+    started = perf_counter()
+    result = None
+    outcome = "error"
+    try:
+        with _chat_errors():
+            tenant_id = tenant_from_claims(claims)
+            config = enabled_tenant_tool(tenant_id, "retrieve")
+            # A guest has no tenant preference and can use the stateless agent.
+            if claims is None:
+                config = config.model_copy(update={"answer_flow": "agentic"})
+            flow = _resolved_flow(config)
+            owner = ticket_owner(claims, connection) if claims is not None else None
+            if thread_id is not None and owner is None:
+                raise PermissionError("guest thread")
+            context = AnswerContext(
+                raw_query=message, claims=claims, connection=connection, llm=llm,
+                validate_query=check_query, resolve_config=lambda tenant: config,
+                retrieve=answer_passages, generate=checked_answer, ticket_owner=owner,
+                resolve_flow=lambda _: flow, raise_unavailable=True,
+            )
+            if flow != "agentic":
+                if thread_id is not None:
+                    graph.read_thread(database_url(), owner, thread_id)
+                if decision is not None:
+                    raise graph.ThreadConflictError("Chat interactions are temporarily unavailable.")
+                state = _stateless_chat(context, config)
+            elif owner is None:
+                state = graph.AGENTIC_GRAPH.invoke({}, context=context)
+            else:
+                state = graph.run_agentic_turn(
+                    database_url(), replace(context, ticket_store=get_rate_store()),
+                    thread_id=thread_id, resume=decision, require_existing=thread_id is not None,
+                )
+            result = state["result"]
+            reply = _chat_reply(state)
+            outcome = reply["status"]
+            return reply
+    finally:
+        observe_answer("chat", caller, outcome, started, result)
+
+
+chat_router = APIRouter(
+    prefix="/v1/chat", tags=["chat"], dependencies=[Depends(ticket_no_cache)]
+)
+
+
+@chat_router.post("")
+def chat(
+    request: ChatRequest,
+    claims: Annotated[dict[str, Any] | None, Depends(current_claims)],
+    caller: Annotated[str, Depends(check_answer_budget)],
+    connection: TicketConnection,
+    llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
+):
+    check_query(request.message)
+    return _chat_turn(request.message, request.thread_id, None, claims, caller, connection, llm)
+
+
+@chat_router.post("/{thread_id}/resume")
+def resume_chat(
+    thread_id: str,
+    request: ChatResumeRequest,
+    claims: Annotated[dict[str, Any], Depends(chat_claims)],
+    caller: Annotated[str, Depends(check_answer_budget)],
+    connection: TicketConnection,
+    llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
+):
+    decision = request.decision
+    if isinstance(decision, TicketOfferDecision):
+        decision = decision.accept
+    elif isinstance(decision, approval.ResumeApproval):
+        decision = decision.model_dump(mode="json")
+    return _chat_turn("", thread_id, decision, claims, caller, connection, llm)
+
+
+@chat_router.get("/{thread_id}")
+def get_chat(
+    thread_id: str,
+    claims: Annotated[dict[str, Any], Depends(chat_claims)],
+    connection: TicketConnection,
+):
+    with _chat_errors():
+        owner = ticket_owner(claims, connection)
+        snapshot = graph.read_thread(database_url(), owner, thread_id)
+        return {
+            "thread_id": thread_id,
+            "history": [{"role": turn["role"], "content": mask_pii(turn["content"]).text}
+                        for turn in snapshot.values.get("history", [])],
+            "pending": _pending_chat(snapshot.interrupts),
+        }
+
+
+app.include_router(chat_router)
 
 
 def require_admin_claims(

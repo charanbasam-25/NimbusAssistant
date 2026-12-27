@@ -2,6 +2,7 @@
 
 import json
 import os
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.error import HTTPError, URLError
@@ -10,6 +11,17 @@ from urllib.request import Request, urlopen
 
 class ChatServiceError(RuntimeError):
     """The configured chat service failed to return a usable completion."""
+
+
+@contextmanager
+def temporary_response_format(llm, response_format):
+    """Scope a structured completion to one operation on a shared client."""
+    previous = getattr(llm, "response_format", None)
+    llm.response_format = response_format
+    try:
+        yield
+    finally:
+        llm.response_format = previous
 
 
 @dataclass(frozen=True)

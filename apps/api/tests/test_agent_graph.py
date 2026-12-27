@@ -247,6 +247,32 @@ def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup
     assert "private passage" not in str(state["history"])
 
 
+def test_shared_client_restores_format_before_followup_answer():
+    from nimbus_api.agent.router import ROUTER_RESPONSE_FORMAT
+    from nimbus_api.llm import ChatLLM
+
+    formats = []
+
+    class SharedClient(ChatLLM):
+        def chat(self, messages, *, max_tokens=None):
+            formats.append(self.response_format)
+            if max_tokens == 256:
+                return _route("How do I publish on mobile?").reply
+            return "Open the guide [1]."
+
+    client = SharedClient("fake", "http://localhost", "")
+    context, config = _thread_context()
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    compiled.invoke({}, config, context=replace(context, router_llm=_route("Help", question="Which site?")))
+    state = compiled.invoke({}, config, context=replace(
+        context, raw_query="On mobile?", llm=client, retrieve=lambda *args: [HIT],
+        generate=main.checked_answer,
+    ))
+    assert state["result"]["answer"] == "Open the guide [1]."
+    assert formats == [ROUTER_RESPONSE_FORMAT, None]
+    assert client.response_format is None
+
+
 def test_thread_history_is_bounded_and_masked(monkeypatch):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())

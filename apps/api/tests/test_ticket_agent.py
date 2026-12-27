@@ -534,6 +534,21 @@ def test_hybrid_fixed_takeover_shows_issue_and_drafts(observations):
     assert ctx.store.values
 
 
+def test_ticket_draft_restores_format_even_on_error(monkeypatch):
+    client = FakeLLM("unused")
+    client.response_format = {"type": "json_object"}
+    previous = client.response_format
+
+    def fail(llm, issue, tenant, **kwargs):
+        assert llm.response_format == ticket.ticket_assist.draft_response_format(tenant_id=tenant)
+        raise RuntimeError("failed")
+
+    monkeypatch.setattr(ticket.ticket_assist, "propose_draft", fail)
+    with pytest.raises(RuntimeError, match="failed"):
+        ticket.run_single_ticket(client, "Please open a ticket.", _context())
+    assert client.response_format is previous
+
+
 def test_hybrid_open_ticket_anyway_continues(observations):
     ctx = replace(_context(), shown_issues=("known-1",), continue_after_known_issue=True,
                   known_issue_lookup=lambda message, context: tools.ToolResult(

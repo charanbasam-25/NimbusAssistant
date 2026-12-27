@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from nimbus_api.config import RouterVersion
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
-from nimbus_api.llm import ChatServiceError
+from nimbus_api.llm import ChatServiceError, temporary_response_format
 from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
@@ -114,6 +114,7 @@ def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_
 def route_query(
     llm, query: str, history: list[dict[str, str]] | None = None, *,
     product_name: str = "the product", version: RouterVersion = "v1",
+    raise_unavailable: bool = False,
 ) -> RouterDecision:
     """Return a typed route from a masked query and bounded conversation history."""
     masked = _checked_text(query)
@@ -161,8 +162,10 @@ def route_query(
             if "unexpected keyword argument" not in str(error):
                 raise
             if hasattr(llm, "response_format"):
-                llm.response_format = ROUTER_RESPONSE_FORMAT
-            raw_decision = llm.chat(messages, max_tokens=256)
+                with temporary_response_format(llm, ROUTER_RESPONSE_FORMAT):
+                    raw_decision = llm.chat(messages, max_tokens=256)
+            else:
+                raw_decision = llm.chat(messages, max_tokens=256)
         raw_payload = json.loads(raw_decision)
         if isinstance(raw_payload, dict):
             raw_payload.setdefault("needs_clarification", False)
@@ -184,6 +187,8 @@ def route_query(
             standalone_query=masked,
         )
     except (ChatServiceError, ValueError, TimeoutError, ConnectionError, OSError) as error:
+        if raise_unavailable and not isinstance(error, ValueError):
+            raise ChatServiceError("Router unavailable") from error
         logger.warning("Router fallback to how_to: %s", type(error).__name__)
         return RouterDecision(
             intent="how_to",

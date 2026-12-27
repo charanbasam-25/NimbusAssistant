@@ -1,5 +1,5 @@
 product_name: Wix
-answer_flow: cascade
+answer_flow: agentic
 ticket_mode: hybrid
 retrieval:
   search_mode: hybrid

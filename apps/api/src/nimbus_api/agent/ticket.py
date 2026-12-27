@@ -19,7 +19,7 @@ from nimbus_api.agent.tools import (
     TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec, draft_question,
     UNSURE_FIELD_REPLIES, fill_catalog_options, normalize_field_reply, run_tool, tool_error,
 )
-from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, tool_result_message
+from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, temporary_response_format, tool_result_message
 from nimbus_api.pii import mask_pii
 
 MAX_STEPS = 8
@@ -177,6 +177,8 @@ def _known_issues(message, context):
                  if context.known_issue_lookup else run_tool("check_known_issues", args, context))
     except Exception as error:
         known = tool_error(error, context)
+    if context.raise_unavailable and known.error == "search unavailable":
+        raise ChatServiceError("Retrieval unavailable")
     if known.ok:
         items = [item for item in (known.data or {}).get("items", [])
                  if item.get("id") not in context.shown_issues]
@@ -233,8 +235,11 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
     try:
         draft = context.current_draft
         if draft is None:
-            llm.response_format = ticket_assist.draft_response_format(tenant_id=context.tenant_id)
-            proposal = ticket_assist.propose_draft(llm, issue, context.tenant_id)
+            schema = ticket_assist.draft_response_format(tenant_id=context.tenant_id)
+            with temporary_response_format(llm, schema):
+                proposal = ticket_assist.propose_draft(
+                    llm, issue, context.tenant_id, raise_unavailable=context.raise_unavailable,
+                )
             if proposal is None:
                 return _code_notice(_known_notice(_result("declined", "I couldn't prepare a ticket."), sources), code_removed)
             if fixed and fixed != proposal.topic_id:

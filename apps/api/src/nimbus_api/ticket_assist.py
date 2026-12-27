@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from nimbus_api import tickets
 from nimbus_api.access import DEFAULT_TENANT
+from nimbus_api.llm import ChatServiceError, temporary_response_format
 from nimbus_api.pii import EMAIL, mask_pii
 
 GENERIC_APP_NAMES = frozenset(
@@ -267,9 +268,9 @@ def explicitly_named_app(issue, name):
     return name[0].isupper() and re.search(rf"{entity}\s+{literal}", issue) is not None
 
 
-def retry_topic(llm, issue, tenant_id=DEFAULT_TENANT):
+def retry_topic(llm, issue, tenant_id=DEFAULT_TENANT, *, raise_unavailable=False):
     # Retry classification without asking the model to extract any field values.
-    llm.response_format = draft_response_format(topic_only=True, tenant_id=tenant_id)
+    schema = draft_response_format(topic_only=True, tenant_id=tenant_id)
     _, topics = tickets.catalog(tenant_id)
     messages = [
         {
@@ -284,15 +285,18 @@ def retry_topic(llm, issue, tenant_id=DEFAULT_TENANT):
         {"role": "user", "content": issue},
     ]
     try:
-        raw = llm.chat(messages, max_tokens=64)
+        with temporary_response_format(llm, schema):
+            raw = llm.chat(messages, max_tokens=64)
         if llm.finish_reason != "stop":
             return None
         return TopicProposal.model_validate_json(raw).topic_id
-    except (RuntimeError, ValidationError):
+    except (RuntimeError, ValidationError) as error:
+        if raise_unavailable and isinstance(error, ChatServiceError):
+            raise
         return None
 
 
-def propose_draft(llm, issue, tenant_id=DEFAULT_TENANT):
+def propose_draft(llm, issue, tenant_id=DEFAULT_TENANT, *, raise_unavailable=False):
     _, topics = tickets.catalog(tenant_id)
     override = route_override(issue) if tenant_id == DEFAULT_TENANT else None
     if override is RouteOverride.MANUAL:
@@ -332,10 +336,14 @@ def propose_draft(llm, issue, tenant_id=DEFAULT_TENANT):
         if finish not in (None, "stop", "length"):
             return None
         proposal = DraftProposal.model_validate_json(response) if finish != "length" else None
-    except (RuntimeError, ValidationError):
+    except (RuntimeError, ValidationError) as error:
+        if raise_unavailable and isinstance(error, ChatServiceError):
+            raise
         return None
     if (proposal is None or proposal.topic_id is None) and finish in ("stop", "length"):
-        proposal = DraftProposal(topic_id=retry_topic(llm, issue, tenant_id), fields={})
+        proposal = DraftProposal(
+            topic_id=retry_topic(llm, issue, tenant_id, raise_unavailable=raise_unavailable), fields={}
+        )
     if proposal is None:
         return None
     topic = topics.get(proposal.topic_id)

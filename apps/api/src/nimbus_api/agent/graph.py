@@ -29,6 +29,7 @@ from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
 from nimbus_api.agent.tools import ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
+from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
 from nimbus_api.tickets import TicketOwner
 
@@ -77,6 +78,7 @@ class AnswerContext:
     # A trusted caller can scope public guest retrieval to a specific product.
     guest_tenant: str | None = None
     resolve_flow: Callable[[TenantConfig], ExecutionMode] | None = None
+    raise_unavailable: bool = False
 
 
 def execution_mode(config: TenantConfig) -> ExecutionMode:
@@ -207,6 +209,8 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         history = state.get("history") if _verified_owner(context) else None
         router = context.router_llm or context.llm
         options = {"history": history, "product_name": config.product_name, "version": config.prompts.router}
+        if context.raise_unavailable:
+            options["raise_unavailable"] = True
         direct = None
         if state.get("history") or policy_decline(context.raw_query) or policy_decline(query):
             decision = route_query(router, query, **options)
@@ -229,6 +233,8 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         return {"intent": intent, "query": decision.standalone_query, "result": result,
                 "speculation": speculation}
     except Exception as error:
+        if runtime.context.raise_unavailable and isinstance(error, ChatServiceError):
+            raise
         logger.warning("Agent router failed: %s", type(error).__name__)
         return {"intent": "withheld", "status": "withheld", "result": _agentic_error(),
                 "speculation": speculation}
@@ -250,6 +256,10 @@ def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> Ans
             return {"result": result, "status": "abstained", "research_summary": summary}
         return {"result": result, "status": result["status"]}
     except Exception as error:
+        if runtime.context.raise_unavailable and (
+            isinstance(error, ChatServiceError) or isinstance(error, HTTPException) and error.status_code == 503
+        ):
+            raise
         logger.warning("Agent research failed: %s", type(error).__name__)
         return {"result": {**_agentic_error(), **speculation, "fallback": fallback}, "status": "withheld"}
 
@@ -300,6 +310,7 @@ def _tool_context(state, context, config):
         config.get("configurable", {}).get("thread_id"),
         context.known_issue_lookup, context.continue_after_known_issue,
         approval_clock=context.approval_clock,
+        raise_unavailable=context.raise_unavailable,
     )
 
 
@@ -435,7 +446,19 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
             clock=context.approval_clock,
         )),
     )
-    return {**result, "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0}}
+    outcome = result["approval_result"]["status"]
+    if outcome in {"approved", "already_approved"}:
+        answer = {
+            "submit_ticket": "Your ticket was submitted.",
+            "add_comment": "Your comment was added.",
+            "close_my_ticket": "Your ticket was closed.",
+        }[pending["action"]]
+    else:
+        answer = "The ticket action was not completed."
+    return {
+        **result, "status": outcome, "result": {"status": outcome, "answer": answer, "sources": []},
+        "pending_approval": None, "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0},
+    }
 
 
 def _intent_target(state: AnswerState) -> str:
@@ -510,7 +533,8 @@ def research_fallback(llm, query: str, tool_context: ToolContext) -> dict[str, A
 def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     context = runtime.context
     config = context.resolve_config(state["tenant_id"])
-    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
+    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config,
+                               raise_unavailable=context.raise_unavailable)
     result = research_fallback(context.llm, state["query"], tool_context)
     return {"result": result, "status": result["status"]}
 
@@ -550,6 +574,14 @@ class ThreadBusyError(RuntimeError):
     """Another turn is already running on this conversation."""
 
 
+class ThreadConflictError(ValueError):
+    """The requested turn conflicts with the current interaction."""
+
+
+class InvalidDecisionError(ValueError):
+    """The response does not match the active interrupt."""
+
+
 @contextmanager
 def _thread_lock(connection, thread_id):
     acquired = connection.execute(
@@ -563,7 +595,23 @@ def _thread_lock(connection, thread_id):
         connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (thread_id,))
 
 
-def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None):
+def _existing_thread(snapshot, owner):
+    values = snapshot.values
+    if values.get("tenant_id") != owner.tenant_id or values.get("persona") != owner.region:
+        raise PermissionError("owner or tenant mismatch")
+    return snapshot
+
+
+def read_thread(connection_string, owner, thread_id):
+    if not _owns_thread(owner, thread_id):
+        raise PermissionError("owner or tenant mismatch")
+    config = {"configurable": {"thread_id": thread_id}}
+    with postgres_checkpointer(connection_string) as saver:
+        graph = build_agentic_graph(checkpointer=saver)
+        return _existing_thread(graph.get_state(config), owner)
+
+
+def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None, require_existing=False):
     """Invoke or resume a private ticket thread using the PostgreSQL saver."""
     owner = _verified_owner(context)
     if owner is None:
@@ -575,10 +623,17 @@ def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None)
     config = {"configurable": {"thread_id": thread_id}}
     with postgres_checkpointer(connection_string) as saver, _thread_lock(saver.conn, thread_id):
         graph = build_agentic_graph(checkpointer=saver)
-        interrupted = bool(graph.get_state(config).interrupts)
+        snapshot = graph.get_state(config)
+        if require_existing:
+            _existing_thread(snapshot, owner)
+        interrupted = bool(snapshot.interrupts)
         if resume is not None and not interrupted:
-            raise ValueError("thread has no pending interrupt")
+            raise ThreadConflictError("This conversation has no pending interaction.")
         if resume is None and interrupted:
-            raise ValueError("resolve the pending interaction before starting a new turn")
+            raise ThreadConflictError("Resolve the pending interaction before starting a new turn.")
+        if require_existing and resume is not None:
+            offer = "offer" in snapshot.interrupts[0].value
+            if offer != isinstance(resume, bool):
+                raise InvalidDecisionError("Decision does not match the pending interaction.")
         state = graph.invoke(Command(resume=resume) if resume is not None else {}, config, context=context)
     return {"thread_id": thread_id, **state}

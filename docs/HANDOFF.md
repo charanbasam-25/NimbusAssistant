@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.1a-fix2 limits speculation to turns without history and corrects router token accounting.
-The local suites passed. Recheck expert p95 against the 7.01 s gate and review discarded answer tokens.
-Next, review those results and implement stateful chat in M5.1b.
+M5.1b added stateful chat, reload and resume. Wix uses agentic chat and Nimbus Cloud uses direct.
+The local suites passed, including exactly-once approval and busy-thread checks.
+Next, connect the chat UI to the new endpoints and retire the separate confirmation path in M5.3.
 
 ## Done in v2
 
