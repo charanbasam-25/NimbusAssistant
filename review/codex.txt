@@ -1,4 +1,4 @@
-# 2026-12-27T11:31:01Z at 3bd8dc7
+# 2026-12-27T11:58:07Z at c21f7c1
 Added the optional `retrieval.known_issue_min_similarity` setting (0–1). When set, `check_known_issues` ranks only accessible, unflagged known-issue chunks for the tenant by raw cosine similarity. It shows up to two articles whose best chunk meets the threshold. Unset tenants retain the existing search behavior.
 
 Local WixQA calibration selected **0.72**, the lowest threshold reaching 90% dev precision. Test precision was **91.4%** (32/35) and recall was **100%** (32/32). Three of 200 negatives showed an issue. The threshold remains unset in tenant configs.
