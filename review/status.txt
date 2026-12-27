@@ -1,11 +1,15 @@
-# 2026-12-27T13:16:03Z at 192d58b
+# 2026-12-27T13:31:54Z at 322eadd
  M apps/api/src/nimbus_api/agent/policy.py
  M apps/api/src/nimbus_api/ticket_assist.py
+ M apps/api/tests/test_agent_tools.py
  M apps/api/tests/test_ticket_policy.py
  M evals/reports/m4-3-policy-dev/README.md
  M evals/reports/m4-3-policy-dev/summary.json
  M evals/run_policy_rules.py
  M review/status.txt
+?? evals/datasets/wix/policy/check-v1.lock.json
+?? evals/datasets/wix/policy/check-v1.yaml
 ?? evals/datasets/wix/policy/dev-v1.2.lock.json
 ?? evals/datasets/wix/policy/dev-v1.2.yaml
+?? evals/reports/m4-3-policy-check/
 ?? review/codex-reply.txt
