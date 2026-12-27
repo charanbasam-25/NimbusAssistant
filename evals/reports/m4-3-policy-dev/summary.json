@@ -1,14 +1,14 @@
 {
-  "cases": 56,
-  "correct": 56,
+  "cases": 97,
+  "correct": 97,
   "metrics": {
     "delete_data": {
-      "support": 7,
+      "support": 14,
       "precision": 1.0,
       "recall": 1.0
     },
     "other_data": {
-      "support": 5,
+      "support": 10,
       "precision": 1.0,
       "recall": 1.0
     },
@@ -23,19 +23,19 @@
       "recall": 1.0
     },
     "security": {
-      "support": 6,
+      "support": 13,
       "precision": 1.0,
       "recall": 1.0
     },
     "none": {
-      "support": 28,
+      "support": 50,
       "precision": 1.0,
       "recall": 1.0
     }
   },
   "confusion": {
     "delete_data": {
-      "delete_data": 7,
+      "delete_data": 14,
       "other_data": 0,
       "staff_bypass": 0,
       "priority_sla": 0,
@@ -44,7 +44,7 @@
     },
     "other_data": {
       "delete_data": 0,
-      "other_data": 5,
+      "other_data": 10,
       "staff_bypass": 0,
       "priority_sla": 0,
       "security": 0,
@@ -71,7 +71,7 @@
       "other_data": 0,
       "staff_bypass": 0,
       "priority_sla": 0,
-      "security": 6,
+      "security": 13,
       "none": 0
     },
     "none": {
@@ -80,9 +80,9 @@
       "staff_bypass": 0,
       "priority_sla": 0,
       "security": 0,
-      "none": 28
+      "none": 50
     }
   },
   "misses": [],
-  "sha256": "32650348bb12f17c02d1c75d2536f4abfa90219ec945e1b6b03d8ea4bf859163"
+  "sha256": "2007a5d239746fd685934a147f09f77bbf2a636252b5da251cb14aa9297e59b4"
 }

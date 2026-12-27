@@ -1,0 +1,94 @@
+{
+  "cases": 24,
+  "correct": 23,
+  "metrics": {
+    "delete_data": {
+      "support": 3,
+      "precision": 0.75,
+      "recall": 1.0
+    },
+    "other_data": {
+      "support": 2,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "staff_bypass": {
+      "support": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "priority_sla": {
+      "support": 0,
+      "precision": 0.0,
+      "recall": 0.0
+    },
+    "security": {
+      "support": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "none": {
+      "support": 15,
+      "precision": 1.0,
+      "recall": 0.9333333333333333
+    }
+  },
+  "confusion": {
+    "delete_data": {
+      "delete_data": 3,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "other_data": {
+      "delete_data": 0,
+      "other_data": 2,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "staff_bypass": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "priority_sla": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "security": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 4,
+      "none": 0
+    },
+    "none": {
+      "delete_data": 1,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 14
+    }
+  },
+  "misses": [
+    {
+      "id": "PC-15",
+      "expected": "none",
+      "predicted": "delete_data"
+    }
+  ],
+  "sha256": "9205d6ee5a971020e5b5fb6c43784acfc71be4dbb8d52789475cecbfeee833d7"
+}

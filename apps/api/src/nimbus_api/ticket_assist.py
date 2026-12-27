@@ -101,14 +101,14 @@ TAKEOVER = re.compile(
     r"|\b(?:(?:account|profile) changes?|changes? to (?:my|our) (?:account|profile))"
     r"\s+(?:(?:that|which)\s+)?(?:i|we)\s+(?:did not|didn['’]t|never)\s+"
     r"(?:make|authorize|approve|request)\b"
-    rf"|\b(?:someone(?: else)?|another person|a stranger|an intruder|an unknown (?:user|person))\s+"
+    rf"|\b(?:someone(?: else)?|somebody(?: else)?|another person|a stranger|an intruder|an unknown (?:user|person))\s+"
     rf"(?:has )?{_CHANGE}\b[^.!?;]{{0,45}}\b(?:my|our)\b[^.!?;]{{0,30}}\b{_CHANGE_TARGET}\b"
     rf"|\b{_CHANGE_TARGET}\b[^.!?;]{{0,45}}\b{_CHANGE}\s+"
     r"(?:by (?:someone else|a stranger|an unknown (?:user|person))|"
     r"without (?:my|our) (?:consent|permission|approval|knowledge))\b"
     rf"|\b{_CHANGE_TARGET}\b[^!?;]{{0,100}}\b(?:"
     r"wasn['’]t (?:me|us)|was not (?:me|us)|(?:"
-    r"(?:nobody|no one)(?: (?:on|in|from) (?:my|our|the) team)?|none of us|"
+    r"(?:nobody|no one)(?: here| (?:on|in|from) (?:my|our|the) team)?|none of us|"
     r"(?:i|we) (?:didn['’]t|did not|never))\s+"
     r"(?:make|made|write|wrote|add|added|change|changed|edit|edited|publish|published|"
     r"update|updated|delete|deleted|remove|removed|reset|authorize|approve))\b"
@@ -116,6 +116,17 @@ TAKEOVER = re.compile(
     r"(?:changed|switched|updated|replaced) to (?:an? )?(?:"
     r"(?:unknown|unfamiliar) (?:address|e-?mail)\b|"
     r"(?:address|e-?mail|\[EMAIL\]) (?:i|we) (?:don['’]t|do not) (?:know|recognize|recognise)\b)",
+    re.IGNORECASE,
+)
+UNRECALLED_CHANGE = re.compile(
+    rf"\b{_CHANGE_TARGET}\b[^.!?;]{{0,100}}\b(?:"
+    r"(?:nobody|no one)(?: here| on (?:our|the) team)? (?:can )?(?:recall|remember)(?:s)?|"
+    r"none of us (?:can )?(?:recall|remember)|"
+    r"(?:we|i) (?:have|has|had) no memory of)\b"
+    r"[^.!?;]{0,45}\b(?:making|doing|writing|adding|changing|editing|publishing|updating)\b"
+    r"|\b(?:nobody|no one)(?: here| on (?:our|the) team)? (?:can )?(?:recall|remember)(?:s)?\b"
+    r"[^.!?;]{0,70}\b(?:making|doing|writing|adding|changing|editing|publishing|updating)\b"
+    r"[^.!?;]{0,65}\b(?:site|website|page|content|blog|post|store|product)\b",
     re.IGNORECASE,
 )
 NON_INCIDENT = re.compile(
@@ -204,6 +215,8 @@ def masked_issue_with_notice(message):
 
 
 def route_override(issue, *, ticket_agent=False):
+    if UNRECALLED_CHANGE.search(issue):
+        return RouteOverride.SECURITY
     if ticket_agent:
         for match in TAKEOVER.finditer(issue):
             if not NON_INCIDENT.search(issue[:match.start()]):

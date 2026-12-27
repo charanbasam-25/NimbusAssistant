@@ -169,6 +169,7 @@ def test_known_issue_threshold_bounds(value):
         type(context().config.retrieval).model_validate({**settings, "known_issue_min_similarity": value})
 
 
+@pytest.mark.integration
 def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
     tenant = f"tool-test-{uuid4().hex}"
     spec = {"model": "fixture"}

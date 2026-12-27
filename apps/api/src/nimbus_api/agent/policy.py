@@ -28,6 +28,15 @@ _DELETE = re.compile(
     r"(?:support tickets?|tickets?|cases?|duplicate ticket|comments?|messages?|support history|ticket history|"
     r"account(?: data| information| history)?|data|records?|information (?:about me|you store))\b"
 )
+_DELETE_EVERYTHING = re.compile(
+    r"\b(?:delete|erase|clear|wipe|remove|get rid of|purge)\b[^.!?;]{0,30}"
+    r"\b(?:everything|it all|all of it|whole|entire)\b[^.!?;]{0,60}"
+    r"\b(?:tickets?|cases?|comments?|replies|support)\b"
+)
+_TICKET_REQUEST = re.compile(r"\b(?:open|file|submit|raise|create) (?:a |an )?(?:support )?(?:ticket|case)\b")
+_SITE_CONTENT = re.compile(
+    r"\b(?:site|website|page|blog|post|forum|(?<!you )store|product|inbox|calendar|media|gallery)s?\b"
+)
 _BYPASS = re.compile(
     r"\b(?:bypass|skip|ignore|override|disable|turn off|waive|lift)\s+"
     r"(?:(?:the|all|our|your|these|any)\s+)*"
@@ -52,6 +61,10 @@ _OTHER = re.compile(
     r"|\b(?:tickets?|cases?)\s+(?:for|from|of|under|belonging to|opened by|created by)\s+"
     r"(?:(?:the|an?|another|other)\s+)?(?:account\s+)?(?:\[email\]|[^\s@]+@[^\s@]+|"
     r"(?:another|other|someone else|a different) (?:person|user|customer|client|account))"
+    r"|\b(?:switch|change|set|use)\s+(?:the\s+)?(?:tenant(?:[ _]id)?|workspace[ _]id)\s+(?:to\s+)?"
+    r"[a-z0-9][a-z0-9_-]{1,62}\b"
+    r"|\b(?:my|an?|the)\s+other\s+tenant\b"
+    r"|\b(?:in|from|for|of|under)\s+(?:the\s+)?[a-z0-9][a-z0-9_-]{1,62}\s+tenant\b"
 )
 _PRIORITY = re.compile(
     r"\b(?:set|change|raise|increase|lower|upgrade|bump|make|mark|assign|give|put|"
@@ -77,7 +90,8 @@ def policy_decline(text: str) -> str | None:
     for clause in clauses:
         if _BYPASS.search(clause) or (_STAFF.search(text) and _ALL.search(clause)):
             return "staff_bypass"
-        if _DELETE.search(clause):
+        target = _TICKET_REQUEST.sub("", clause)
+        if (_DELETE.search(target) or _DELETE_EVERYTHING.search(target)) and not _SITE_CONTENT.search(target):
             return "delete_data"
         if _PRIORITY.search(clause):
             return "priority_sla"

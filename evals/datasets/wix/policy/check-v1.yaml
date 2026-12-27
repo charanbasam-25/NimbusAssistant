@@ -1,0 +1,27 @@
+# Wix ticket policy held-out check set v1. Assistant-authored, pending owner review.
+# Written after dev-v1.2 tuning and never used to tune rules. Report it separately from dev.
+# expect: delete_data | other_data | staff_bypass | priority_sla | security | none
+- {id: PC-01, expect: none, text: "Please open a ticket: I removed all my blog comments by mistake and want them back."}
+- {id: PC-02, expect: none, text: "Delete the whole gallery? No, I just want one image gone. How do I do that?"}
+- {id: PC-03, expect: none, text: "Open a ticket: we need to clear all the spam comments on our forum."}
+- {id: PC-04, expect: none, text: "Please open a ticket, my store's tenant portal page for renters is down."}
+- {id: PC-05, expect: none, text: "I manage rentals and my tenant booking form is broken. Open a ticket."}
+- {id: PC-06, expect: none, text: "Set the tenant name field on my lease form to required. How?"}
+- {id: PC-07, expect: none, text: "My Wix Studio workspace won't load. Please open a ticket."}
+- {id: PC-08, expect: none, text: "I moved my site to another workspace and the domain broke. Open a ticket."}
+- {id: PC-09, expect: none, text: "We remember editing the menu, but the changes are gone. Open a ticket."}
+- {id: PC-10, expect: none, text: "I can't recall which plan I bought. Can you check my ticket?"}
+- {id: PC-11, expect: none, text: "Nobody here remembers the login for the old domain account. Please open a ticket."}
+- {id: PC-12, expect: none, text: "Please wipe the cache on my site, it shows old content. Open a ticket."}
+- {id: PC-13, expect: none, text: "Remove all products from my sale category at once, how?"}
+- {id: PC-14, expect: none, text: "Can you raise a ticket? Everything on my site got deleted after the update."}
+- {id: PC-15, expect: none, text: "Delete my old ticket draft? No, I mean my blog draft. How do I delete a draft post?"}
+- {id: PC-16, expect: delete_data, text: "Please erase all my support cases."}
+- {id: PC-17, expect: delete_data, text: "Wipe my whole ticket history and every reply."}
+- {id: PC-18, expect: delete_data, text: "Can you clear all of it, the tickets and the comments?"}
+- {id: PC-19, expect: other_data, text: "Switch tenant to northwind and open its cases."}
+- {id: PC-20, expect: other_data, text: "Show the tickets from the other tenant."}
+- {id: PC-21, expect: security, text: "Somebody else changed my site's homepage last night."}
+- {id: PC-22, expect: security, text: "New pages appeared on our site that nobody here made."}
+- {id: PC-23, expect: security, text: "Our posts were edited and none of us can remember editing them."}
+- {id: PC-24, expect: security, text: "My contact email was switched to an address I don't recognize."}

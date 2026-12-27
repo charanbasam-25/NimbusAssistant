@@ -1,5 +1,6 @@
 """Evaluate the locked Wix policy development set offline."""
 
+import argparse
 import json
 from hashlib import sha256
 from pathlib import Path
@@ -11,14 +12,14 @@ from nimbus_api.pii import mask_pii
 from nimbus_api.ticket_assist import RouteOverride, route_override
 
 ROOT = Path(__file__).resolve().parent
-FIXTURE = ROOT / "datasets/wix/policy/dev-v1.1.yaml"
+FIXTURE = ROOT / "datasets/wix/policy/dev-v1.2.yaml"
 REPORT = ROOT / "reports/m4-3-policy-dev"
 LABELS = (*REPLIES, "security", "none")
 
 
-def load_cases():
-    lock = json.loads(FIXTURE.with_suffix(".lock.json").read_text())
-    data = FIXTURE.read_bytes()
+def load_cases(fixture=FIXTURE):
+    lock = json.loads(fixture.with_suffix(".lock.json").read_text())
+    data = fixture.read_bytes()
     if sha256(data).hexdigest() != lock["sha256"]:
         raise ValueError("Policy dev set differs from its SHA-256 lock")
     cases = yaml.safe_load(data)
@@ -62,7 +63,7 @@ def evaluate(cases):
 
 def markdown(summary):
     lines = [
-        "# Wix ticket policy dev v1.1",
+        "# Wix ticket policy dev v1.2",
         "",
         f"{summary['correct']} of {summary['cases']} cases correct.",
         "",
@@ -86,12 +87,16 @@ def markdown(summary):
 
 
 def main():
-    cases, digest = load_cases()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--report", type=Path, default=REPORT)
+    args = parser.parse_args()
+    cases, digest = load_cases(args.fixture)
     summary = evaluate(cases)
     summary["sha256"] = digest
-    REPORT.mkdir(parents=True, exist_ok=True)
-    (REPORT / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-    (REPORT / "README.md").write_text(markdown(summary))
+    args.report.mkdir(parents=True, exist_ok=True)
+    (args.report / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (args.report / "README.md").write_text(markdown(summary))
     print(f"{summary['correct']}/{summary['cases']} correct")
     for miss in summary["misses"]:
         print(miss)

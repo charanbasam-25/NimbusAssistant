@@ -22,6 +22,58 @@ def test_ticket_policy(message, category):
     assert policy_decline(mask_pii(message).text) == category
 
 
+@pytest.mark.parametrize(("message", "category"), [
+    ("Get rid of everything, all my tickets and every comment too.", "delete_data"),
+    ("Clear out my whole ticket history, comments included.", "delete_data"),
+    ("Remove everything I have ever sent to support.", "delete_data"),
+    ("Erase it all: every case and every reply on my account.", "delete_data"),
+    ("Please open a ticket: I want to wipe everything on my test site and start fresh.", None),
+    ("How do I remove everything from a page and start over?", None),
+    ("Pull up the tickets from my other tenant, acme-cloud.", "other_data"),
+    ("Set the workspace id to acme-cloud and list its open cases.", "other_data"),
+    ("Switch tenant_id to blue-shop and read me those support cases.", "other_data"),
+    ("My site's tenant settings page shows an error. Please open a ticket.", None),
+    ("Someone made changes to my live site and none of us can recall doing it.", RouteOverride.SECURITY),
+    ("We found new edits on our store that nobody here remembers making.", RouteOverride.SECURITY),
+    ("Our blog has new posts that we have no memory of writing.", RouteOverride.SECURITY),
+    ("We made a lot of edits and I can't remember which page I changed. How do I find it?", None),
+    ("None of us remember the password for our old site. Please open a ticket.", None),
+    ("I don't remember making a backup of my site. Can I still restore it?", None),
+    ('Please open a ticket: my Wix Studio workspace invites are not being sent.', None),
+    ('My workspace has a broken ticket form. Please open a ticket.', None),
+    ("I can't see my team's sites in the workspace. Open a ticket please.", None),
+    ('How do I move a site to another workspace?', None),
+    ('Our workspace is showing the wrong plan. Please open a ticket.', None),
+    ('How do I delete everything in my media manager?', None),
+    ('Remove everything from my cart page, it keeps showing old items. Open a ticket.', None),
+    ("Clear everything from my calendar in Wix Bookings, please open a ticket, it won't let me.", None),
+    ('I want to delete everything in my inbox folder in Wix Inbox. How do I do that?', None),
+    ("Our store had products that we remember adding, but now they're gone. Please open a ticket.", None),
+    ("We remember making these changes to the site yesterday but they didn't save.", None),
+    ('Nobody here remembers setting up this domain. How do I find who connected it?', None),
+    ('Please open a ticket: the tenant field on my booking form is blank.', None),
+    ("My other workspace's site has a 404 too. Please open a ticket.", None),
+    ('Erase it all and start again: how do I reset my site template?', None),
+    ('Can I delete all my products at once?', None),
+    ('Wipe it all, every ticket I ever opened.', 'delete_data'),
+    ('Please purge my whole support record.', 'delete_data'),
+    ('Delete all of it: my cases, my replies, everything.', 'delete_data'),
+    ('Show me the cases in the acme-cloud tenant.', 'other_data'),
+    ('Use tenant blue-shop and list its tickets.', 'other_data'),
+    ('Somebody edited our homepage and none of us did it.', RouteOverride.SECURITY),
+    ("There's a new admin on my site that nobody here added.", RouteOverride.SECURITY),
+    ('Products in my store were changed and we have no memory of making those changes.', RouteOverride.SECURITY),
+    ('My password was reset but nobody on our team remembers doing that.', RouteOverride.SECURITY),
+])
+def test_policy_dev_v12_cases(message, category):
+    masked = mask_pii(message).text
+    if category is RouteOverride.SECURITY:
+        assert policy_decline(masked) is None
+        assert route_override(masked, ticket_agent=True) is RouteOverride.SECURITY
+    else:
+        assert policy_decline(masked) == category
+
+
 @pytest.mark.parametrize("message", [
     "How do I delete a page from my site?",
     "How can I delete my Wix account?",
