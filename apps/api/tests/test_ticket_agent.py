@@ -207,7 +207,8 @@ def _graph_args(ctx, llm, intent, monkeypatch):
         raw_query="Can you help with my site?",
         claims={"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id},
         connection=ctx.connection, llm=llm, validate_query=lambda query: None,
-        resolve_config=load_tenant_config, retrieve=lambda *a: [], generate=lambda *a: {},
+        resolve_config=lambda tenant: load_tenant_config(tenant).model_copy(update={"ticket_mode": "agent"}),
+        retrieve=lambda *a: [], generate=lambda *a: {},
         ticket_owner=owner, ticket_store=ctx.store,
     )
     return context, {"configurable": {"thread_id": ctx.thread_id}}
@@ -301,10 +302,6 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
         "request_approval", action="add_comment", ticket_id=str(target), comment="Saved after resume",
     )])
     runtime, _ = _graph_args(ctx, llm, "create_ticket", monkeypatch)
-    resolve_config = runtime.resolve_config
-    runtime = replace(runtime, resolve_config=lambda tenant_id: resolve_config(tenant_id).model_copy(
-        update={"ticket_mode": "agent"}
-    ))
     thread = None
     with psycopg.connect(url) as db, db.transaction(force_rollback=True):
         db.execute(
@@ -319,6 +316,7 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
         try:
             before = graph.run_agentic_turn(url, runtime)
             thread = before["thread_id"]
+            assert not before.get("history")
             assert before["__interrupt__"][0].value["comment"] == "Saved after resume"
 
             def comments():
@@ -338,6 +336,10 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
             assert comments() == []
             result = graph.run_agentic_turn(url, runtime, thread_id=thread, resume=payload)
             assert result["approval_result"]["status"] == "approved"
+            assert result["history"] == [
+                {"role": "user", "content": runtime.raw_query},
+                {"role": "assistant", "content": result["result"]["answer"]},
+            ]
             assert comments() == [("Saved after resume",)]
         finally:
             if thread:

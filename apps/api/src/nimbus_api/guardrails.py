@@ -111,12 +111,12 @@ def should_flag_chunk(text: str) -> bool:
     return looks_like_injection(text) or has_unsafe_url(text)
 
 
-def check_input(text: str) -> GuardrailResult:
+def check_input(text: str, *, max_chars: int = MAX_INPUT_CHARS) -> GuardrailResult:
     """Reject suspicious user inputs, returning the first matching reason."""
     text = _normalize_text(text)
     if not text.strip():
         return GuardrailResult(False, "empty")
-    if len(text) > MAX_INPUT_CHARS:
+    if len(text) > max_chars:
         return GuardrailResult(False, "too_long")
     if looks_like_injection(text):
         return GuardrailResult(False, "prompt_injection")

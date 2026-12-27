@@ -20,7 +20,7 @@ from langgraph.types import Command, interrupt
 
 from nimbus_api import ticket_assist
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
-from nimbus_api.agent.router import route_query
+from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 class AnswerState(TypedDict, total=False):
     query: str
+    turn_query: str
+    history: list[dict[str, str]]
     persona: Persona
     tenant_id: str
     passages: list[dict[str, Any]]
@@ -123,6 +125,32 @@ def build_direct_graph(*, checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
+def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    update = gate(state, runtime)
+    owner = _verified_owner(runtime.context)
+    thread = config.get("configurable", {}).get("thread_id", "")
+    if owner and _owns_thread(owner, thread):
+        # Keep the original input across router rewrites and interrupted turns.
+        # Ticket verification codes can be too short for the general PII masker.
+        try:
+            update["turn_query"] = ticket_assist.masked_issue(runtime.context.raw_query)
+        except HTTPException:
+            update["turn_query"] = "[SECRET]"
+    return update
+
+
+def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    if "turn_query" not in state or not _verified_owner(runtime.context):
+        return {}
+    result = state["result"]
+    reply = result.get("answer") or result.get("reply")
+    history = list(state.get("history", []))
+    for role, content in (("user", state["turn_query"]), ("assistant", reply)):
+        if content:
+            history.append({"role": role, "content": mask_pii(content).text[:HISTORY_ENTRY_CHARS]})
+    return {"history": history[-HISTORY_LIMIT:]}
+
+
 def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     try:
         context = runtime.context
@@ -130,6 +158,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         decision = route_query(
             context.router_llm or context.llm,
             state["query"],
+            history=state.get("history") if _verified_owner(context) else None,
             product_name=config.product_name,
         )
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
@@ -226,9 +255,10 @@ def _run_ticket_node(state, runtime, config, handler):
     counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
     history = previous.get("history", [])
     try:
-        masked = ticket_assist.masked_issue(context.raw_query)
+        masked, code_removed = ticket_assist.masked_issue_with_notice(context.raw_query)
     except HTTPException:
         masked = None
+        code_removed = False
     if masked is not None:
         if last_question := previous.get("last_question"):
             topic, field = last_question
@@ -238,8 +268,10 @@ def _run_ticket_node(state, runtime, config, handler):
         shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
         current_draft=previous.get("draft"),
     )
+    # Preserve raw input for secret rejection and the code removal notice.
+    message = state["query"] if masked is not None and not code_removed else context.raw_query
     result = handler(
-        context.llm, "\n".join([*history, context.raw_query]), tool_context, state.get("research_summary"),
+        context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
     )
     if result.get("status") == "withheld":
         result.update(reply=WITHHELD_REPLY, answer=WITHHELD_REPLY)
@@ -312,7 +344,8 @@ def _intent_target(state: AnswerState) -> str:
 
 def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler=None):
     graph = StateGraph(AnswerState, context_schema=AnswerContext)
-    graph.add_node("gate", gate)
+    graph.add_node("gate", _agentic_gate)
+    graph.add_node("remember_turn", _remember_turn)
     graph.add_node("router", agentic_router)
     graph.add_node("research", agentic_research)
     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
@@ -347,13 +380,14 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
         "needs_clarification": "needs_clarification", "agent_error": "agent_error",
     })
     graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained" else "end",
-                                {"offer": "offer_ticket", "end": END})
+                                {"offer": "offer_ticket", "end": "remember_turn"})
     graph.add_conditional_edges("offer_ticket", lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
-                                {"ticket": "ticket", "end": END})
+                                {"ticket": "ticket", "end": "remember_turn"})
     graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
-                                {"approval": "approval", "end": END})
+                                {"approval": "approval", "end": "remember_turn"})
     for name in ("approval", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
-        graph.add_edge(name, END)
+        graph.add_edge(name, "remember_turn")
+    graph.add_edge("remember_turn", END)
     return graph.compile(checkpointer=checkpointer)
 
 

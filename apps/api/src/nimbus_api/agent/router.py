@@ -30,6 +30,8 @@ Intent = Literal[
     "out_of_scope",
 ]
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/router.v1.md"
+HISTORY_LIMIT = 6
+HISTORY_ENTRY_CHARS = 2000
 
 
 class RouterDecision(BaseModel):
@@ -97,10 +99,10 @@ def router_prompt(product_name: str = "the product") -> str:
     return f"You route questions for {product_name} support.\n\n" + PROMPT.read_text(encoding="utf-8")
 
 
-def _checked_text(text: str, *, min_length: int = 3) -> str:
-    if not isinstance(text, str) or not min_length <= len(text.strip()) <= MAX_INPUT_CHARS:
+def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_CHARS) -> str:
+    if not isinstance(text, str) or not min_length <= len(text.strip()) <= max_chars:
         raise ValueError("Router input length is invalid")
-    if not check_input(text).allowed:
+    if not check_input(text, max_chars=max_chars).allowed:
         raise ValueError("Router input fails guardrails")
     return mask_pii(text).text
 
@@ -109,11 +111,13 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *,
     """Return a typed route from a masked query and bounded conversation history."""
     masked = _checked_text(query)
     recent = []
-    for turn in (history or [])[-6:]:
+    for turn in (history or [])[-HISTORY_LIMIT:]:
         if not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"}:
             raise ValueError("Router history has an unsupported role")
         recent.append(
-            {"role": turn["role"], "content": _checked_text(turn.get("content"), min_length=1)}
+            {"role": turn["role"], "content": _checked_text(
+                turn.get("content"), min_length=1, max_chars=HISTORY_ENTRY_CHARS
+            )}
         )
     payload = {"current_query": masked, "recent_turns": recent}
     normalized_query = " ".join(masked.lower().split())
