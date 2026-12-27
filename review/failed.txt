@@ -1,0 +1,41 @@
+# 2026-12-27T11:38:06Z at 4806675
+FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[ticket_status]
+FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[create_ticket]
+FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[feature_request]
+FAILED apps/api/tests/test_agent_graph.py::test_ticket_node_uses_tenant_ticket_mode[agent-run_ticket_agent]
+FAILED apps/api/tests/test_agent_graph.py::test_ticket_node_uses_tenant_ticket_mode[single-run_single_ticket]
+FAILED apps/api/tests/test_agent_graph.py::test_ticket_node_uses_tenant_ticket_mode[hybrid-run_hybrid_ticket]
+FAILED apps/api/tests/test_agent_graph.py::test_thread_followup_uses_last_reply[None-Open the editor.-And on mobile?-How do I edit the page on mobile?]
+FAILED apps/api/tests/test_agent_graph.py::test_thread_followup_uses_last_reply[Which page?-Which page?-The contact page.-How do I edit the contact page?]
+FAILED apps/api/tests/test_agent_graph.py::test_thread_history_is_bounded_and_masked
+FAILED apps/api/tests/test_agent_graph.py::test_thread_history_excludes_verification_code
+FAILED apps/api/tests/test_agent_graph.py::test_ticket_followup_uses_standalone_query
+FAILED apps/api/tests/test_agent_tools.py::test_wix_catalog_lookup_and_caps
+FAILED apps/api/tests/test_agent_tools.py::test_query_my_tickets_forces_owner_tenant_and_read_only
+FAILED apps/api/tests/test_agent_tools.py::test_ticket_draft_is_private_and_never_submits
+FAILED apps/api/tests/test_auth_api.py::test_tenant_budget_reaches_chat_transport_and_citation_repair[False-wix-768]
+FAILED apps/api/tests/test_auth_api.py::test_tenant_budget_reaches_chat_transport_and_citation_repair[True-wix-768]
+FAILED apps/api/tests/test_hybrid.py::test_answer_path_uses_configured_hybrid_weights_and_top_k
+FAILED apps/api/tests/test_hybrid.py::test_answer_modes_use_tenant_scoped_inputs[hybrid-article-score]
+FAILED apps/api/tests/test_hybrid.py::test_answer_modes_use_tenant_scoped_inputs[hybrid-title-tie]
+FAILED apps/api/tests/test_hybrid.py::test_answer_modes_use_tenant_scoped_inputs[hybrid-article-score-title-tie]
+FAILED apps/api/tests/test_tenant_config.py::test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-top_k-0]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-answer_max_tokens-0]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-hybrid_candidate_depth-41]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-answer_max_tokens-768]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-answer_selection-unvalidated]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-top_k-5]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-search_mode-unavailable-mode]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-weights-value7]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[retrieval-weights-value8]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[prompts-answer-missing-prompt]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-enabled_tools-value10]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-enabled_tools-value11]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-enabled_tools-value12]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-ticket_catalog-../topics.yaml]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-ticket_catalog-data/tickets/missing.yaml]
+FAILED apps/api/tests/test_tenant_config.py::test_invalid_configs_fail_closed[None-unknown_field-True]
+FAILED apps/api/tests/test_tenant_config.py::test_signed_tenant_config_controls_search_answer_and_ticket_tools
+FAILED apps/api/tests/test_ticket_agent.py::test_rule_locks_topic_before_model_can_choose[Someone compromised my account.-security_concern]
+FAILED apps/api/tests/test_ticket_agent.py::test_rule_locks_topic_before_model_can_choose[I have a payment dispute.-payments_payouts]
