@@ -28,6 +28,7 @@ AnswerMode = Literal[
     "hybrid-article-score-title-tie",
 ]
 AnswerPrompt = Literal["grounded-regional", "grounded-public"]
+RouterVersion = Literal["v1", "v2"]
 AnswerSelection = Literal["5+siblings", "7-distinct"]
 TenantTool = Literal["retrieve", "ticket_catalog", "draft_ticket", "assist_ticket", "submit_ticket"]
 Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
@@ -60,6 +61,7 @@ class RetrievalSettings(ConfigModel):
 
 class PromptSettings(ConfigModel):
     answer: AnswerPrompt
+    router: RouterVersion = "v1"
 
 
 class TicketRuleTopics(ConfigModel):

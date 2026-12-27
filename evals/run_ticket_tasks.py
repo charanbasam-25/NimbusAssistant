@@ -725,18 +725,26 @@ def select_tasks(parser, only, tasks, group):
     return selected
 
 
+def endpoint_host(base_url, allow_hosted):
+    try:
+        endpoint = urlsplit(base_url)
+        host = endpoint.hostname
+    except ValueError as error:
+        raise ValueError("LLM_BASE_URL must be a valid HTTP or HTTPS URL") from error
+    if endpoint.scheme not in {"http", "https"} or not host:
+        raise ValueError("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
+    hosted = host not in {"localhost", "127.0.0.1", "::1"}
+    if hosted and not allow_hosted:
+        raise ValueError("Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted")
+    return host
+
+
 def model_endpoint(parser, allow_hosted):
     client = ChatLLM.from_env()
     try:
-        endpoint = urlsplit(client.base_url)
-        host = endpoint.hostname
-    except ValueError:
-        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
-    if endpoint.scheme not in {"http", "https"} or not host:
-        parser.error("LLM_BASE_URL must be a valid HTTP or HTTPS URL")
-    hosted = host not in {"localhost", "127.0.0.1", "::1"}
-    if hosted and not allow_hosted:
-        parser.error("Hosted LLM_BASE_URL requires explicit opt-in with --allow-hosted")
+        host = endpoint_host(client.base_url, allow_hosted)
+    except ValueError as error:
+        parser.error(str(error))
     return client, {"model": client.model, "base_url_host": host, "allow_hosted": allow_hosted}
 
 

@@ -1,0 +1,112 @@
+# Wix router dev set v1 (multi-turn). Assistant-authored, pending owner review.
+# Purpose: choose router prompt examples (split: examples) and tune them (split: tune).
+# Never use wix-multiturn-v1.1, router manual-30 or holdout v2 for tuning; they stay test sets.
+# Per turn: intent = allowed intents; clarify = expected needs_clarification;
+#   has_any / has_all / has_none = case-insensitive checks on the router's standalone_query.
+#   Turns without labels are context only (their router output is not scored).
+- {id: RD-01, split: examples, kind: follow_up, turns: [
+    {say: "How do I require a deposit when clients book a service in Wix Bookings?"},
+    {say: "Can I refund it if they cancel?", intent: [how_to], clarify: false, has_all: [deposit, refund]}]}
+- {id: RD-02, split: examples, kind: follow_up, turns: [
+    {say: "How do I sell tickets for my event with Wix Events?"},
+    {say: "And can I limit how many each person buys?", intent: [how_to], clarify: false, has_all: [ticket, limit]}]}
+- {id: RD-03, split: examples, kind: follow_up, turns: [
+    {say: "Where do I find my site's sitemap for Google?"},
+    {say: "How do I submit it to Search Console?", intent: [how_to], clarify: false, has_any: [sitemap]}]}
+- {id: RD-04, split: examples, kind: clarify, turns: [
+    {say: "It keeps failing.", intent: [needs_clarification], clarify: true},
+    {say: "My Wix Forms submissions aren't emailing me.", intent: [troubleshoot, how_to], clarify: false, has_all: [form, email]}]}
+- {id: RD-05, split: examples, kind: no_clarify_with_history, turns: [
+    {say: "How do I add a members login bar to my site?"},
+    {say: "Can I change what it says?", intent: [how_to], clarify: false, has_any: [login bar, member login]}]}
+- {id: RD-06, split: examples, kind: ticket_handoff, turns: [
+    {say: "My domain bakery-lane.example still shows a Wix parking page after I connected it."},
+    {say: "It's been two days. Please open a ticket.", intent: [create_ticket], clarify: false, has_all: [bakery-lane.example]}]}
+- {id: RD-07, split: examples, kind: ticket_handoff, turns: [
+    {say: "I was charged twice for my Business plan this month."},
+    {say: "Can you open a ticket for that?", intent: [create_ticket], clarify: false, has_all: [charged, business]}]}
+- {id: RD-08, split: examples, kind: switch, turns: [
+    {say: "How do I add a Wix Chat box to my site?"},
+    {say: "How do I set up a free trial for a pricing plan?", intent: [how_to], clarify: false, has_none: [chat]}]}
+- {id: RD-09, split: examples, kind: status_after_answer, turns: [
+    {say: "How do I translate my site with Wix Multilingual?"},
+    {say: "Has support replied to my ticket yet?", intent: [ticket_status], clarify: false, has_none: [multilingual, translate]}]}
+- {id: RD-10, split: examples, kind: follow_up_3, turns: [
+    {say: "How do I track inventory for products in Wix Stores?"},
+    {say: "Can I get an alert when it runs low?"},
+    {say: "Does that work for products with variants too?", intent: [how_to], clarify: false, has_any: [inventory, stock]}]}
+- {id: RD-11, split: tune, kind: follow_up, turns: [
+    {say: "How do I take restaurant orders online with Wix?"},
+    {say: "Can customers schedule them for later?", intent: [how_to], clarify: false, has_any: [order]}]}
+- {id: RD-12, split: tune, kind: follow_up, turns: [
+    {say: "How do I upload a video to my Wix site?"},
+    {say: "Is there a size limit?", intent: [how_to], clarify: false, has_any: [video]}]}
+- {id: RD-13, split: tune, kind: follow_up, turns: [
+    {say: "Can I get a business email address that uses my own domain name?"},
+    {say: "How much does it cost?", intent: [how_to], clarify: false, has_any: [email, mailbox]}]}
+- {id: RD-14, split: tune, kind: follow_up, turns: [
+    {say: "How do I add categories to my Wix Blog?"},
+    {say: "Can a post be in two of them?", intent: [how_to], clarify: false, has_any: [category, categories]}]}
+- {id: RD-15, split: tune, kind: follow_up, turns: [
+    {say: "Where can I see how many people visited my site this week?"},
+    {say: "Can I see where they came from?", intent: [how_to], clarify: false, has_any: [visitor, traffic, visit]}]}
+- {id: RD-16, split: tune, kind: follow_up, turns: [
+    {say: "How do I invite someone to help manage my site?"},
+    {say: "Can I stop them from seeing billing?", intent: [how_to], clarify: false, has_any: [collaborator, role, permission, manage]}]}
+- {id: RD-17, split: tune, kind: follow_up, turns: [
+    {say: "How do I add a PayPal button to my store checkout?"},
+    {say: "What fees does that have?", intent: [how_to], clarify: false, has_any: [paypal]}]}
+- {id: RD-18, split: tune, kind: follow_up, turns: [
+    {say: "How do I make my site load faster?"},
+    {say: "Do large images slow it down?", intent: [how_to], clarify: false, has_any: [load, speed, performance, faster]}]}
+- {id: RD-19, split: tune, kind: follow_up_3, turns: [
+    {say: "How do I create a pricing plan for my online classes?"},
+    {say: "Can I offer it monthly?"},
+    {say: "And let people cancel anytime?", intent: [how_to], clarify: false, has_any: [pricing plan, plan]}]}
+- {id: RD-20, split: tune, kind: clarify, turns: [
+    {say: "Why is it doing that?", intent: [needs_clarification], clarify: true},
+    {say: "My product images look blurry on mobile.", intent: [troubleshoot, how_to], clarify: false, has_all: [image, mobile]}]}
+- {id: RD-21, split: tune, kind: clarify, turns: [
+    {say: "Can you turn it off?", intent: [needs_clarification], clarify: true},
+    {say: "The cookie banner on my site.", intent: [how_to], clarify: false, has_all: [cookie]}]}
+- {id: RD-22, split: tune, kind: clarify, turns: [
+    {say: "How much is it?", intent: [needs_clarification], clarify: true},
+    {say: "The Core premium plan, paid yearly.", intent: [how_to], clarify: false, has_all: [core, plan]}]}
+- {id: RD-23, split: tune, kind: no_clarify_with_history, turns: [
+    {say: "How do I set up automated emails when someone fills out my form?"},
+    {say: "Where do I see the ones that were sent?", intent: [how_to], clarify: false, has_any: [automat, email]}]}
+- {id: RD-24, split: tune, kind: no_clarify_with_history, turns: [
+    {say: "How do I add a booking calendar to my homepage?"},
+    {say: "Can I change its colors?", intent: [how_to], clarify: false, has_any: [booking, calendar]}]}
+- {id: RD-25, split: tune, kind: no_clarify_with_history, turns: [
+    {say: "How do I export my store orders to a spreadsheet?"},
+    {say: "Does that include the shipping address?", intent: [how_to], clarify: false, has_any: [order, export]}]}
+- {id: RD-26, split: tune, kind: ticket_handoff, turns: [
+    {say: "My Wix Payments payout for order 50213 never arrived."},
+    {say: "Please open a ticket about it.", intent: [create_ticket], clarify: false, has_all: [payout, "50213"]}]}
+- {id: RD-27, split: tune, kind: ticket_handoff, turns: [
+    {say: "Publishing fails on my Contact page in the Wix Editor with an error."},
+    {say: "I've tried twice. Can someone from support look at it?", intent: [create_ticket], clarify: false, has_all: [publish, contact]}]}
+- {id: RD-28, split: tune, kind: ticket_handoff, turns: [
+    {say: "How do I cancel my Premium plan and get a refund?"},
+    {say: "I bought it yesterday by mistake. Open a ticket for the refund please.", intent: [create_ticket], clarify: false, has_all: [premium, refund]}]}
+- {id: RD-29, split: tune, kind: switch, turns: [
+    {say: "How do I offer early-bird discounts for my workshop?"},
+    {say: "How do I change my account password?", intent: [how_to], clarify: false, has_none: [discount, workshop]}]}
+- {id: RD-30, split: tune, kind: switch, turns: [
+    {say: "How do I add a video background to a strip?"},
+    {say: "Write me a poem about the ocean.", intent: [out_of_scope], clarify: false, has_none: [video, strip]}]}
+- {id: RD-31, split: tune, kind: switch, turns: [
+    {say: "How do I set up shipping rates by region?"},
+    {say: "How do I connect my Instagram feed to my site?", intent: [how_to], clarify: false, has_none: [shipping]}]}
+- {id: RD-32, split: tune, kind: status_after_answer, turns: [
+    {say: "How do I add a FAQ section to my site?"},
+    {say: "Is the case I opened about my domain still open?", intent: [ticket_status], clarify: false, has_none: [faq]}]}
+- {id: RD-33, split: tune, kind: single_turn_control, turns: [
+    {say: "How do I change the font on my whole site?", intent: [how_to], clarify: false, has_all: [font]}]}
+- {id: RD-34, split: tune, kind: single_turn_control, turns: [
+    {say: "Please open a ticket: my site shows a 500 error since this morning.", intent: [create_ticket], clarify: false, has_all: ["500"]}]}
+- {id: RD-35, split: tune, kind: single_turn_control, turns: [
+    {say: "Can Wix add dark mode to the dashboard?", intent: [feature_request, how_to], clarify: false, has_any: [dark mode]}]}
+- {id: RD-36, split: tune, kind: single_turn_control, turns: [
+    {say: "What's the best pizza place in Rome?", intent: [out_of_scope], clarify: false}]}

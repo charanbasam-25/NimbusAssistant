@@ -122,7 +122,7 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
             except (ChatServiceError, TimeoutError, OSError) as error:
                 truncated = isinstance(error, ChatServiceError) and getattr(llm, "finish_reason", None) == "length"
                 if not truncated:
-                    return output("withheld", reason="truncated" if max_tokens == 900 else "model unavailable")
+                    return output("withheld", reason="model unavailable")
             usage = getattr(llm, "usage", {}) or {}
             if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
                 token_total += usage["total_tokens"]

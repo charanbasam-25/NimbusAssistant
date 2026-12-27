@@ -164,6 +164,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
             state["query"],
             history=state.get("history") if _verified_owner(context) else None,
             product_name=config.product_name,
+            version=config.prompts.router,
         )
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
         result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}

@@ -1,9 +1,43 @@
 """Router evaluation keeps expert source types separate from manual intent labels."""
 
+from hashlib import sha256
+import json
+from pathlib import Path
+
 import pytest
+import run_wix_router
 from build_wix_router_labels import derived_rows
 from run_retrieval_v2 import Case
 from run_wix_router import summarize
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_manual_replay_prompt_metadata_and_hosted_opt_in(monkeypatch, tmp_path, version):
+    calls = []
+
+    def fake_chat(self, messages, *, max_tokens=None):
+        calls.append(messages[0]["content"])
+        return json.dumps({"intent": "how_to", "standalone_query": "How do I publish?"})
+
+    monkeypatch.setattr(run_wix_router.ChatLLM, "chat", fake_chat)
+    args = ["--cohort", "manual", "--limit", "1", "--model-id", "fake",
+            "--base-url", "https://router.example.test/v1?key=private", "--output-dir", str(tmp_path)]
+    if version == "v2":
+        args += ["--router-prompt", "v2"]
+    with pytest.raises(SystemExit):
+        run_wix_router.main(args)
+    assert not calls
+    run_wix_router.main([*args, "--allow-hosted"])
+    prompt = Path(__file__).resolve().parents[1] / f"apps/api/src/nimbus_api/prompts/router.{version}.md"
+    assert len(calls) == 1 and calls[0].endswith(prompt.read_text())
+    for name in ("summary.json", "run.json", "cases.jsonl"):
+        saved = json.loads((tmp_path / name).read_text())
+        assert saved["prompt_version"] == version
+        assert saved["prompt_sha256"] == sha256(prompt.read_bytes()).hexdigest()
+        assert "private" not in str(saved)
+    metadata = json.loads((tmp_path / "run.json").read_text())
+    assert metadata["base_url_host"] == "router.example.test"
+    assert metadata["allow_hosted"] is True
 
 
 def test_expert_proxy_preserves_question_and_all_gold_types():

@@ -1,11 +1,40 @@
 """Offline scoring checks for the locked Wix conversation set."""
 from contextlib import nullcontext
+from hashlib import sha256
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 
 import run_multiturn as mt
+
+
+@pytest.mark.parametrize("version", ["v1", "v2"])
+def test_multiturn_cli_selects_tenant_router_and_records_prompt(monkeypatch, tmp_path, version):
+    monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:11434/v1")
+    monkeypatch.setattr(mt.psycopg, "connect", lambda *args, **kwargs: nullcontext())
+    monkeypatch.setattr(mt.graph, "postgres_checkpointer", lambda url: nullcontext())
+    monkeypatch.setattr(mt, "wix_coverage", lambda *args: (set(), set()))
+    monkeypatch.setattr(mt, "resolve_gold", lambda *args: {})
+    monkeypatch.setattr(mt, "wix_search", lambda *args: None)
+    selected = []
+
+    def run_task(task, db, url, saver, client, settings, *args):
+        selected.append(settings.prompts.router)
+        return {"question_id": task["id"], "kind": task["kind"], "passed": True, "writes": 0,
+                "checks": {}, "turns": [{"checks": {}, "cost": 0, "latency": 1}]}
+
+    monkeypatch.setattr(mt, "run_task", run_task)
+    args = ["--out", str(tmp_path), "--only", "MT-28"]
+    mt.main(args if version == "v1" else [*args, "--router-prompt", version])
+    assert selected == [version]
+    prompt = Path(__file__).resolve().parents[1] / f"apps/api/src/nimbus_api/prompts/router.{version}.md"
+    for name in ("summary.json", "results.jsonl"):
+        saved = json.loads((tmp_path / name).read_text())
+        assert saved["prompt_version"] == version
+        assert saved["prompt_sha256"] == sha256(prompt.read_bytes()).hexdigest()
 
 
 def test_locked_fixture_and_unique_prefixes():

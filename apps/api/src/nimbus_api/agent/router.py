@@ -15,6 +15,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic import ValidationError
 
+from nimbus_api.config import RouterVersion
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
 from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
@@ -30,6 +31,7 @@ Intent = Literal[
     "out_of_scope",
 ]
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/router.v1.md"
+PROMPTS = {"v1": PROMPT, "v2": PROMPT.with_name("router.v2.md")}
 HISTORY_LIMIT = 6
 HISTORY_ENTRY_CHARS = 2000
 
@@ -94,9 +96,11 @@ ROUTER_RESPONSE_FORMAT = {
 }
 
 
-@lru_cache(maxsize=1)
-def router_prompt(product_name: str = "the product") -> str:
-    return f"You route questions for {product_name} support.\n\n" + PROMPT.read_text(encoding="utf-8")
+@lru_cache(maxsize=8)
+def router_prompt(product_name: str = "the product", version: RouterVersion = "v1") -> str:
+    if version not in PROMPTS:
+        raise ValueError("Unsupported router prompt version")
+    return f"You route questions for {product_name} support.\n\n" + PROMPTS[version].read_text(encoding="utf-8")
 
 
 def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_CHARS) -> str:
@@ -107,7 +111,10 @@ def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_
     return mask_pii(text).text
 
 
-def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *, product_name: str = "the product") -> RouterDecision:
+def route_query(
+    llm, query: str, history: list[dict[str, str]] | None = None, *,
+    product_name: str = "the product", version: RouterVersion = "v1",
+) -> RouterDecision:
     """Return a typed route from a masked query and bounded conversation history."""
     masked = _checked_text(query)
     recent = []
@@ -137,7 +144,7 @@ def route_query(llm, query: str, history: list[dict[str, str]] | None = None, *,
             standalone_query=masked,
         )
     messages = [
-        {"role": "system", "content": router_prompt(product_name)},
+        {"role": "system", "content": router_prompt(product_name, version)},
         {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
     ]
     try:

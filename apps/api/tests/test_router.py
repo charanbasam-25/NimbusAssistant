@@ -1,6 +1,7 @@
 """Typed router checks before it joins the serving graph."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -57,6 +58,20 @@ def test_product_name_reaches_router_prompt_and_billing_routes_how_to():
     decision = route_query(llm, "How do I update billing?", product_name="Wix")
     assert decision.intent == "how_to"
     assert "You route questions for Wix support." in llm.messages[0]["content"]
+
+
+def test_router_selects_versioned_prompt_and_keeps_v1_default():
+    class RecordingLLM(FakeLLM):
+        def chat(self, messages, **kwargs):
+            self.system = messages[0]["content"]
+            return self.reply
+
+    llm = RecordingLLM(reply())
+    prompts = Path(__file__).resolve().parents[1] / "src/nimbus_api/prompts"
+    for options, version in [({}, "v1"), ({"version": "v2"}, "v2"), ({"version": "v1"}, "v1")]:
+        route_query(llm, "How do I publish a site?", product_name="Wix", **options)
+        expected = (prompts / f"router.{version}.md").read_text(encoding="utf-8")
+        assert llm.system == "You route questions for Wix support.\n\n" + expected
 
 
 def test_explicit_open_ticket_routes_to_create_ticket():

@@ -378,13 +378,20 @@ def test_agentic_clarification_none_uses_default(monkeypatch):
 def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
     seen = []
     router_llm = object()
-    monkeypatch.setattr(graph, "route_query", lambda llm, query, history, *, product_name: (seen.append((llm, product_name)) or SimpleNamespace(
-        needs_clarification=False, intent="ticket_status", clarification_question=None, standalone_query=query)))
+
+    def record_route(llm, query, history, *, product_name, version):
+        seen.append((llm, product_name, version))
+        return SimpleNamespace(needs_clarification=False, intent="ticket_status",
+                               clarification_question=None, standalone_query=query)
+
+    monkeypatch.setattr(graph, "route_query", record_route)
     base = _agent_context()
-    context = graph.AnswerContext(**{**base.__dict__, "router_llm": router_llm})
+    settings = load_tenant_config("nimbus-cloud")
+    settings = settings.model_copy(update={"prompts": settings.prompts.model_copy(update={"router": "v2"})})
+    context = replace(base, router_llm=router_llm, resolve_config=lambda tenant: settings)
     graph.AGENTIC_GRAPH.invoke({}, context=context)
-    assert seen == [(router_llm, "Nimbus Cloud")]
-    monkeypatch.setattr(graph, "route_query", lambda *args: (_ for _ in ()).throw(ValueError("sensitive details")))
+    assert seen == [(router_llm, "Nimbus Cloud", "v2")]
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("sensitive details")))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "withheld"
     assert result["result"]["answer"] == "I can’t complete that request right now."

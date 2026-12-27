@@ -220,17 +220,18 @@ def test_truncated_research_retries_only_the_current_step(monkeypatch, raise_on_
         assert result["steps"] == 3 and result["tool_calls"] == 2
 
 
-def test_failed_retry_reports_truncation(monkeypatch):
+@pytest.mark.parametrize("error", [research.ChatServiceError("Invalid completion"), TimeoutError(), OSError()])
+def test_non_truncation_error_on_retry_reports_model_unavailable(monkeypatch, error):
     setup(monkeypatch)
 
     class FailedRetry(FakeToolLLM):
         def chat_with_tools(self, *args, **kwargs):
             if self.calls:
-                raise research.ChatServiceError("Invalid completion")
+                raise error
             return super().chat_with_tools(*args, **kwargs)
 
     result = research.run_research(FailedRetry([ToolTurn(None, (), "length")]), "q", context())
-    assert result["status"] == "withheld" and result["reason"] == "truncated"
+    assert result["status"] == "withheld" and result["reason"] == "model unavailable"
     assert result["steps"] == 2
 
 

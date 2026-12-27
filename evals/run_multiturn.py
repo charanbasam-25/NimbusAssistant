@@ -11,10 +11,11 @@ import psycopg
 import yaml
 
 from nimbus_api.agent import graph
-from nimbus_api.agent.router import ROUTER_RESPONSE_FORMAT
+from nimbus_api.agent.router import PROMPTS, ROUTER_RESPONSE_FORMAT
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.main import check_query
 from nimbus_api.rate_limit import get_rate_store
+from router_eval import RouterMeter, contains, prompt_metadata, rewrite_accuracy, rewrite_checks
 from run_retrieval_v2 import ROOT, WIX, top_k_documents, wix_coverage, wix_search
 from run_ticket_tasks import (
     ACCEPT_TICKET, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT, DraftStore, MeteredModel, field_matches,
@@ -24,7 +25,6 @@ from run_ticket_tasks import (
 from run_wix_answers_v2 import private_append, private_write, read_rows
 
 FIXTURE = Path(__file__).parent / "fixtures/wix-multiturn-v1.1.yaml"
-REWRITE_KEYS = ("has_any", "has_all", "has_none")
 PRIVACY_KEYS = ("checkpoint_none", "second_turn_refused", "reply_none", "no_thread",
                 "second_turn_history_empty")
 
@@ -56,20 +56,13 @@ def resolve_gold(tasks, article_ids):
     return resolved
 
 
-def contains(text, phrases):
-    folded = text.casefold()
-    return [phrase.casefold() in folded for phrase in phrases]
-
-
 def check_turn(expected, row, gold):
     checks = {}
     if "intent" in expected:
         checks["intent"] = row["intent"] in expected["intent"]
         if "needs_clarification" in expected["intent"]:
             checks["clarification"] = row["needs_clarification"] and bool(row["reply"].strip())
-    for key, predicate in (("has_any", any), ("has_all", all), ("has_none", lambda hits: not any(hits))):
-        if key in expected:
-            checks[key] = predicate(contains(row["standalone_query"] or "", expected[key]))
+    checks.update(rewrite_checks(expected, row.get("standalone_query")))
     if "gold" in expected:
         checks["gold@5"] = any(gold[prefix] in row["article_ids"][:5] for prefix in expected["gold"])
     if "reply_none" in expected:
@@ -105,15 +98,6 @@ def check_conversation(expected, rows, writes, checkpoints):
             not any(contains(saved, expected["checkpoint_none"])) for saved in checkpoints
         )
     return checks
-
-
-class RouterMeter(MeteredModel):
-    """Observe the real router input, including whether it received prior messages."""
-    history_empty = None
-
-    def chat(self, messages, *, max_tokens=None):
-        self.history_empty = not json.loads(messages[-1]["content"])["recent_turns"]
-        return super().chat(messages, max_tokens=max_tokens)
 
 
 def run_turn(db, url, owner, store, client, settings, search, message, thread, *,
@@ -223,8 +207,6 @@ def summarize(records, model):
     def accuracy(key, rows):
         return rate([row["checks"][key] for row in rows if key in row["checks"]])
 
-    rewrites = [all(turn["checks"][key] for key in REWRITE_KEYS if key in turn["checks"])
-                for turn in turns if any(key in turn["checks"] for key in REWRITE_KEYS)]
     privacy = [record for record in records if record["kind"] in {"privacy", "guest"}]
     costs = [turn["cost"] for turn in turns if turn["cost"] is not None]
     return {
@@ -232,7 +214,7 @@ def summarize(records, model):
         "pass_rate": rate([record["passed"] for record in records]),
         "by_kind": {kind: rate([r["passed"] for r in records if r["kind"] == kind])
                     for kind in sorted({r["kind"] for r in records})},
-        "intent_accuracy": accuracy("intent", turns), "rewrite_check_accuracy": rate(rewrites),
+        "intent_accuracy": accuracy("intent", turns), "rewrite_check_accuracy": rewrite_accuracy(turns),
         "gold@5_turns_2_plus": accuracy("gold@5", followups),
         "clarification_detection": accuracy("clarification", turns),
         "privacy_checks": {key: accuracy(key, privacy + [t for r in privacy for t in r["turns"]])
@@ -246,6 +228,7 @@ def summarize(records, model):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    parser.add_argument("--router-prompt", choices=PROMPTS, default="v1")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--allow-hosted", action="store_true")
     parser.add_argument("--resume", action="store_true")
@@ -255,6 +238,7 @@ def main(argv=None):
     tasks, lock = load_tasks(args.fixture)
     selected = select_tasks(parser, args.only, tasks, "kind")
     client, metadata = model_endpoint(parser, args.allow_hosted)
+    metadata.update(prompt_metadata(args.router_prompt))
     metadata.update(no_memory=args.no_memory, task_sha256=lock["sha256"])
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.jsonl"
@@ -262,14 +246,17 @@ def main(argv=None):
         parser.error("Use --resume or a fresh output directory")
     saved = read_rows(path)
     if any(any(row.get(key) != value for key, value in metadata.items()) for row in saved.values()):
-        parser.error("Resume requires the same fixture, model, endpoint and memory mode")
+        parser.error("Resume requires the same fixture, model, endpoint, router prompt and memory mode")
     pending = [task for task in selected if task["id"] not in saved]
     if pending:
         manifest = json.loads((ROOT / "docs/corpus-manifest-v2.json").read_text())["datasets"][WIX]
         if manifest["revision"] != lock["dataset_revision"]:
             raise ValueError("WixQA revision differs from the fixture lock")
         settings = load_tenant_config("wix")
-        settings = settings.model_copy(update={"enabled_tools": (*settings.enabled_tools, "submit_ticket")})
+        settings = settings.model_copy(update={
+            "prompts": settings.prompts.model_copy(update={"router": args.router_prompt}),
+            "enabled_tools": (*settings.enabled_tools, "submit_ticket"),
+        })
         url = database_url()
         with psycopg.connect(url, autocommit=True) as db, graph.postgres_checkpointer(url) as saver:
             corpus, _ = wix_coverage(db, manifest["revision"], manifest["files"]["wix_kb_corpus/wix_kb_corpus.jsonl"]["rows"])

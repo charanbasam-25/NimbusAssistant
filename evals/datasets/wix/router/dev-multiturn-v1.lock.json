@@ -1,0 +1,8 @@
+{
+  "sha256": "ea559fbc01f0f1d138e4c12df365efe2cc433590493965721d4eabdc2d41fe99",
+  "cases": 36,
+  "splits": {
+    "examples": 10,
+    "tune": 26
+  }
+}

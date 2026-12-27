@@ -25,6 +25,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
         5,
     )
     assert nimbus.prompts.answer == "grounded-regional"
+    assert nimbus.prompts.router == wix.prompts.router == "v1"
     assert (nimbus.retrieval.answer_max_tokens, nimbus.retrieval.answer_selection) == (
         240,
         "5+siblings",
@@ -36,6 +37,19 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid-article-score", 40)
     assert wix.ticket_catalog == "data/tickets/topics-wix.yaml"
     assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket")
+
+
+@pytest.mark.parametrize("version", ["v2", "v3"])
+def test_tenant_router_prompt_validation(tmp_path, version):
+    content = load_tenant_config("nimbus-cloud").model_dump(mode="json")
+    content.update(ticket_catalog=None, ticket_rule_topics=None, enabled_tools=["retrieve"])
+    content["prompts"]["router"] = version
+    write_config(tmp_path, content)
+    if version == "v2":
+        assert load_tenant_config("fixture", tmp_path).prompts.router == version
+    else:
+        with pytest.raises(TenantConfigError):
+            load_tenant_config("fixture", tmp_path)
 
 
 @pytest.mark.parametrize(
