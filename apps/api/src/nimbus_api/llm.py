@@ -202,6 +202,7 @@ class FakeToolLLM:
 
     turns: list[ToolTurn]
     calls: list[tuple[list[dict[str, Any]], list[dict[str, Any]]]] = field(default_factory=list)
+    model: str = "fake"
 
     def chat_with_tools(
         self,

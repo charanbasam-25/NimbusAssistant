@@ -73,6 +73,7 @@ class TicketRuleTopics(ConfigModel):
 
 class TenantConfig(ConfigModel):
     product_name: str
+    answer_flow: Literal["direct", "cascade", "agentic"] = "direct"
     retrieval: RetrievalSettings
     prompts: PromptSettings
     ticket_catalog: str | None

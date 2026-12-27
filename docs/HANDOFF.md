@@ -7,10 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M4.4b passed all 44 [cross-tenant checks](../evals/reports/m4-4-tenant-leak-audit/README.md)
-with no leaks. M4.4a draft deletion covers v2 keys.
-Next, verify multi-turn memory for M4.4.
-M5 will map ThreadBusyError to HTTP 409.
+M5.1a sets Wix to cascade and Nimbus Cloud to direct. Agentic answers now try direct first.
+The local suites passed. Hosted scoring awaits the holdout, expert and multi-turn runs.
+Next, review those results and implement stateful chat in M5.1b.
 
 ## Done in v2
 

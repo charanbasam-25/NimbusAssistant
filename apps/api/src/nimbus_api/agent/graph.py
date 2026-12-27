@@ -36,6 +36,7 @@ logger = logging.getLogger(__name__)
 
 class AnswerState(TypedDict, total=False):
     query: str
+    answer_flow: ExecutionMode
     turn_query: str
     history: list[dict[str, str]]
     persona: Persona
@@ -72,10 +73,11 @@ class AnswerContext:
     approval_clock: Callable[[], datetime] = utc_now
     # A trusted caller can scope public guest retrieval to a specific product.
     guest_tenant: str | None = None
+    resolve_flow: Callable[[TenantConfig], ExecutionMode] | None = None
 
 
-def execution_mode() -> ExecutionMode:
-    value = os.getenv("MODE", "direct")
+def execution_mode(config: TenantConfig) -> ExecutionMode:
+    value = os.getenv("MODE", config.answer_flow)
     if value not in {"direct", "agentic", "cascade"}:
         raise ValueError("MODE must be direct, agentic, or cascade")
     return cast(ExecutionMode, value)
@@ -87,8 +89,11 @@ def gate(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     context.validate_query(raw_query)
     persona = persona_from_claims(context.claims)
     tenant_id = context.guest_tenant if context.claims is None and context.guest_tenant else tenant_from_claims(context.claims)
-    context.resolve_config(tenant_id)
-    return {"query": mask_pii(raw_query).text, "persona": persona, "tenant_id": tenant_id}
+    config = context.resolve_config(tenant_id)
+    update: AnswerState = {"query": mask_pii(raw_query).text, "persona": persona, "tenant_id": tenant_id}
+    if context.resolve_flow is not None:
+        update["answer_flow"] = context.resolve_flow(config)
+    return update
 
 
 def retrieve(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
@@ -176,21 +181,21 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
 
 
 def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    fallback = False
     try:
-        context = runtime.context
-        config = context.resolve_config(state["tenant_id"])
-        tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
-        result = run_research(context.llm, state["query"], tool_context)
+        direct = respond({**state, **retrieve(state, runtime)}, runtime)["result"]
+        if direct["status"] == "answered":
+            return {"result": {**direct, "answer_path": "direct", "fallback": False}, "status": "answered"}
+        fallback = True
+        result = _cascade_research(state, runtime)["result"]
         if result["status"] == "abstained":
             summary = {"query": state["query"], "result": result}
             result = {**result, "answer": "I couldn't find a verified answer. Would you like to open a ticket?"}
             return {"result": result, "status": "abstained", "research_summary": summary}
-        if result["status"] == "withheld" or not (result.get("answer") or "").strip():
-            result = {**result, "status": "withheld", "answer": _agentic_error()["answer"], "answer_found": False}
         return {"result": result, "status": result["status"]}
     except Exception as error:
         logger.warning("Agent research failed: %s", type(error).__name__)
-        return {"result": _agentic_error(), "status": "withheld"}
+        return {"result": {**_agentic_error(), "fallback": fallback}, "status": "withheld"}
 
 
 def _agentic_error() -> dict[str, Any]:
@@ -433,12 +438,23 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     return graph.compile(checkpointer=checkpointer)
 
 
+def research_fallback(llm, query: str, tool_context: ToolContext) -> dict[str, Any]:
+    result = {**run_research(llm, query, tool_context), "fallback": True}
+    if result["status"] == "withheld" or (
+        result["status"] == "answered" and not (result.get("answer") or "").strip()
+    ):
+        result.update(status="withheld", answer=_agentic_error()["answer"], answer_found=False)
+    if result["status"] == "answered":
+        result["answer_path"] = "research"
+    return result
+
+
 def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     context = runtime.context
     config = context.resolve_config(state["tenant_id"])
     tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config)
-    result = run_research(context.llm, state["query"], tool_context)
-    return {"result": {**result, "fallback": True}, "status": result["status"]}
+    result = research_fallback(context.llm, state["query"], tool_context)
+    return {"result": result, "status": result["status"]}
 
 
 def build_cascade_graph(*, checkpointer=None):
@@ -450,8 +466,11 @@ def build_cascade_graph(*, checkpointer=None):
     graph.add_edge(START, "gate")
     graph.add_edge("gate", "retrieve")
     graph.add_edge("retrieve", "respond")
-    graph.add_conditional_edges("respond", lambda state: "end" if state.get("result", {}).get("status") == "answered" else "research",
-                                {"end": END, "research": "research"})
+    graph.add_conditional_edges(
+        "respond",
+        lambda state: "end" if state.get("answer_flow") == "direct" or state["result"]["status"] == "answered" else "research",
+        {"end": END, "research": "research"},
+    )
     graph.add_edge("research", END)
     return graph.compile(checkpointer=checkpointer)
 

@@ -230,6 +230,10 @@ class MeteredModel:
         self.usage = {}
 
     @property
+    def model(self):
+        return self.client.model
+
+    @property
     def finish_reason(self):
         return getattr(self.client, "finish_reason", None)
 

@@ -70,7 +70,8 @@ def review_text(text: str, limit: int) -> str:
 
 
 def capture(connection, answer_id, question, result) -> None:
-    sources = result["sources"]
+    # Research citations contain article metadata instead of numbered passages.
+    sources = [s for s in result["sources"] if "number" in s and "content" in s]
     evidence = [
         {"number": source["number"], "text": review_text(source["content"], 2400)}
         for source in sources[:7]

@@ -70,6 +70,29 @@ def test_turn_records_reason_and_research_counts(monkeypatch):
     assert (row["reason"], row["research_steps"], row["tool_calls"]) == ("truncated", 2, 1)
 
 
+def test_multiturn_direct_uses_metered_model_and_real_answer_step(monkeypatch):
+    from nimbus_api.llm import ChatLLM
+
+    query = "How do I publish?"
+    hit = {"source_path": "guide", "source_url": "url", "heading": "Guide",
+           "content": "Publish.", "score": 1.0, "chunk_id": "c"}
+    monkeypatch.setattr(mt, "answer_passages", lambda *args: [hit])
+    monkeypatch.setattr(mt.graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
+
+    def chat(self, messages, *, max_tokens=None):
+        if "recent_turns" in json.loads(messages[-1]["content"]):
+            return json.dumps({"intent": "how_to", "standalone_query": query})
+        assert max_tokens == 768
+        return "Publish [1]."
+
+    monkeypatch.setattr(ChatLLM, "chat", chat)
+    row, _ = mt.run_turn(None, None, None, None, ChatLLM("fake", "http://localhost", ""),
+                         mt.load_tenant_config("wix"), lambda query: [hit], query, None,
+                         accept_offer=False)
+    assert row["reply"] == "Publish [1]."
+    assert row["answer_path"] == "direct" and not row["fallback"]
+
+
 def test_turn_checks_use_allowed_intents_casefold_and_any_gold_in_top_five():
     expected = {"intent": ["how_to", "troubleshoot"], "has_any": ["shop", "PAY"],
                 "has_all": ["Apple", "pay"], "has_none": ["coupon"], "gold": ["a", "b"],

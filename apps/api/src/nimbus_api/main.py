@@ -26,7 +26,8 @@ from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
-from nimbus_api.agent.graph import CASCADE_GRAPH, DIRECT_GRAPH, AnswerContext, execution_mode
+from nimbus_api.agent.graph import CASCADE_GRAPH, AnswerContext, execution_mode, research_fallback
+from nimbus_api.agent.tools import ToolContext
 from nimbus_api.answer_metrics import ANSWERS, REGISTRY, observe_answer
 from nimbus_api.answers import generate_answer, public_answer
 from nimbus_api.auth import (
@@ -376,7 +377,6 @@ def answer(
     started = perf_counter()
     result = None
     try:
-        mode = answer_mode()
         context = AnswerContext(
             raw_query=request.query,
             claims=claims,
@@ -386,25 +386,20 @@ def answer(
             resolve_config=lambda tenant: enabled_tenant_tool(tenant, "retrieve"),
             retrieve=answer_passages,
             generate=checked_answer,
+            resolve_flow=answer_mode,
         )
-        result = (CASCADE_GRAPH if mode == "cascade" else DIRECT_GRAPH).invoke({}, context=context)["result"]
+        result = CASCADE_GRAPH.invoke({}, context=context)["result"]
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
 
 
-def answer_mode() -> str:
+def answer_mode(config: TenantConfig) -> Literal["direct", "cascade"]:
     try:
-        mode = execution_mode()
+        mode = execution_mode(config)
     except ValueError as error:
         raise HTTPException(status_code=503, detail="Answer mode is misconfigured") from error
-    if mode == "agentic":
-        raise HTTPException(status_code=503, detail="Agentic answers are not available yet")
-    return mode
-
-
-def require_direct_mode() -> None:
-    answer_mode()
+    return "direct" if mode == "direct" else "cascade"
 
 
 def answer_passages(connection, query, persona, tenant_id, config):
@@ -490,12 +485,12 @@ async def stream_answer(
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ) -> StreamingResponse:
     """Stream progress, then release only content that passed the answer checks."""
-    require_direct_mode()
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
     user_id = claims["sub"] if claims else None
     tenant_id = tenant_from_claims(claims)
     config = enabled_tenant_tool(tenant_id, "retrieve")
+    mode = answer_mode(config)
 
     def retrieve_passages():
         with connection.transaction():
@@ -518,6 +513,10 @@ async def stream_answer(
                 config.prompts.answer,
                 config.retrieval.answer_max_tokens,
             )
+            if mode == "cascade" and result["status"] != "answered":
+                result = await run_in_threadpool(
+                    research_fallback, llm, query, ToolContext(connection, tenant_id, persona, config)
+                )
             answer_id = await run_in_threadpool(
                 register_answer,
                 connection,

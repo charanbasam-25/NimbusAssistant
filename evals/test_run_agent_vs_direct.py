@@ -5,6 +5,13 @@ import pytest
 import run_agent_vs_direct as runner
 
 
+@pytest.fixture(autouse=True)
+def empty_retrieval(monkeypatch):
+    from nimbus_api import main
+
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+
+
 def test_rows_written_immediately_and_resume_skips(tmp_path):
     cases = [runner.Case("a", "q", ("g",), True), runner.Case("b", "q2", ("g",), True)]
     calls = []
@@ -68,6 +75,24 @@ def test_cli_price_defaults():
     source = inspect.getsource(runner.main_cli)
     assert '"--input-usd-per-m", type=float, default=0.40' in source
     assert '"--output-usd-per-m", type=float, default=1.60' in source
+
+
+def test_paired_cascade_and_agentic_cli(monkeypatch, tmp_path):
+    from nimbus_api.llm import ChatLLM, FakeLLM
+
+    monkeypatch.setattr(ChatLLM, "from_env", lambda: FakeLLM("unused"))
+    monkeypatch.setattr(runner, "load_cohort", lambda cohort: [runner.Case("a", "q", ("g",), True)])
+    calls = []
+
+    def execute(case, mode, **kwargs):
+        calls.append((case.id, mode))
+        return {"status": "answered", "cited_ids": ["g"], "answer_path": "direct"}
+
+    monkeypatch.setattr(runner, "execute_case", execute)
+    runner.main_cli(["--cohort", "holdout-v2", "--mode", "cascade+agentic", "--out", str(tmp_path)])
+    assert calls == [("a", "cascade"), ("a", "agentic")]
+    summary = json.loads((tmp_path / "summary.json").read_text())
+    assert summary["paired_agentic_minus_cascade_any_gold_cited"]["mean_delta"] == 0
 
 
 def test_bootstrap_is_reproducible():
@@ -137,6 +162,28 @@ def test_agentic_execution_uses_fake_tool_llm(monkeypatch):
     summary = runner.summarize([row], "agentic")
     assert summary["any_gold_cited"] == 1.0
     assert summary["gold_in_evidence"] == 1.0
+    assert summary["fallback_count"] == 1
+    assert summary["answer_path_counts"] == {"direct": 0, "research": 1}
+
+
+def test_agentic_direct_uses_numbered_citations_and_passages(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.llm import FakeLLM
+
+    hits = [{"chunk_id": str(i), "source_path": path, "source_url": "url",
+             "heading": "Guide", "content": "Details", "score": 1.0}
+            for i, path in enumerate(("other", "gold"))]
+    monkeypatch.setattr(main, "answer_passages", lambda *args: hits)
+    capture = []
+    row = runner.execute_case(runner.Case("case", "question", ("gold",), True), "agentic",
+                              connection=object(), llm=FakeLLM("Details [2]."),
+                              skip_router=True, capture=capture)
+    assert row["cited_ids"] == ["gold"]
+    assert row["evidence_ids"] == ["other", "gold"]
+    assert [p["number"] for p in capture] == [1, 2]
+    summary = runner.summarize([row], "agentic")
+    assert summary["answer_path_counts"] == {"direct": 1, "research": 0}
+    assert summary["fallback_count"] == 0
 
 
 def test_ids_filter_cases():

@@ -105,6 +105,7 @@ def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, com
             context_hits.append(bool(gold & set(row.get(evidence_key, []))))
     prompt = sum(int(r.get("prompt_tokens", 0)) for r in rows)
     completion = sum(int(r.get("completion_tokens", 0)) for r in rows)
+    paths = Counter(r.get("answer_path") for r in rows if r.get("status") == "answered")
     latencies = sorted(float(r.get("latency_ms", 0)) for r in rows)
     percentile = lambda p: latencies[min(len(latencies) - 1, max(0, int((len(latencies) - 1) * p)))] if latencies else None
     result = {
@@ -118,6 +119,7 @@ def summarize(rows: list[dict[str, Any]], mode: str, prompt_rate: float = 0, com
         "estimated_usd": prompt / 1_000_000 * prompt_rate + completion / 1_000_000 * completion_rate,
         "p50_latency_ms": percentile(0.50), "p95_latency_ms": percentile(0.95),
         "fallback_count": sum(bool(r.get("fallback", False)) for r in rows),
+        "answer_path_counts": {name: paths[name] for name in ("direct", "research")},
         "fallback_rate": (sum(bool(r.get("fallback", False)) for r in rows) / len(rows)) if rows else 0,
     }
     declines = [r for r in rows if r["id"] in {f"WXR-{n:02d}" for n in range(13, 17)}]
@@ -140,6 +142,10 @@ class UsageTracker:
     @property
     def model(self):
         return self.llm.model
+
+    @property
+    def finish_reason(self):
+        return getattr(self.llm, "finish_reason", None)
 
     def _record(self, response):
         usage = getattr(self.llm, "usage", {}) or {}
@@ -270,13 +276,14 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             graph_to_run = {"direct": DIRECT_GRAPH, "agentic": AGENTIC_GRAPH, "cascade": CASCADE_GRAPH}[mode]
             state = graph_to_run.invoke({}, context=context)
         result = state.get("result") or {}
-        if capture is not None and (mode == "agentic" or result.get("fallback")):
+        fallback = bool(result.get("fallback"))
+        if capture is not None and fallback:
             capture[:] = research_passages(tracked.messages)
         answer = str(result.get("answer") or "")
         sources = result.get("sources") or []
         cited = _source_paths(sources)
         status = result.get("status")
-        if mode in {"direct", "cascade"} and not result.get("fallback"):
+        if not fallback and (mode != "agentic" or result.get("answer_path") == "direct"):
             status = status or {"valid_numbers": "answered", "abstained": "abstained"}.get(
                 result.get("citation_status"), "withheld"
             )
@@ -287,7 +294,7 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
                 if str(source.get("number")) in references and source.get("source_path")
             ))
         reason = result.get("reason") or ("request declined" if status == "withheld" else None)
-        if mode == "agentic":
+        if fallback:
             evidence_sources = result.get("evidence_sources") or []
             evidence = _source_paths(evidence_sources)
             evidence_doc_ids = [str(item) for item in result.get("evidence_ids", [])]
@@ -324,7 +331,8 @@ def execute_case(case: Case, mode: str, *, connection=None, llm=None, router_llm
             "prompt_tokens": tracked.prompt_tokens + router_tracked.prompt_tokens,
             "completion_tokens": tracked.completion_tokens + router_tracked.completion_tokens,
             "latency_ms": (perf_counter() - started) * 1000, "error_class": None,
-            "fallback": bool(result.get("fallback", False)),
+            "fallback": fallback,
+            "answer_path": result.get("answer_path", "direct" if mode != "agentic" and status == "answered" else None),
         }
     except Exception as error:
         from fastapi import HTTPException
@@ -380,13 +388,14 @@ def run(cases: list[Case], modes: list[str], out: Path, *, resume=False, execute
         by_mode[mode] = summary
         (out / f"{mode}.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         (out / f"{mode}.README.md").write_text(f"# {mode.title()} evaluation\n\n```json\n{json.dumps(summary, indent=2)}\n```\n", encoding="utf-8")
-    if "agentic" in modes and "direct" in modes:
-        direct = {r["id"]: r for r in (json.loads(line) for line in (out / "direct.jsonl").read_text().splitlines())}
+    if "agentic" in modes and len(modes) == 2:
+        baseline = "direct" if "direct" in modes else "cascade"
+        direct = {r["id"]: r for r in (json.loads(line) for line in (out / f"{baseline}.jsonl").read_text().splitlines())}
         agentic = {r["id"]: r for r in (json.loads(line) for line in (out / "agentic.jsonl").read_text().splitlines())}
         pairs = [float(bool(set(agentic[k].get("cited_ids", [])) & set(agentic[k].get("gold_ids", [])))) -
                  float(bool(set(direct[k].get("cited_ids", [])) & set(direct[k].get("gold_ids", []))))
                  for k in direct.keys() & agentic.keys()]
-        by_mode["paired_agentic_minus_direct_any_gold_cited"] = {"mean_delta": fmean(pairs) if pairs else None, "ci95": bootstrap_ci(pairs)}
+        by_mode[f"paired_agentic_minus_{baseline}_any_gold_cited"] = {"mean_delta": fmean(pairs) if pairs else None, "ci95": bootstrap_ci(pairs)}
     (out / "summary.json").write_text(json.dumps(by_mode, indent=2) + "\n", encoding="utf-8")
     return by_mode
 
@@ -396,12 +405,12 @@ def main_cli(argv=None):
     parser.add_argument("--router-only", action="store_true", help="route the holdout questions and print intent counts")
     parser.add_argument("--cohort", choices=("simulated", "expert", "holdout-v2"), default="simulated")
     parser.add_argument("--ids", help="comma-separated case IDs to run")
-    parser.add_argument("--mode", choices=("direct", "agentic", "cascade", "both"), default="both")
+    parser.add_argument("--mode", choices=("direct", "agentic", "cascade", "both", "cascade+agentic"), default="both")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--save-passages", type=Path)
     parser.add_argument("--resume", action="store_true")
-    parser.add_argument("--skip-router", action="store_true", help="send agentic cases directly to research")
+    parser.add_argument("--skip-router", action="store_true", help="route all agentic cases as how_to")
     parser.add_argument("--input-usd-per-m", type=float, default=0.40)
     parser.add_argument("--output-usd-per-m", type=float, default=1.60)
     args = parser.parse_args(argv)
@@ -433,7 +442,7 @@ def main_cli(argv=None):
         return
     if args.limit is not None:
         cases = cases[:args.limit]
-    modes = ["direct", "agentic"] if args.mode == "both" else [args.mode]
+    modes = ["direct", "agentic"] if args.mode == "both" else args.mode.split("+")
     out = args.out or ROOT / "evals/reports" / f"m2-7-agent-vs-direct-{date.today().isoformat()}"
     from nimbus_api.llm import ChatLLM
     llm = ChatLLM.from_env()

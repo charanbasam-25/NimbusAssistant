@@ -379,6 +379,58 @@ def test_answer_rejects_invalid_requests_before_search(client, monkeypatch, payl
     assert client[0].post("/v1/answers", json=payload, headers=headers).status_code == code
 
 
+@pytest.mark.parametrize("path", ["/v1/answers", "/v1/answers/stream"])
+@pytest.mark.parametrize("tenant,flow,override,expected", [
+    ("nimbus-cloud", "direct", None, "abstained"),
+    ("wix", "cascade", None, "answered"),
+    ("wix", "agentic", None, "answered"),
+    ("wix", "agentic", "direct", "abstained"),
+    ("nimbus-cloud", "direct", "cascade", "answered"),
+    ("nimbus-cloud", "direct", "invalid", None),
+])
+def test_stateless_answer_flow(client, monkeypatch, path, tenant, flow, override, expected):
+    import json
+    from contextlib import nullcontext
+
+    from nimbus_api.agent import graph
+    from nimbus_api.llm import ChatLLM, FakeLLM
+
+    test_client, connection, keys = client
+    if override:
+        monkeypatch.setenv("MODE", override)
+    else:
+        monkeypatch.delenv("MODE", raising=False)
+    config = main.load_tenant_config(tenant).model_copy(update={"answer_flow": flow})
+    monkeypatch.setattr(main, "load_tenant_config", lambda _: config)
+    monkeypatch.setattr(connection, "transaction", nullcontext, raising=False)
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
+    monkeypatch.setitem(main.app.dependency_overrides, ChatLLM.from_env, lambda: FakeLLM("unused"))
+    calls = []
+
+    def research(llm, query, context):
+        calls.append((query, context.tenant_id, context.persona))
+        return {"status": "answered", "answer": "Research reply", "sources": [{"id": "article"}]}
+
+    monkeypatch.setattr(graph, "run_research", research)
+    token = issue_token(keys, uuid4(), "user", "R1", tenant_id=tenant)
+    response = test_client.post(path, headers={"Authorization": f"Bearer {token}"},
+                                json={"query": "How do I publish?"})
+    if expected is None:
+        assert response.status_code == 503
+        assert not calls
+        return
+    assert response.status_code == 200
+    result = json.loads(response.text.splitlines()[-1]) if path.endswith("stream") else response.json()
+    assert result["status"] == expected
+    if expected == "answered":
+        assert calls == [("How do I publish?", tenant, "R1")]
+        assert result["fallback"] is True
+        assert "Research reply" in response.text
+    else:
+        assert not calls
+
+
 def test_api_withholds_invalid_citations_and_reports_unavailable_index(client, monkeypatch):
     from nimbus_api.dense import DenseUnavailable
     from nimbus_api.llm import ChatLLM, FakeLLM

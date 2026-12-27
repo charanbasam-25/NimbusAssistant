@@ -13,7 +13,7 @@ import yaml
 from nimbus_api.agent import graph
 from nimbus_api.agent.router import PROMPTS, ROUTER_RESPONSE_FORMAT
 from nimbus_api.config import database_url, load_tenant_config
-from nimbus_api.main import check_query
+from nimbus_api.main import answer_passages, check_query, checked_answer
 from nimbus_api.rate_limit import get_rate_store
 from router_eval import RouterMeter, contains, prompt_metadata, rewrite_accuracy, rewrite_checks
 from run_retrieval_v2 import ROOT, WIX, top_k_documents, wix_coverage, wix_search
@@ -108,7 +108,7 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
     context = graph.AnswerContext(
         raw_query=message, claims=claims, connection=db, llm=model, router_llm=router,
         validate_query=check_query, resolve_config=lambda tenant: settings,
-        retrieve=lambda *args: [], generate=lambda *args: {}, ticket_owner=owner, ticket_store=store,
+        retrieve=answer_passages, generate=checked_answer, ticket_owner=owner, ticket_store=store,
         guest_tenant="wix", continue_after_known_issue=continue_issue,
     )
     started = monotonic()
@@ -143,7 +143,8 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
         "intent": intent, "needs_clarification": intent == "needs_clarification",
         "standalone_query": query, "status": state["status"], "reply": result.get("answer", result.get("reply", "")),
         "reason": result.get("reason"), "research_steps": research.get("steps"),
-        "tool_calls": research.get("tool_calls"),
+        "tool_calls": research.get("tool_calls"), "answer_path": research.get("answer_path"),
+        "fallback": research.get("fallback", False),
         "latency": latency, "tokens": sum(meter.tokens for meter in meters), **usage,
         "cost": token_cost(usage, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT), "article_ids": ids,
         "has_thread": bool(thread), "history_empty": router.history_empty, "refused": refused,

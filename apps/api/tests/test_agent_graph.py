@@ -95,15 +95,17 @@ def test_gate_blocks_invalid_input_before_retrieval():
     assert error.value.status_code == 422
 
 
-def test_agentic_flag_fails_closed_until_router_is_implemented(monkeypatch):
-    monkeypatch.setenv("MODE", "agentic")
-    with pytest.raises(HTTPException) as error:
-        main.require_direct_mode()
-    assert error.value.status_code == 503
-    monkeypatch.setenv("MODE", "unexpected")
-    with pytest.raises(HTTPException) as error:
-        main.require_direct_mode()
-    assert error.value.status_code == 503
+@pytest.mark.parametrize("override,cloud,wix", [
+    (None, "direct", "cascade"), ("direct", "direct", "direct"),
+    ("cascade", "cascade", "cascade"), ("agentic", "cascade", "cascade"),
+])
+def test_flow_defaults_and_overrides(monkeypatch, override, cloud, wix):
+    if override is None:
+        monkeypatch.delenv("MODE", raising=False)
+    else:
+        monkeypatch.setenv("MODE", override)
+    assert main.answer_mode(load_tenant_config("nimbus-cloud")) == cloud
+    assert main.answer_mode(load_tenant_config("wix")) == wix
 
 
 def test_postgres_checkpointer_sets_up_before_use(monkeypatch):
@@ -136,7 +138,7 @@ def _agent_context(claims=None, llm=None):
         raw_query="How do I do this?", claims=claims, connection="request-db",
         llm=llm or FakeLLM("unused"), validate_query=main.check_query,
         resolve_config=lambda tenant: load_tenant_config(tenant),
-        retrieve=lambda *args: [], generate=lambda *args: {},
+        retrieve=lambda *args: [], generate=lambda *args: {"status": "abstained"},
     )
 
 
@@ -408,7 +410,8 @@ def test_agentic_clarification_returns_question(monkeypatch):
     assert result["intent"] == "needs_clarification"
 
 
-def test_agentic_research_result_and_gate_scope(monkeypatch):
+@pytest.mark.parametrize("status", ["abstained", "withheld"])
+def test_agentic_research_result_and_gate_scope(monkeypatch, status):
     claims = {"region": "R2", "tenant_id": "nimbus-cloud"}
     observed = []
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
@@ -419,10 +422,40 @@ def test_agentic_research_result_and_gate_scope(monkeypatch):
         return {"status": "answered", "answer": "Evidence answer", "sources": [], "answer_found": True, "reason": None}
 
     monkeypatch.setattr(graph, "run_research", research)
-    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context(claims))
+    context = replace(_agent_context(claims), generate=lambda *args: {"status": status})
+    result = graph.AGENTIC_GRAPH.invoke({}, context=context)
     assert result["result"]["answer"] == "Evidence answer"
+    assert result["result"]["fallback"] is True
+    assert result["result"]["answer_path"] == "research"
     assert result["status"] == "answered"
     assert observed == [("router query", "request-db", "nimbus-cloud", "R2")]
+
+
+@pytest.mark.parametrize("intent", ["how_to", "troubleshoot"])
+def test_agentic_direct_uses_rewritten_query_and_tenant_settings(monkeypatch, intent):
+    monkeypatch.setattr(graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
+    context = _agent_context({"region": "R2", "tenant_id": "wix"})
+    query = "How do I publish my website?"
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
+        needs_clarification=False, intent=intent, standalone_query=query,
+    ))
+
+    def retrieve(db, text, persona, tenant, config):
+        assert (db, text, persona, tenant) == ("request-db", query, "R2", "wix")
+        assert config == load_tenant_config("wix")
+        return [HIT]
+
+    def generate(llm, text, hits, persona, prompt, max_tokens):
+        assert (llm, text, hits, persona) == (context.llm, query, [HIT], "R2")
+        assert (prompt, max_tokens) == ("grounded-public", 768)
+        return {"status": "answered", "answer": "Direct answer [1]."}
+
+    context = replace(context, retrieve=retrieve, generate=generate)
+    state = graph.AGENTIC_GRAPH.invoke({}, context=context)
+    assert state["result"]["answer_path"] == "direct"
+    assert state["result"]["fallback"] is False
+    assert state["status"] == "answered"
+    assert "research_summary" not in state
 
 
 @pytest.mark.parametrize("status,answer", [("withheld", ""), ("withheld", "unsafe"), ("answered", "  ")])
@@ -444,6 +477,9 @@ def test_agentic_troubleshoot_reaches_research(monkeypatch):
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "", "sources": [], "answer_found": False, "reason": None})
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "abstained"
+    assert result["result"]["fallback"] is True
+    assert "open a ticket?" in result["result"]["answer"]
+    assert result["research_summary"]["result"]["answer"] == ""
 
 
 def test_agentic_clarification_none_uses_default(monkeypatch):
@@ -475,12 +511,21 @@ def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
     assert result["result"]["answer"] == "I can’t complete that request right now."
 
 
-def test_agentic_research_exception_fails_closed(monkeypatch):
+@pytest.mark.parametrize("stage", ["retrieve", "generate", "research"])
+def test_agentic_research_exception_fails_closed(monkeypatch, stage):
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="q"))
-    monkeypatch.setattr(graph, "run_research", lambda *args: (_ for _ in ()).throw(RuntimeError("sensitive")))
-    result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
+    def fail(*args):
+        raise RuntimeError("sensitive")
+
+    context = _agent_context()
+    if stage == "research":
+        monkeypatch.setattr(graph, "run_research", fail)
+    else:
+        context = replace(context, **{stage: fail})
+    result = graph.AGENTIC_GRAPH.invoke({}, context=context)
     assert result["status"] == "withheld"
+    assert result["result"]["fallback"] == (stage == "research")
     assert result["result"]["answer"] == "I can’t complete that request right now."
 
 

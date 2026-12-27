@@ -1,4 +1,5 @@
 product_name: Nimbus Cloud
+answer_flow: direct
 retrieval:
   search_mode: keyword
   answer_mode: dense

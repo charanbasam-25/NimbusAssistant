@@ -208,7 +208,7 @@ def _graph_args(ctx, llm, intent, monkeypatch):
         claims={"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id},
         connection=ctx.connection, llm=llm, validate_query=lambda query: None,
         resolve_config=lambda tenant: load_tenant_config(tenant).model_copy(update={"ticket_mode": "agent"}),
-        retrieve=lambda *a: [], generate=lambda *a: {},
+        retrieve=lambda *a: [], generate=lambda *a: {"status": "abstained"},
         ticket_owner=owner, ticket_store=ctx.store,
     )
     return context, {"configurable": {"thread_id": ctx.thread_id}}
