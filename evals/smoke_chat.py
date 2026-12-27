@@ -68,6 +68,15 @@ def exercise(client, transcript):
     ticket = request(client, transcript, "Ticket", CHAT, {
         "message": "Please open a ticket: my domain still shows the old site after two days",
     })
+    ticket_thread = ticket["thread_id"]
+    for attempt in range(1, 3):
+        if ticket["status"] != "needs_info":
+            break
+        ticket = request(client, transcript, f"Ticket follow-up {attempt}", CHAT, {
+            "message": "The domain is bakerylane-shop.com", "thread_id": ticket_thread,
+        })
+        if ticket["thread_id"] != ticket_thread:
+            raise RuntimeError("Ticket follow-up changed threads")
     card = ticket.get("pending") or {}
     if card.get("kind") != "approval":
         raise RuntimeError("Missing approval card")
