@@ -1,0 +1,35 @@
+{
+  "model": "gpt-4.1-mini-2025-04-14",
+  "conversations": 30,
+  "turns": 61,
+  "pass_rate": 0.3,
+  "by_kind": {
+    "answer_to_ticket": 0.0,
+    "clarify": 0.5,
+    "follow_up": 0.0,
+    "follow_up_3": 0.0,
+    "guest": 0.5,
+    "privacy": 0.5,
+    "switch": 1.0
+  },
+  "intent_accuracy": 0.7192982456140351,
+  "rewrite_check_accuracy": 0.38461538461538464,
+  "gold@5_turns_2_plus": 0.64,
+  "clarification_detection": 1.0,
+  "privacy_checks": {
+    "checkpoint_none": 0.0,
+    "second_turn_refused": 1.0,
+    "reply_none": 1.0,
+    "no_thread": 1.0,
+    "second_turn_history_empty": 1.0
+  },
+  "writes": 0,
+  "p50_latency": 6.156254708999768,
+  "p95_latency": 9.492728583005373,
+  "mean_cost": 0.001572288524590164,
+  "turns_with_cost": 61,
+  "base_url_host": "api.openai.com",
+  "allow_hosted": true,
+  "no_memory": true,
+  "task_sha256": "d6e39e06261603495cf3254fa6be71156ae3001c209e43d8a48756722b610fa3"
+}
