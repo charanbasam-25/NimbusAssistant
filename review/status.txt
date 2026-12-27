@@ -1,3 +1,11 @@
-# 2026-12-27T12:12:56Z at 598e653
+# 2026-12-27T12:22:46Z at c61d9a6
+ M apps/api/src/nimbus_api/agent/graph.py
+ M apps/api/src/nimbus_api/ticket_assist.py
+ M apps/api/tests/test_agent_graph.py
  M review/status.txt
+?? apps/api/src/nimbus_api/agent/policy.py
+?? apps/api/tests/test_ticket_policy.py
+?? evals/datasets/wix/policy/
+?? evals/reports/m4-3-policy-dev/
+?? evals/run_policy_rules.py
 ?? review/codex-reply.txt
