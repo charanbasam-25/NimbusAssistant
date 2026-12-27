@@ -53,6 +53,16 @@ def request(client, transcript, label, path, payload=None):
     return data
 
 
+def ticket_reply(question):
+    text = " ".join(question.casefold().split()).rstrip("?")
+    if "domain name" in text:
+        return "The domain is bakerylane-shop.com"
+    prompt, _, options = text.partition(":")
+    if prompt == "which fits best" and "connect" in {option.strip() for option in options.split(",")}:
+        return "connect"
+    return None
+
+
 def exercise(client, transcript):
     first = request(client, transcript, "Domain", CHAT, {
         "message": "How do I connect a domain I bought elsewhere to my Wix site?",
@@ -69,11 +79,16 @@ def exercise(client, transcript):
         "message": "Please open a ticket: my domain still shows the old site after two days",
     })
     ticket_thread = ticket["thread_id"]
-    for attempt in range(1, 3):
+    for attempt in range(1, 4):
         if ticket["status"] != "needs_info":
             break
+        question = ticket["answer"]
+        reply = ticket_reply(question)
+        if reply is None:
+            transcript.append(f"- Unrecognized ticket question | {excerpt(question)}")
+            raise RuntimeError("Unrecognized ticket question")
         ticket = request(client, transcript, f"Ticket follow-up {attempt}", CHAT, {
-            "message": "The domain is bakerylane-shop.com", "thread_id": ticket_thread,
+            "message": reply, "thread_id": ticket_thread,
         })
         if ticket["thread_id"] != ticket_thread:
             raise RuntimeError("Ticket follow-up changed threads")
