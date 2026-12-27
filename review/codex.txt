@@ -1,10 +1,18 @@
-# 2026-12-27T11:24:20Z at 44a23a0
-Wix uses router v2 and Nimbus Cloud uses v1. Ticket history keeps the masked message passed to the handler, preserving the rewritten details on continuation. The raw input checks for secrets and verification codes remain in place.
+# 2026-12-27T11:31:01Z at 3bd8dc7
+Added the optional `retrieval.known_issue_min_similarity` setting (0–1). When set, `check_known_issues` ranks only accessible, unflagged known-issue chunks for the tenant by raw cosine similarity. It shows up to two articles whose best chunk meets the threshold. Unset tenants retain the existing search behavior.
 
-The requested commits already exist on codex/nimbus-v2. The local origin/codex/nimbus-v2 tracking ref matches HEAD. Commit 8145e86 contains the code and tests. Commit 3d68bb9 contains both reports.
+Local WixQA calibration selected **0.72**, the lowest threshold reaching 90% dev precision. Test precision was **91.4%** (32/35) and recall was **100%** (32/32). Three of 200 negatives showed an issue. The threshold remains unset in tenant configs.
 
-Reran the changed test files. 59 passed, 1 integration test deselected by pytest's default filter.
+The sweep and ten highest-scoring negatives are in `evals/reports/known-issue-calibration/summary.json` and `README.md`.
 
-The saved hybrid regression passed 56/60 with zero unapproved writes, matching the previous run and the same four failures (WT-17, WT-18, WT-30, WT-60). The v2 answer-to-ticket check passed 2/2 with zero writes. MT-25 kept cedar.example and MT-26 kept Premium. MT-25's initial research response was withheld after exceeding the 12,000-token budget, but the ticket checks passed.
+Changed tests passed (20 passed, one existing integration test deselected).
 
-The two saved reports total about $0.0415. I used the existing results and made no new hosted calls, commits or pushes.
+```sh
+uv run --locked --project apps/api pytest apps/api/tests/test_agent_tools.py evals/test_calibrate_known_issues.py -q -x 2>&1 | tail -15
+```
+
+Calibration command
+
+```sh
+uv run --locked --project apps/api python evals/calibrate_known_issues.py
+```
