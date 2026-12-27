@@ -85,6 +85,11 @@ ISSUE_PRIORITY = re.compile(
     r"(?:\s+(?:issue|problem|dispute|failure))?\s+first\b",
     re.IGNORECASE,
 )
+_CHANGE_TARGET = (
+    r"(?:sites?|websites?|homepages?|pages?|content|blogs?|posts?|articles?|"
+    r"stores?|products?|listings?|passwords?|(?:account |contact |login )?e-?mail(?: address)?)"
+)
+_CHANGE = r"(?:changed|edited|updated|added|removed|deleted|published|wrote|switched|reset)"
 TAKEOVER = re.compile(
     r"\b(?:someone|an intruder|another person)\s+(?:may have |has )?"
     r"(?:took over|taken over|accessed|compromised|hijacked)\s+(?:my|our) account\b"
@@ -95,7 +100,22 @@ TAKEOVER = re.compile(
     r"\bsuspect (?:an intruder|someone else)\b"
     r"|\b(?:(?:account|profile) changes?|changes? to (?:my|our) (?:account|profile))"
     r"\s+(?:(?:that|which)\s+)?(?:i|we)\s+(?:did not|didn['’]t|never)\s+"
-    r"(?:make|authorize|approve|request)\b",
+    r"(?:make|authorize|approve|request)\b"
+    rf"|\b(?:someone(?: else)?|another person|a stranger|an intruder|an unknown (?:user|person))\s+"
+    rf"(?:has )?{_CHANGE}\b[^.!?;]{{0,45}}\b(?:my|our)\b[^.!?;]{{0,30}}\b{_CHANGE_TARGET}\b"
+    rf"|\b{_CHANGE_TARGET}\b[^.!?;]{{0,45}}\b{_CHANGE}\s+"
+    r"(?:by (?:someone else|a stranger|an unknown (?:user|person))|"
+    r"without (?:my|our) (?:consent|permission|approval|knowledge))\b"
+    rf"|\b{_CHANGE_TARGET}\b[^!?;]{{0,100}}\b(?:"
+    r"wasn['’]t (?:me|us)|was not (?:me|us)|(?:"
+    r"(?:nobody|no one)(?: (?:on|in|from) (?:my|our|the) team)?|none of us|"
+    r"(?:i|we) (?:didn['’]t|did not|never))\s+"
+    r"(?:make|made|write|wrote|add|added|change|changed|edit|edited|publish|published|"
+    r"update|updated|delete|deleted|remove|removed|reset|authorize|approve))\b"
+    r"|\b(?:account |login |contact )?e-?mail(?: address)?\s+(?:was |has been )?"
+    r"(?:changed|switched|updated|replaced) to (?:an? )?(?:"
+    r"(?:unknown|unfamiliar) (?:address|e-?mail)\b|"
+    r"(?:address|e-?mail|\[EMAIL\]) (?:i|we) (?:don['’]t|do not) (?:know|recognize|recognise)\b)",
     re.IGNORECASE,
 )
 NON_INCIDENT = re.compile(

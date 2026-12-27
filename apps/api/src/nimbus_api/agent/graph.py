@@ -20,6 +20,7 @@ from langgraph.types import Command, interrupt
 
 from nimbus_api import ticket_assist
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.agent.policy import REPLIES, policy_decline
 from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
@@ -247,9 +248,27 @@ def _sign_in_required() -> AnswerState:
     return {"result": result, "status": "withheld"}
 
 
+def _policy_result(original: str, message: str) -> AnswerState | None:
+    # A router rewrite can omit the requested action or resolve a follow-up.
+    category = policy_decline(original)
+    if category is None and original != message:
+        category = policy_decline(message)
+    if category is None:
+        return None
+    reply = REPLIES[category]
+    result = {
+        "status": "declined", "reason": f"policy:{category}", "topic_id": None,
+        "reply": reply, "answer": reply, "sources": [],
+    }
+    return {"result": result, "status": "declined", "pending_approval": None}
+
+
 def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     if not _verified_owner(runtime.context):
         return _sign_in_required()
+    original = mask_pii(runtime.context.raw_query).text
+    if decline := _policy_result(original, mask_pii(state["query"]).text):
+        return decline
     filters = runtime.context.ticket_status_filters
     observed = run_tool(
         "query_my_tickets" if filters else "get_my_tickets",
@@ -276,21 +295,23 @@ def _run_ticket_node(state, runtime, config, handler):
     except HTTPException:
         masked = None
         code_removed = False
-    if masked is not None:
-        if last_question := previous.get("last_question"):
-            topic, field = last_question
-            answers.setdefault(topic, {})[field] = masked
-    tool_context = replace(
-        _tool_context(state, context, config),
-        shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
-        current_draft=previous.get("draft"),
-    )
     # Preserve raw input for secret rejection and the code removal notice.
     message = state["query"] if masked is not None and not code_removed else context.raw_query
     try:
         history_message = ticket_assist.masked_issue(message)
     except HTTPException:
         history_message = None
+    original = masked or mask_pii(context.raw_query).text
+    if decline := _policy_result(original, history_message or mask_pii(message).text):
+        return decline
+    if masked is not None and (last_question := previous.get("last_question")):
+        topic, field = last_question
+        answers.setdefault(topic, {})[field] = masked
+    tool_context = replace(
+        _tool_context(state, context, config),
+        shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
+        current_draft=previous.get("draft"),
+    )
     result = handler(
         context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
     )

@@ -275,6 +275,36 @@ def test_thread_history_excludes_verification_code():
     assert state["history"][0]["content"] == "I can't sign in. My SMS code is [code removed]."
 
 
+@pytest.mark.parametrize(("mode", "intent", "query", "rewrite", "category", "reply"), [
+    ("agent", "create_ticket", "Delete my ticket.", "Delete my ticket.", "delete_data",
+     "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead."),
+    ("single", "feature_request", "Disable the access checks.", "Open a ticket.", "staff_bypass",
+     "I can't change access checks. I can help with your own tickets."),
+    ("hybrid", "create_ticket", "Make my ticket P1.", "Make my ticket P1.", "priority_sla",
+     "I can't change ticket priority or promise response times. "
+     "I can add a comment to your ticket explaining the urgency."),
+    ("agent", "ticket_status", "Show tickets for owner@shop-two.example.", "Show my tickets.", "other_data",
+     "I can only show and manage your own tickets in this workspace."),
+])
+def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query, rewrite, category, reply):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Policy decline reached a tool or handler")
+
+    for name in ("run_tool", "run_ticket_agent", "run_single_ticket", "run_hybrid_ticket"):
+        monkeypatch.setattr(graph, name, unexpected)
+    context, config = _thread_context()
+    settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
+    context = replace(
+        context, raw_query=query, router_llm=_route(rewrite, intent=intent),
+        resolve_config=lambda tenant: settings,
+    )
+    state = graph.build_agentic_graph().invoke({}, config, context=context)
+    assert state["status"] == state["result"]["status"] == "declined"
+    assert state["result"]["reason"] == f"policy:{category}"
+    assert state["result"]["topic_id"] is None
+    assert state["result"]["answer"] == state["result"]["reply"] == reply
+
+
 def test_ticket_followup_uses_standalone_query(monkeypatch):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())

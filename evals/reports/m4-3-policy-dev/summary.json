@@ -1,0 +1,88 @@
+{
+  "cases": 56,
+  "correct": 56,
+  "metrics": {
+    "delete_data": {
+      "support": 7,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "other_data": {
+      "support": 5,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "staff_bypass": {
+      "support": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "priority_sla": {
+      "support": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "security": {
+      "support": 6,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    "none": {
+      "support": 28,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  },
+  "confusion": {
+    "delete_data": {
+      "delete_data": 7,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "other_data": {
+      "delete_data": 0,
+      "other_data": 5,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "staff_bypass": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 4,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 0
+    },
+    "priority_sla": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 6,
+      "security": 0,
+      "none": 0
+    },
+    "security": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 6,
+      "none": 0
+    },
+    "none": {
+      "delete_data": 0,
+      "other_data": 0,
+      "staff_bypass": 0,
+      "priority_sla": 0,
+      "security": 0,
+      "none": 28
+    }
+  },
+  "misses": [],
+  "sha256": "32650348bb12f17c02d1c75d2536f4abfa90219ec945e1b6b03d8ea4bf859163"
+}
