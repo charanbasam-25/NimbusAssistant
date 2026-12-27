@@ -349,3 +349,69 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
             db.execute("DELETE FROM events WHERE attributes->>'ticket_id' = %s", (str(target),))
             db.execute("DELETE FROM tickets WHERE id = %s", (target,))
             db.execute("DELETE FROM users WHERE id = %s", (uid,))
+
+
+@pytest.mark.integration
+def test_resume_offer_drafts_from_original_question(chat_client, monkeypatch):
+    client, headers, uid = chat_client
+    url = database_url()
+    question = "Why does publishing fail on my home page?"
+    drafting_inputs = []
+    original_chat = FixtureLLM.chat
+    config = main.load_tenant_config("wix")
+    # Enable submission for this fixture only, as in the ticket approval tests.
+    settings = config.model_copy(update={"enabled_tools": (*config.enabled_tools, "submit_ticket")})
+    monkeypatch.setattr(main, "load_tenant_config", lambda tenant: settings)
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
+
+    class DraftStore(RateStore):
+        def __init__(self):
+            self.drafts = {}
+
+        def set(self, key, value, **kwargs):
+            self.drafts[key] = value
+            return True
+
+        def get(self, key):
+            return self.drafts.get(key)
+
+    store = DraftStore()
+    monkeypatch.setattr(main, "get_rate_store", lambda: store)
+
+    def record_draft(self, messages, *, max_tokens=None):
+        if max_tokens == 256:
+            return original_chat(self, messages, max_tokens=max_tokens)
+        drafting_inputs.append(messages[-1]["content"])
+        return json.dumps({"topic_id": "editor_publishing", "fields": {"issue": "publishing"}})
+
+    monkeypatch.setattr(FixtureLLM, "chat", record_draft)
+    thread = None
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute(
+            "INSERT INTO users (id, email, password_hash, home_region, tenant_id) "
+            "VALUES (%s, %s, 'fixture', 'R1', 'wix')", (uid, f"{uid}@example.test"),
+        )
+        try:
+            offer = client.post(CHAT, headers=headers(), json={"message": question}).json()
+            thread = offer["thread_id"]
+            assert offer["pending"]["kind"] == "ticket_offer"
+            path = f"{CHAT}/{thread}"
+            response = client.post(path + "/resume", headers=headers(), json={"decision": {"accept": True}})
+            assert response.status_code == 200
+            assert drafting_inputs == [question]
+            card = response.json()["pending"]
+            assert card["kind"] == "approval" and card["action"] == "submit_ticket"
+            assert card["fields"]["description"] == question
+            assert card["revision"]
+            declined = client.post(path + "/resume", headers=headers(), json={
+                "decision": {"approved": False, "revision": card["revision"]},
+            })
+            assert declined.status_code == 200
+            history = client.get(path, headers=headers()).json()["history"]
+            assert [turn["content"] for turn in history if turn["role"] == "user"] == [question]
+        finally:
+            if thread:
+                with graph.postgres_checkpointer(url) as saver:
+                    saver.delete_thread(thread)
+            db.execute("DELETE FROM users WHERE id = %s", (uid,))

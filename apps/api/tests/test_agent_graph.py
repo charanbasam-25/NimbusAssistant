@@ -307,6 +307,44 @@ def test_guest_has_no_history():
     assert router.payload["recent_turns"] == []
 
 
+@pytest.mark.parametrize("question,reason", [
+    ("I can't sign in. My SMS code is 123456.", None),
+    ("Delete my ticket.", "policy:delete_data"),
+])
+def test_ticket_offer_resume_checks_saved_original(monkeypatch, question, reason):
+    context, config = _thread_context()
+    received = []
+
+    def ticket(llm, message, tools, summary):
+        received.append((message, summary))
+        return {"status": "needs_info", "answer": "Which site?"}
+
+    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": ""})
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver(), ticket_handler=ticket)
+    initial = compiled.invoke({}, config, context=replace(
+        context, raw_query=question, router_llm=_route(question),
+    ))
+    assert initial["__interrupt__"]
+    resumed = compiled.invoke(Command(resume=True), config, context=replace(context, raw_query=""))
+    if reason:
+        assert resumed["result"]["reason"] == reason
+        assert not received
+    else:
+        assert received == [("I can't sign in. My SMS code is [code removed].", initial["research_summary"])]
+        assert "123456" not in str(resumed["history"])
+    assert all(entry["content"] for entry in resumed["history"])
+
+
+def test_ticket_resume_without_turn_query_uses_saved_query():
+    context, config = _thread_context()
+    runtime = SimpleNamespace(context=replace(context, raw_query=""))
+    state = {"tenant_id": "wix", "persona": "R1", "query": "The editor freezes."}
+    result = graph._run_ticket_node(
+        state, runtime, config, lambda llm, message, *args: {"status": "needs_info", "answer": message},
+    )
+    assert result["result"]["answer"] == state["query"]
+
+
 def test_thread_history_excludes_verification_code():
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())

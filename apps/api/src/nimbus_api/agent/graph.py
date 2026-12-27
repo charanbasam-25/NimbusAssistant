@@ -362,18 +362,25 @@ def _run_ticket_node(state, runtime, config, handler):
     answers = {topic: fields.copy() for topic, fields in previous.get("answers", {}).items()}
     counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
     history = previous.get("history", [])
+    raw_query = context.raw_query or state.get("turn_query") or state["query"]
+    # The gate stores this marker when the original input failed the secret check.
+    if not context.raw_query and raw_query == "[SECRET]":
+        reply = "Please remove passwords, card numbers or keys and try again."
+        return _fixed_reply(reply, "declined")(state, runtime)
     try:
-        masked, code_removed = ticket_assist.masked_issue_with_notice(context.raw_query)
+        masked, code_removed = ticket_assist.masked_issue_with_notice(raw_query)
     except HTTPException:
         masked = None
         code_removed = False
     # Preserve raw input for secret rejection and the code removal notice.
-    message = state["query"] if masked is not None and not code_removed else context.raw_query
+    message = raw_query
+    if context.raw_query and masked is not None and not code_removed:
+        message = state["query"]
     try:
         history_message = ticket_assist.masked_issue(message)
     except HTTPException:
         history_message = None
-    original = masked or mask_pii(context.raw_query).text
+    original = masked or mask_pii(raw_query).text
     if decline := _policy_result(original, history_message or mask_pii(message).text):
         return decline
     if masked is not None and (last_question := previous.get("last_question")):
