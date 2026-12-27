@@ -1,10 +1,25 @@
-# 2026-12-27T09:12:28Z at dbc447b
-The agentic graph now returns a safe reply for withheld or empty research answers and preserves the reason. Unverified users receive the sign-in message before any ticket tool runs.
+# 2026-12-27T10:20:45Z at a14e443
+M4.2 adds the supplied router v2 prompt and locked Wix development set. Ten conversations are in the examples split and 26 are in tune. Tenant configs and the agentic graph select the prompt through prompts.router, which defaults to v1.
 
-Research retries a truncated completion once at 900 tokens. A failed retry returns withheld with reason "truncated". The existing budgets still apply.
+The router-only replay carries earlier user turns and any clarification questions forward. It scores labelled turns and reports accuracy by kind and split, latency, and cost. All three runners record the prompt version and file SHA-256. The Wix manual runner requires explicit opt-in for hosted endpoints.
 
-The multi-turn runner records result reasons, research steps and tool call counts. A known issue triggers "Yes, please open a ticket." within the two extra turns allowed for ticket follow-ups.
+A non-truncation error during the 900-token research retry now reports "model unavailable". A second truncated completion still reports "truncated".
 
-The runner defaults to the locked v1.1 fixture. MT-29 now uses jane.doe@gmail.com for the masking check. Use --fixture to select another locked fixture. The v1 files are unchanged.
+The seven changed test files passed with 144 tests. Pytest's default filter deselected one integration test. No hosted calls were made. The A/B measurements are pending.
 
-Changed test files only. 79 passed, 1 integration test deselected by pytest's default filter. No hosted calls or commit.
+Run the following commands from the repository root with the model credentials set in the environment. The manual replay uses ROUTER_API_KEY, falling back to LLM_API_KEY or OPENAI_API_KEY.
+
+Dev tune, router v1
+PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_router_dev.py --prompt v1 --split tune --allow-hosted --out evals/reports/m4-2-router-dev-tune-v1
+
+Dev tune, router v2
+PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_router_dev.py --prompt v2 --split tune --allow-hosted --out evals/reports/m4-2-router-dev-tune-v2
+
+Multiturn v1.1, router v2
+PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_multiturn.py --fixture evals/fixtures/wix-multiturn-v1.1.yaml --router-prompt v2 --allow-hosted --out evals/reports/m4-2-multiturn-v1.1-router-v2
+
+Manual-30, router v1
+PYTHONPATH=apps/api/src:evals ROUTER_API_KEY="${ROUTER_API_KEY:-${LLM_API_KEY:-${OPENAI_API_KEY:-}}}" uv run --locked --project apps/api python evals/run_wix_router.py --cohort manual --model gpt-4.1-mini-2025-04-14 --model-id gpt-4.1-mini-2025-04-14 --base-url https://api.openai.com/v1 --allow-hosted --router-prompt v1 --output-dir evals/reports/m4-2-router-manual-30-v1
+
+Manual-30, router v2
+PYTHONPATH=apps/api/src:evals ROUTER_API_KEY="${ROUTER_API_KEY:-${LLM_API_KEY:-${OPENAI_API_KEY:-}}}" uv run --locked --project apps/api python evals/run_wix_router.py --cohort manual --model gpt-4.1-mini-2025-04-14 --model-id gpt-4.1-mini-2025-04-14 --base-url https://api.openai.com/v1 --allow-hosted --router-prompt v2 --output-dir evals/reports/m4-2-router-manual-30-v2
