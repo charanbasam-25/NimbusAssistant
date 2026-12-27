@@ -68,6 +68,7 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
     metadata: dict[str, dict[str, str]] = {}
     retrieved_text: dict[str, list[str]] = {}
     token_total = 0
+    steps = tool_calls = 0
     started = time.monotonic()
     corrected = False
     tools = [*TOOL_SPECS, FINISH_SPEC]
@@ -98,31 +99,42 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                         sorted(evidence_ids), [metadata[item] for item in sorted(evidence_ids) if item in metadata],
                         [item["id"] for item in sources or [] if item.get("id")])
         value["quotes_verified"] = quotes_verified
+        value.update(steps=steps, tool_calls=tool_calls)
         return value
 
     for _ in range(MAX_STEPS - 1):
-        if time.monotonic() - started >= MAX_SECONDS:
-            return output("withheld", reason="30 second wall time budget exceeded")
-        try:
-            method = llm.chat_with_tools
-            parameters = inspect.signature(method).parameters
-            kwargs = {"max_tokens": 400, "tool_choice": "required"}
-            if "temperature" in parameters:
-                kwargs["temperature"] = 0
-            if "timeout" in parameters:
-                kwargs["timeout"] = 15
-            elif hasattr(llm, "timeout"):
-                llm.timeout = 15
-            turn = method(messages, tools, **kwargs)
-        except (ChatServiceError, TimeoutError, OSError):
-            return output("withheld", reason="model unavailable")
-        usage = getattr(llm, "usage", {}) or {}
-        if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
-            token_total += usage["total_tokens"]
+        for max_tokens in (400, 900):
+            if time.monotonic() - started >= MAX_SECONDS:
+                return output("withheld", reason="30 second wall time budget exceeded")
+            steps += 1
+            try:
+                method = llm.chat_with_tools
+                parameters = inspect.signature(method).parameters
+                kwargs = {"max_tokens": max_tokens, "tool_choice": "required"}
+                if "temperature" in parameters:
+                    kwargs["temperature"] = 0
+                if "timeout" in parameters:
+                    kwargs["timeout"] = 15
+                elif hasattr(llm, "timeout"):
+                    llm.timeout = 15
+                turn = method(messages, tools, **kwargs)
+                truncated = turn.finish_reason == "length"
+            except (ChatServiceError, TimeoutError, OSError) as error:
+                truncated = isinstance(error, ChatServiceError) and getattr(llm, "finish_reason", None) == "length"
+                if not truncated:
+                    return output("withheld", reason="truncated" if max_tokens == 900 else "model unavailable")
+            usage = getattr(llm, "usage", {}) or {}
+            if isinstance(usage, dict) and isinstance(usage.get("total_tokens"), int):
+                token_total += usage["total_tokens"]
+            else:
+                token_total += sum(len(str(message.get("content") or "")) for message in messages) // 4
+            if token_total > MAX_TOKENS:
+                return output("withheld", reason="12,000 token budget exceeded")
+            if not truncated:
+                break
         else:
-            token_total += sum(len(str(message.get("content") or "")) for message in messages) // 4
-        if token_total > MAX_TOKENS:
-            return output("withheld", reason="12,000 token budget exceeded")
+            return output("withheld", reason="truncated")
+        tool_calls += len(turn.tool_calls)
         messages.append(turn.assistant_message())
         rejected_finish = False
         finish_seen = False

@@ -183,6 +183,8 @@ def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> Ans
             summary = {"query": state["query"], "result": result}
             result = {**result, "answer": "I couldn't find a verified answer. Would you like to open a ticket?"}
             return {"result": result, "status": "abstained", "research_summary": summary}
+        if result["status"] == "withheld" or not (result.get("answer") or "").strip():
+            result = {**result, "status": "withheld", "answer": _agentic_error()["answer"], "answer_found": False}
         return {"result": result, "status": result["status"]}
     except Exception as error:
         logger.warning("Agent research failed: %s", type(error).__name__)
@@ -238,7 +240,15 @@ def _tool_context(state, context, config):
     )
 
 
+def _sign_in_required() -> AnswerState:
+    result = {**_agentic_error(), "answer": "Please sign in to open or check support tickets.",
+              "reason": "sign in required"}
+    return {"result": result, "status": "withheld"}
+
+
 def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    if not _verified_owner(runtime.context):
+        return _sign_in_required()
     filters = runtime.context.ticket_status_filters
     observed = run_tool(
         "query_my_tickets" if filters else "get_my_tickets",
@@ -253,6 +263,8 @@ def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: 
 
 def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
+    if not _verified_owner(context):
+        return _sign_in_required()
     previous = state.get("ticket_conversation", {})
     shown = list(previous.get("shown_issues", []))
     answers = {topic: fields.copy() for topic, fields in previous.get("answers", {}).items()}

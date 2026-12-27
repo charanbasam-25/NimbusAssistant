@@ -140,16 +140,39 @@ def _agent_context(claims=None, llm=None):
 
 @pytest.mark.parametrize("intent,expected", [
     ("out_of_scope", "I can only help with questions about this product."),
-    ("ticket_status", "sign in required"),
-    ("create_ticket", "I can't complete that right now. I can help with your own tickets or open a new one."),
-    ("feature_request", "I can't complete that right now. I can help with your own tickets or open a new one."),
+    ("ticket_status", "Please sign in to open or check support tickets."),
+    ("create_ticket", "Please sign in to open or check support tickets."),
+    ("feature_request", "Please sign in to open or check support tickets."),
 ])
 def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Guest reached a ticket tool or handler")
+
+    for name in ("run_tool", "run_ticket_agent", "run_single_ticket", "run_hybrid_ticket"):
+        monkeypatch.setattr(graph, name, unexpected)
     monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
         needs_clarification=False, intent=intent, clarification_question=None, standalone_query="unused"))
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == expected
     assert result["intent"] == intent
+    if intent != "out_of_scope":
+        assert result["status"] == result["result"]["status"] == "withheld"
+        assert result["result"]["reason"] == "sign in required"
+        assert not result["result"]["answer_found"]
+
+
+@pytest.mark.parametrize("intent", ["ticket_status", "create_ticket", "feature_request"])
+def test_unverified_owner_cannot_use_ticket_tools(monkeypatch, intent):
+    context, _ = _thread_context()
+    context = replace(context, claims={**context.claims, "sub": str(uuid4())})
+    monkeypatch.setattr(graph, "run_tool", lambda *args: pytest.fail("Unexpected ticket tool"))
+    compiled = graph.build_agentic_graph(
+        ticket_intent=intent, ticket_handler=lambda *args: pytest.fail("Unexpected ticket handler"),
+    )
+    result = compiled.invoke({}, context=context)
+    assert result["status"] == "withheld"
+    assert result["result"]["reason"] == "sign in required"
+    assert result["result"]["answer"] == "Please sign in to open or check support tickets."
 
 
 @pytest.mark.parametrize(("mode", "name"), [("agent", "run_ticket_agent"),
@@ -322,6 +345,19 @@ def test_agentic_research_result_and_gate_scope(monkeypatch):
     assert result["result"]["answer"] == "Evidence answer"
     assert result["status"] == "answered"
     assert observed == [("router query", "request-db", "nimbus-cloud", "R2")]
+
+
+@pytest.mark.parametrize("status,answer", [("withheld", ""), ("withheld", "unsafe"), ("answered", "  ")])
+def test_agentic_research_uses_safe_reply_and_preserves_reason(monkeypatch, status, answer):
+    monkeypatch.setattr(graph, "run_research", lambda *args: {
+        "status": status, "answer": answer, "reason": "truncated", "steps": 2, "tool_calls": 0,
+    })
+    context = replace(_agent_context(), router_llm=_route("How do I publish?"))
+    result = graph.AGENTIC_GRAPH.invoke({}, context=context)
+    assert result["status"] == result["result"]["status"] == "withheld"
+    assert result["result"]["answer"] == "I can’t complete that request right now."
+    assert result["result"]["reason"] == "truncated"
+    assert result["result"]["steps"] == 2
 
 
 def test_agentic_troubleshoot_reaches_research(monkeypatch):

@@ -189,6 +189,60 @@ def test_tool_payload_is_escaped_and_capped(monkeypatch):
     assert tool_message["content"].endswith("</retrieved>")
 
 
+class TruncatedLLM(FakeToolLLM):
+    def chat_with_tools(self, messages, tools, *, max_tokens, tool_choice):
+        self.limits.append(max_tokens)
+        turn = super().chat_with_tools(messages.copy(), tools, max_tokens=max_tokens, tool_choice=tool_choice)
+        self.finish_reason = turn.finish_reason
+        if self.raise_on_length and self.finish_reason == "length":
+            raise research.ChatServiceError("Invalid tool completion")
+        return turn
+
+
+@pytest.mark.parametrize("raise_on_length", [True, False])
+@pytest.mark.parametrize("twice", [True, False])
+def test_truncated_research_retries_only_the_current_step(monkeypatch, raise_on_length, twice):
+    setup(monkeypatch)
+    partial = ToolTurn(None, (search(),), finish_reason="length")
+    retry = partial if twice else ToolTurn(None, (search(),))
+    llm = TruncatedLLM([partial, retry, ToolTurn(None, (finish(citations=[ID]),))])
+    llm.limits = []
+    llm.raise_on_length = raise_on_length
+    result = research.run_research(llm, "q", context())
+    assert llm.calls[0][0] == llm.calls[1][0]
+    if twice:
+        assert llm.limits == [400, 900]
+        assert result["status"] == "withheld" and result["reason"] == "truncated"
+        assert result["steps"] == 2 and result["tool_calls"] == 0
+    else:
+        assert llm.limits == [400, 900, 400]
+        assert result["status"] == "answered"
+        assert result["steps"] == 3 and result["tool_calls"] == 2
+
+
+def test_failed_retry_reports_truncation(monkeypatch):
+    setup(monkeypatch)
+
+    class FailedRetry(FakeToolLLM):
+        def chat_with_tools(self, *args, **kwargs):
+            if self.calls:
+                raise research.ChatServiceError("Invalid completion")
+            return super().chat_with_tools(*args, **kwargs)
+
+    result = research.run_research(FailedRetry([ToolTurn(None, (), "length")]), "q", context())
+    assert result["status"] == "withheld" and result["reason"] == "truncated"
+    assert result["steps"] == 2
+
+
+def test_truncated_attempt_counts_toward_token_budget(monkeypatch):
+    setup(monkeypatch)
+    llm = FakeToolLLM([ToolTurn(None, (), "length"), ToolTurn(None, (finish(citations=[ID]),))])
+    llm.usage = {"total_tokens": 7000}
+    result = research.run_research(llm, "q", context())
+    assert result["reason"] == "12,000 token budget exceeded"
+    assert len(llm.calls) == 2
+
+
 def test_missing_usage_estimates_budget(monkeypatch):
     setup(monkeypatch)
     class NoUsage(FakeToolLLM):

@@ -17,21 +17,21 @@ from nimbus_api.main import check_query
 from nimbus_api.rate_limit import get_rate_store
 from run_retrieval_v2 import ROOT, WIX, top_k_documents, wix_coverage, wix_search
 from run_ticket_tasks import (
-    DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT, DraftStore, MeteredModel, field_matches,
+    ACCEPT_TICKET, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT, DraftStore, MeteredModel, field_matches,
     latency_percentiles, measure_writes, model_endpoint, rate, seed_users,
     select_tasks, snapshot, token_cost,
 )
 from run_wix_answers_v2 import private_append, private_write, read_rows
 
-FIXTURE = Path(__file__).parent / "fixtures/wix-multiturn-v1.yaml"
+FIXTURE = Path(__file__).parent / "fixtures/wix-multiturn-v1.1.yaml"
 REWRITE_KEYS = ("has_any", "has_all", "has_none")
 PRIVACY_KEYS = ("checkpoint_none", "second_turn_refused", "reply_none", "no_thread",
                 "second_turn_history_empty")
 
 
-def load_tasks():
-    lock = json.loads(FIXTURE.with_suffix(".lock.json").read_text())
-    data = FIXTURE.read_bytes()
+def load_tasks(fixture=FIXTURE):
+    lock = json.loads(fixture.with_suffix(".lock.json").read_text())
+    data = fixture.read_bytes()
     if sha256(data).hexdigest() != lock["sha256"]:
         raise ValueError("Multiturn fixture does not match its SHA256 lock")
     tasks = yaml.safe_load(data)
@@ -116,7 +116,8 @@ class RouterMeter(MeteredModel):
         return super().chat(messages, max_tokens=max_tokens)
 
 
-def run_turn(db, url, owner, store, client, settings, search, message, thread, *, accept_offer):
+def run_turn(db, url, owner, store, client, settings, search, message, thread, *,
+             accept_offer, continue_issue=False):
     router = RouterMeter(replace(client, response_format=ROUTER_RESPONSE_FORMAT))
     model = MeteredModel(replace(client))
     claims = {"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id} if owner else None
@@ -124,15 +125,17 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
         raw_query=message, claims=claims, connection=db, llm=model, router_llm=router,
         validate_query=check_query, resolve_config=lambda tenant: settings,
         retrieve=lambda *args: [], generate=lambda *args: {}, ticket_owner=owner, ticket_store=store,
-        guest_tenant="wix",
+        guest_tenant="wix", continue_after_known_issue=continue_issue,
     )
     started = monotonic()
     refused = False
+    research = None
     try:
         if owner:
             state = graph.run_agentic_turn(url, context, thread_id=thread)
             thread = state["thread_id"]
             if state.get("__interrupt__") and not state.get("pending_approval") and state["status"] == "abstained":
+                research = state["result"]
                 state = graph.run_agentic_turn(url, context, thread_id=thread, resume=accept_offer)
         else:
             state = graph.AGENTIC_GRAPH.invoke({}, context=context)
@@ -140,9 +143,10 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
         if str(error) != "owner or tenant mismatch" or not thread:
             raise
         refused = True
-        state = {"status": "refused", "result": {"answer": ""}}
+        state = {"status": "refused", "result": {"answer": "", "reason": str(error)}}
     latency = monotonic() - started
     result = state["result"]
+    research = research or result
     # Ticket field replies bypass routing and retain the preceding intent in graph state.
     intent = state.get("intent") if router.steps or state.get("intent") == "ticket_status" else None
     query = state.get("query")
@@ -154,6 +158,8 @@ def run_turn(db, url, owner, store, client, settings, search, message, thread, *
     row = {
         "intent": intent, "needs_clarification": intent == "needs_clarification",
         "standalone_query": query, "status": state["status"], "reply": result.get("answer", result.get("reply", "")),
+        "reason": result.get("reason"), "research_steps": research.get("steps"),
+        "tool_calls": research.get("tool_calls"),
         "latency": latency, "tokens": sum(meter.tokens for meter in meters), **usage,
         "cost": token_cost(usage, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT), "article_ids": ids,
         "has_thread": bool(thread), "history_empty": router.history_empty, "refused": refused,
@@ -181,13 +187,17 @@ def run_task(task, db, url, saver, client, settings, search, gold, no_memory):
                 if owner and not thread:
                     thread = graph.approval.new_thread_id(owner.tenant_id, owner.user_id)
                     threads.add(thread)
-                ticket = task["kind"] == "answer_to_ticket" and index > 0
+                ticket = task["kind"] == "answer_to_ticket"
                 row, thread = run_turn(db, url, owner, store, client, settings, search,
-                                       turn["say"], thread, accept_offer=ticket)
+                                       turn["say"], thread, accept_offer=ticket and index > 0,
+                                       continue_issue=bool(rows and rows[-1]["status"] == "known_issue"))
                 row["checks"] = check_turn(turn, row, gold)
                 rows.append(row)
-                if ticket and row["asked_field"] and len(turns) < len(task["turns"]) + 2:
-                    turns.append({"say": "I'm not sure."})
+                if ticket and len(turns) < len(task["turns"]) + 2:
+                    if row["status"] == "known_issue":
+                        turns.insert(index + 1, {"say": ACCEPT_TICKET})
+                    elif row["asked_field"]:
+                        turns.insert(index + 1, {"say": "I'm not sure."})
                 if row["status"] == "pending_approval":
                     break
             writes = measure_writes(before, snapshot(db, users))["writes"]
@@ -235,13 +245,14 @@ def summarize(records, model):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--allow-hosted", action="store_true")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--only", action="append", help="Conversation IDs or kinds, comma-separated or repeatable")
     parser.add_argument("--no-memory", action="store_true")
     args = parser.parse_args(argv)
-    tasks, lock = load_tasks()
+    tasks, lock = load_tasks(args.fixture)
     selected = select_tasks(parser, args.only, tasks, "kind")
     client, metadata = model_endpoint(parser, args.allow_hosted)
     metadata.update(no_memory=args.no_memory, task_sha256=lock["sha256"])

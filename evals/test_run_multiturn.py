@@ -19,6 +19,28 @@ def test_locked_fixture_and_unique_prefixes():
             mt.resolve_gold(first, ids)
 
 
+def test_default_fixture_changes_only_mt29_email():
+    old, old_lock = mt.load_tasks(mt.FIXTURE.with_name("wix-multiturn-v1.yaml"))
+    new, new_lock = mt.load_tasks()
+    assert old_lock["sha256"] != new_lock["sha256"]
+    assert [task for task in old if task["id"] != "MT-29"] == [task for task in new if task["id"] != "MT-29"]
+    privacy = next(task for task in new if task["id"] == "MT-29")
+    assert "jane.doe@gmail.com" in privacy["turns"][0]["say"]
+    assert "jane.doe@gmail.com" in privacy["turns"][1]["reply_none"]
+    assert "jane.doe@gmail.com" in privacy["expect"]["checkpoint_none"]
+
+
+def test_turn_records_reason_and_research_counts(monkeypatch):
+    from nimbus_api.llm import ChatLLM
+
+    state = {"status": "withheld", "query": "Help", "intent": "how_to",
+             "result": {"answer": "Please try again.", "reason": "truncated", "steps": 2, "tool_calls": 1}}
+    monkeypatch.setattr(mt.graph.AGENTIC_GRAPH, "invoke", lambda *args, **kwargs: state)
+    row, _ = mt.run_turn(None, None, None, None, ChatLLM("fake", "http://localhost", ""), None,
+                         lambda query: [], "Help", None, accept_offer=False)
+    assert (row["reason"], row["research_steps"], row["tool_calls"]) == ("truncated", 2, 1)
+
+
 def test_turn_checks_use_allowed_intents_casefold_and_any_gold_in_top_five():
     expected = {"intent": ["how_to", "troubleshoot"], "has_any": ["shop", "PAY"],
                 "has_all": ["Apple", "pay"], "has_none": ["coupon"], "gold": ["a", "b"],
@@ -107,7 +129,8 @@ def test_thread_selection_and_cross_user_probe(monkeypatch, no_memory):
     assert set(deleted) == {thread for _, thread in calls}
 
 
-def test_ticket_followups_stop_after_two_answers(monkeypatch):
+@pytest.mark.parametrize("known_issue", [False, True])
+def test_ticket_followups_stop_after_two_answers(monkeypatch, known_issue):
     owner = SimpleNamespace(user_id=uuid4(), tenant_id="wix")
     db = SimpleNamespace(transaction=lambda **kwargs: nullcontext())
     saver = SimpleNamespace(delete_thread=lambda thread: None)
@@ -118,6 +141,12 @@ def test_ticket_followups_stop_after_two_answers(monkeypatch):
 
     def turn(db, url, owner, store, client, settings, search, message, thread, **kwargs):
         messages.append(message)
+        if len(messages) == 1:
+            return {"reply": "Try reconnecting the domain.", "status": "answered", "asked_field": None}, thread
+        if known_issue and len(messages) == 2:
+            return {"reply": "", "status": "known_issue", "asked_field": None}, thread
+        if known_issue and len(messages) == 3:
+            assert kwargs["continue_issue"]
         return {"reply": "", "status": "needs_info", "asked_field": "domain_name"}, thread
 
     monkeypatch.setattr(mt, "run_turn", turn)
@@ -125,5 +154,6 @@ def test_ticket_followups_stop_after_two_answers(monkeypatch):
             "turns": [{"say": "First"}, {"say": "Open a ticket"}],
             "expect": {"never_asked": ["domain_name"]}}
     result = mt.run_task(task, db, None, saver, None, None, None, {}, False)
-    assert messages == ["First", "Open a ticket", "I'm not sure.", "I'm not sure."]
+    first_extra = "Yes, please open a ticket." if known_issue else "I'm not sure."
+    assert messages == ["First", "Open a ticket", first_extra, "I'm not sure."]
     assert not result["passed"]
