@@ -236,8 +236,9 @@ def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup
     state = compiled.invoke({}, config, context=replace(
         context, raw_query=followup, router_llm=router, retrieve=retrieve,
     ))
-    assert retrieved == [followup, combined]
-    assert state["result"]["speculative"] == "discarded"
+    assert retrieved == [combined]
+    assert state["result"]["speculative"] == "skipped"
+    assert state["result"]["wasted_answer_tokens"] == 0
     assert router.payload == {"current_query": followup, "recent_turns": [
         {"role": "user", "content": first}, {"role": "assistant", "content": answer},
     ]}
@@ -255,6 +256,7 @@ def test_thread_history_is_bounded_and_masked(monkeypatch):
         query = f"Help {index} for reader@example.test"
         router = _route(query)
         state = compiled.invoke({}, config, context=replace(context, raw_query=query, router_llm=router))
+        assert state["result"]["speculative"] == ("used" if index == 0 else "skipped")
     assert len(state["history"]) == 6
     assert [item["content"] for item in state["history"][::2]] == [
         mask_pii(f"Help {index} for reader@example.test").text for index in range(1, 4)
@@ -342,7 +344,7 @@ def test_ticket_followup_uses_standalone_query(monkeypatch):
     assert messages == [combined]
     assert state["history"][-2]["content"] == "On mobile."
     assert state["ticket_conversation"]["history"] == [combined]
-    assert state["result"]["speculative"] == "discarded"
+    assert state["result"]["speculative"] == "skipped"
     state = compiled.invoke({}, config, context=replace(
         context, raw_query="The checkout page.",
         retrieve=lambda *args: pytest.fail("pending ticket reached retrieval"),

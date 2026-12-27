@@ -186,6 +186,38 @@ def test_agentic_direct_uses_numbered_citations_and_passages(monkeypatch):
     assert summary["fallback_count"] == 0
 
 
+def test_used_speculation_counts_only_actual_calls_across_turns(monkeypatch):
+    from nimbus_api import main
+    from nimbus_api.llm import FakeLLM
+
+    class CountingFake(FakeLLM):
+        def __init__(self, reply, prompt, completion):
+            super().__init__(reply)
+            self.calls = []
+            self.tokens = {"prompt_tokens": prompt, "completion_tokens": completion}
+
+        def chat(self, messages, *, max_tokens=None):
+            self.calls.append(max_tokens)
+            self.usage = self.tokens.copy()
+            return self.reply
+
+    hit = {"chunk_id": "c", "source_path": "guide", "source_url": "url",
+           "heading": "Guide", "content": "Details", "score": 1.0}
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [hit])
+    router = CountingFake(json.dumps({"intent": "how_to", "standalone_query": "Question"}), 1279, 57)
+    answer = CountingFake("Details [1].", 2607, 262)
+    # The CLI reuses both clients, so the second turn starts with the first turn's usage.
+    for turn in (1, 2):
+        row = runner.execute_case(runner.Case(f"expert:{turn}", "Question", (), True), "agentic",
+                                  connection=object(), llm=answer, router_llm=router)
+        assert row["speculative"] == "used"
+        assert router.calls == [256] * turn and answer.calls == [768] * turn
+        assert (row["steps"], row["prompt_tokens"], row["completion_tokens"]) == (
+            2, router.tokens["prompt_tokens"] + answer.tokens["prompt_tokens"],
+            router.tokens["completion_tokens"] + answer.tokens["completion_tokens"],
+        )
+
+
 def test_discarded_answer_tokens_are_counted_without_leaking_passages(monkeypatch):
     from nimbus_api import main
     from nimbus_api.llm import FakeLLM

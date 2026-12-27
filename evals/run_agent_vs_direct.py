@@ -164,8 +164,9 @@ class UsageTracker:
             self.prompt_tokens += self.usage.get("prompt_tokens", 0)
             self.completion_tokens += self.usage.get("completion_tokens", 0)
 
-    def chat(self, *args, **kwargs):
-        return self._call(self.llm.chat, *args, **kwargs)
+    def chat(self, messages, *, max_tokens=None):
+        # Match ChatLLM so the router's keyword probe fails before metering starts.
+        return self._call(self.llm.chat, messages, max_tokens=max_tokens)
 
     def chat_with_tools(self, *args, **kwargs):
         return self._call(self.llm.chat_with_tools, *args, **kwargs)

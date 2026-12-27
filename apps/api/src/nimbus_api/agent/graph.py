@@ -208,7 +208,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         router = context.router_llm or context.llm
         options = {"history": history, "product_name": config.product_name, "version": config.prompts.router}
         direct = None
-        if policy_decline(context.raw_query) or policy_decline(query):
+        if state.get("history") or policy_decline(context.raw_query) or policy_decline(query):
             decision = route_query(router, query, **options)
         else:
             # Chat clients keep mutable usage, finish reason and response format per call.
