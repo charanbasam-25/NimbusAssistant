@@ -1,3 +1,10 @@
-# 2026-12-27T11:24:22Z at 62a6892
+# 2026-12-27T11:31:03Z at 3b3935c
+ M apps/api/src/nimbus_api/agent/tools.py
+ M apps/api/src/nimbus_api/config.py
+ M apps/api/src/nimbus_api/dense.py
+ M apps/api/tests/test_agent_tools.py
  M review/status.txt
+?? evals/calibrate_known_issues.py
+?? evals/reports/known-issue-calibration/
+?? evals/test_calibrate_known_issues.py
 ?? review/codex-reply.txt
