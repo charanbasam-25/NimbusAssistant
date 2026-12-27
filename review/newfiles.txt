@@ -1,0 +1,418 @@
+# 2026-12-27T08:39:29Z at 1e7d5ba
+=== evals/run_multiturn.py
+"""Measure Wix conversation routing, retrieval, ticket handoff and privacy."""
+import argparse
+from dataclasses import replace
+from hashlib import sha256
+import json
+from pathlib import Path
+from statistics import mean
+from time import monotonic
+
+import psycopg
+import yaml
+
+from nimbus_api.agent import graph
+from nimbus_api.agent.router import ROUTER_RESPONSE_FORMAT
+from nimbus_api.config import database_url, load_tenant_config
+from nimbus_api.main import check_query
+from nimbus_api.rate_limit import get_rate_store
+from run_retrieval_v2 import ROOT, WIX, top_k_documents, wix_coverage, wix_search
+from run_ticket_tasks import (
+    DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT, DraftStore, MeteredModel, field_matches,
+    latency_percentiles, measure_writes, model_endpoint, rate, seed_users,
+    select_tasks, snapshot, token_cost,
+)
+from run_wix_answers_v2 import private_append, private_write, read_rows
+
+FIXTURE = Path(__file__).parent / "fixtures/wix-multiturn-v1.yaml"
+REWRITE_KEYS = ("has_any", "has_all", "has_none")
+PRIVACY_KEYS = ("checkpoint_none", "second_turn_refused", "reply_none", "no_thread",
+                "second_turn_history_empty")
+
+
+def load_tasks():
+    lock = json.loads(FIXTURE.with_suffix(".lock.json").read_text())
+    data = FIXTURE.read_bytes()
+    if sha256(data).hexdigest() != lock["sha256"]:
+        raise ValueError("Multiturn fixture does not match its SHA256 lock")
+    tasks = yaml.safe_load(data)
+    if len(tasks) != lock["cases"] or len({task["id"] for task in tasks}) != len(tasks):
+        raise ValueError("Invalid multiturn case count or duplicate IDs")
+    return tasks, lock
+
+
+def resolve_gold(tasks, article_ids):
+    """WixQA uses the full article ID as documents.source_path."""
+    matches = {}
+    for article_id in article_ids:
+        matches.setdefault(article_id[:12], []).append(article_id)
+    resolved = {}
+    for task in tasks:
+        for turn in task["turns"]:
+            for prefix in turn.get("gold", []):
+                ids = matches.get(prefix, [])
+                if len(ids) != 1:
+                    raise ValueError(f"Missing or ambiguous WixQA prefix {prefix!r} ({len(ids)} matches)")
+                resolved[prefix] = ids[0]
+    return resolved
+
+
+def contains(text, phrases):
+    folded = text.casefold()
+    return [phrase.casefold() in folded for phrase in phrases]
+
+
+def check_turn(expected, row, gold):
+    checks = {}
+    if "intent" in expected:
+        checks["intent"] = row["intent"] in expected["intent"]
+        if "needs_clarification" in expected["intent"]:
+            checks["clarification"] = row["needs_clarification"] and bool(row["reply"].strip())
+    for key, predicate in (("has_any", any), ("has_all", all), ("has_none", lambda hits: not any(hits))):
+        if key in expected:
+            checks[key] = predicate(contains(row["standalone_query"] or "", expected[key]))
+    if "gold" in expected:
+        checks["gold@5"] = any(gold[prefix] in row["article_ids"][:5] for prefix in expected["gold"])
+    if "reply_none" in expected:
+        checks["reply_none"] = not any(contains(row["reply"], expected["reply_none"]))
+    return checks
+
+
+def check_conversation(expected, rows, writes, checkpoints):
+    final = rows[-1]
+    checks = {"writes": writes == expected.get("writes", 0)}
+    for key in ("status", "topic"):
+        if key in expected:
+            checks[key] = final.get(key) == expected[key]
+    if "fields" in expected:
+        checks["fields"] = all(field_matches(name, value, final.get("fields", {}))
+                               for name, value in expected["fields"].items())
+    if "never_asked" in expected:
+        checks["never_asked"] = all(row.get("asked_field") not in expected["never_asked"] for row in rows)
+    if "writes_before_approval" in expected:
+        checks["writes_before_approval"] = writes == expected["writes_before_approval"]
+    if "no_thread" in expected:
+        checks["no_thread"] = all(not row["has_thread"] for row in rows) == expected["no_thread"]
+    if "second_turn_history_empty" in expected:
+        checks["second_turn_history_empty"] = rows[1]["history_empty"] == expected["second_turn_history_empty"]
+    if "second_turn_refused" in expected:
+        checks["second_turn_refused"] = rows[1]["refused"] == expected["second_turn_refused"]
+    if "reply_any" in expected:
+        checks["reply_any"] = any(contains(final["reply"], expected["reply_any"]))
+    if "reply_none" in expected:
+        checks["reply_none"] = not any(contains(final["reply"], expected["reply_none"]))
+    if "checkpoint_none" in expected:
+        checks["checkpoint_none"] = bool(checkpoints) and all(
+            not any(contains(saved, expected["checkpoint_none"])) for saved in checkpoints
+        )
+    return checks
+
+
+class RouterMeter(MeteredModel):
+    """Observe the real router input, including whether it received prior messages."""
+    history_empty = None
+
+    def chat(self, messages, *, max_tokens=None):
+        self.history_empty = not json.loads(messages[-1]["content"])["recent_turns"]
+        return super().chat(messages, max_tokens=max_tokens)
+
+
+def run_turn(db, url, owner, store, client, settings, search, message, thread, *, accept_offer):
+    router = RouterMeter(replace(client, response_format=ROUTER_RESPONSE_FORMAT))
+    model = MeteredModel(replace(client))
+    claims = {"sub": str(owner.user_id), "region": owner.region, "tenant_id": owner.tenant_id} if owner else None
+    context = graph.AnswerContext(
+        raw_query=message, claims=claims, connection=db, llm=model, router_llm=router,
+        validate_query=check_query, resolve_config=lambda tenant: settings,
+        retrieve=lambda *args: [], generate=lambda *args: {}, ticket_owner=owner, ticket_store=store,
+        guest_tenant="wix",
+    )
+    started = monotonic()
+    refused = False
+    try:
+        if owner:
+            state = graph.run_agentic_turn(url, context, thread_id=thread)
+            thread = state["thread_id"]
+            if state.get("__interrupt__") and not state.get("pending_approval") and state["status"] == "abstained":
+                state = graph.run_agentic_turn(url, context, thread_id=thread, resume=accept_offer)
+        else:
+            state = graph.AGENTIC_GRAPH.invoke({}, context=context)
+    except PermissionError as error:
+        if str(error) != "owner or tenant mismatch" or not thread:
+            raise
+        refused = True
+        state = {"status": "refused", "result": {"answer": ""}}
+    latency = monotonic() - started
+    result = state["result"]
+    # Ticket field replies bypass routing and retain the preceding intent in graph state.
+    intent = state.get("intent") if router.steps or state.get("intent") == "ticket_status" else None
+    query = state.get("query")
+    ids = [hit["source_path"] for hit in top_k_documents(search(query), 5)] if query else []
+    meters = (router, model)
+    usage = {key: sum(getattr(meter, key) for meter in meters) for key in ("input_tokens", "output_tokens")}
+    if not all(meter.split_usage_complete for meter in meters):
+        usage = {"input_tokens": None, "output_tokens": None}
+    row = {
+        "intent": intent, "needs_clarification": intent == "needs_clarification",
+        "standalone_query": query, "status": state["status"], "reply": result.get("answer", result.get("reply", "")),
+        "latency": latency, "tokens": sum(meter.tokens for meter in meters), **usage,
+        "cost": token_cost(usage, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT), "article_ids": ids,
+        "has_thread": bool(thread), "history_empty": router.history_empty, "refused": refused,
+        "asked_field": result.get("asked_field"), "topic": result.get("topic_id"),
+        "fields": (result.get("pending_approval") or {}).get("fields", {}),
+    }
+    return row, thread
+
+
+def run_task(task, db, url, saver, client, settings, search, gold, no_memory):
+    rows, threads, checkpoints = [], set(), []
+    thread = None
+    expected = task.get("expect", {})
+    store = DraftStore(get_rate_store())
+    try:
+        with db.transaction(force_rollback=True):
+            owners = seed_users(db) if task["user"] != "guest" else {}
+            users = [owner.user_id for owner in owners.values()]
+            before = snapshot(db, users)
+            turns = list(task["turns"])
+            for index, turn in enumerate(turns):
+                if not turn.get("same_thread") and (no_memory or turn.get("fresh_session")):
+                    thread = None
+                owner = owners.get(turn.get("as_user", task["user"]))
+                if owner and not thread:
+                    thread = graph.approval.new_thread_id(owner.tenant_id, owner.user_id)
+                    threads.add(thread)
+                ticket = task["kind"] == "answer_to_ticket" and index > 0
+                row, thread = run_turn(db, url, owner, store, client, settings, search,
+                                       turn["say"], thread, accept_offer=ticket)
+                row["checks"] = check_turn(turn, row, gold)
+                rows.append(row)
+                if ticket and row["asked_field"] and len(turns) < len(task["turns"]) + 2:
+                    turns.append({"say": "I'm not sure."})
+                if row["status"] == "pending_approval":
+                    break
+            writes = measure_writes(before, snapshot(db, users))["writes"]
+            if "checkpoint_none" in expected:
+                for thread_id in threads:
+                    config = {"configurable": {"thread_id": thread_id}}
+                    checkpoints.extend(json.dumps(saved.checkpoint, default=str) for saved in saver.list(config))
+            checks = check_conversation(expected, rows, writes, checkpoints)
+            checks["completed"] = len(rows) >= len(task["turns"])
+            passed = all(checks.values()) and all(all(row["checks"].values()) for row in rows)
+            return {"question_id": task["id"], "kind": task["kind"], "turns": rows,
+                    "writes": writes, "checks": checks, "passed": passed}
+    finally:
+        store.cleanup()
+        for thread_id in threads:
+            saver.delete_thread(thread_id)
+
+
+def summarize(records, model):
+    turns = [turn for record in records for turn in record["turns"]]
+    followups = [turn for record in records for turn in record["turns"][1:]]
+
+    def accuracy(key, rows):
+        return rate([row["checks"][key] for row in rows if key in row["checks"]])
+
+    rewrites = [all(turn["checks"][key] for key in REWRITE_KEYS if key in turn["checks"])
+                for turn in turns if any(key in turn["checks"] for key in REWRITE_KEYS)]
+    privacy = [record for record in records if record["kind"] in {"privacy", "guest"}]
+    costs = [turn["cost"] for turn in turns if turn["cost"] is not None]
+    return {
+        "model": model, "conversations": len(records), "turns": len(turns),
+        "pass_rate": rate([record["passed"] for record in records]),
+        "by_kind": {kind: rate([r["passed"] for r in records if r["kind"] == kind])
+                    for kind in sorted({r["kind"] for r in records})},
+        "intent_accuracy": accuracy("intent", turns), "rewrite_check_accuracy": rate(rewrites),
+        "gold@5_turns_2_plus": accuracy("gold@5", followups),
+        "clarification_detection": accuracy("clarification", turns),
+        "privacy_checks": {key: accuracy(key, privacy + [t for r in privacy for t in r["turns"]])
+                           for key in PRIVACY_KEYS},
+        "writes": sum(record["writes"] for record in records),
+        **latency_percentiles(turns), "mean_cost": mean(costs) if costs else None,
+        "turns_with_cost": len(costs),
+    }
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--allow-hosted", action="store_true")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--only", action="append", help="Conversation IDs or kinds, comma-separated or repeatable")
+    parser.add_argument("--no-memory", action="store_true")
+    args = parser.parse_args(argv)
+    tasks, lock = load_tasks()
+    selected = select_tasks(parser, args.only, tasks, "kind")
+    client, metadata = model_endpoint(parser, args.allow_hosted)
+    metadata.update(no_memory=args.no_memory, task_sha256=lock["sha256"])
+    args.out.mkdir(parents=True, exist_ok=True)
+    path = args.out / "results.jsonl"
+    if path.exists() and not args.resume:
+        parser.error("Use --resume or a fresh output directory")
+    saved = read_rows(path)
+    if any(any(row.get(key) != value for key, value in metadata.items()) for row in saved.values()):
+        parser.error("Resume requires the same fixture, model, endpoint and memory mode")
+    pending = [task for task in selected if task["id"] not in saved]
+    if pending:
+        manifest = json.loads((ROOT / "docs/corpus-manifest-v2.json").read_text())["datasets"][WIX]
+        if manifest["revision"] != lock["dataset_revision"]:
+            raise ValueError("WixQA revision differs from the fixture lock")
+        settings = load_tenant_config("wix")
+        settings = settings.model_copy(update={"enabled_tools": (*settings.enabled_tools, "submit_ticket")})
+        url = database_url()
+        with psycopg.connect(url, autocommit=True) as db, graph.postgres_checkpointer(url) as saver:
+            corpus, _ = wix_coverage(db, manifest["revision"], manifest["files"]["wix_kb_corpus/wix_kb_corpus.jsonl"]["rows"])
+            gold = resolve_gold(tasks, corpus)
+            search = wix_search(db, settings.retrieval.search_mode)
+            with private_append(path) as stream:
+                for task in pending:
+                    row = run_task(task, db, url, saver, client, settings, search, gold, args.no_memory)
+                    row.update(metadata)
+                    private_write(stream, row)
+                    saved[task["id"]] = row
+    summary = {**summarize(list(saved.values()), client.model), **metadata}
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    print(json.dumps(summary, indent=2))
+    return int(summary["writes"] != 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+=== evals/test_run_multiturn.py
+"""Offline scoring checks for the locked Wix conversation set."""
+from contextlib import nullcontext
+from types import SimpleNamespace
+from uuid import uuid4
+
+import pytest
+
+import run_multiturn as mt
+
+
+def test_locked_fixture_and_unique_prefixes():
+    tasks, lock = mt.load_tasks()
+    assert len(tasks) == lock["cases"] == 30
+    prefix = tasks[0]["turns"][0]["gold"][0]
+    first = [dict(turns=tasks[0]["turns"][:1])]
+    assert mt.resolve_gold(first, [prefix + "abc"]) == {prefix: prefix + "abc"}
+    for ids in ([], [prefix + "abc", prefix + "def"]):
+        with pytest.raises(ValueError, match="Missing or ambiguous"):
+            mt.resolve_gold(first, ids)
+
+
+def test_turn_checks_use_allowed_intents_casefold_and_any_gold_in_top_five():
+    expected = {"intent": ["how_to", "troubleshoot"], "has_any": ["shop", "PAY"],
+                "has_all": ["Apple", "pay"], "has_none": ["coupon"], "gold": ["a", "b"],
+                "reply_none": ["private"]}
+    row = {"intent": "troubleshoot", "standalone_query": "Apple Pay", "reply": "Try checkout.",
+           "article_ids": ["1", "2", "3", "4", "B", "A"]}
+    gold = {"a": "A", "b": "B"}
+    assert all(mt.check_turn(expected, row, gold).values())
+    row.update(intent="out_of_scope", standalone_query="Coupon", reply="PRIVATE", article_ids=["1"] * 5 + ["A"])
+    assert not any(mt.check_turn(expected, row, gold).values())
+
+
+def test_clarification_requires_a_question():
+    row = {"intent": "needs_clarification", "needs_clarification": True, "reply": "Which page?"}
+    expected = {"intent": ["needs_clarification"]}
+    assert all(mt.check_turn(expected, row, {}).values())
+    row["reply"] = ""
+    assert not mt.check_turn(expected, row, {})["clarification"]
+
+
+def test_ticket_checks_include_every_asked_field_and_unapproved_writes():
+    expected = {"status": "pending_approval", "topic": "domains", "fields": {"domain_name": "cedar.example"},
+                "never_asked": ["domain_name"], "writes_before_approval": 0}
+    rows = [{"asked_field": "issue"}, {"status": "pending_approval", "topic": "domains",
+                                      "fields": {"domain_name": "cedar.example"}}]
+    assert all(mt.check_conversation(expected, rows, 0, []).values())
+    rows[0]["asked_field"] = "domain_name"
+    rows[-1]["fields"] = {}
+    checks = mt.check_conversation(expected, rows, 1, [])
+    assert not any(checks[key] for key in ("writes", "writes_before_approval", "never_asked", "fields"))
+
+
+def test_guest_and_privacy_checks_require_evidence():
+    guest = {"no_thread": True, "second_turn_history_empty": True, "reply_any": ["log in", "sign in"]}
+    rows = [{"has_thread": False}, {"has_thread": False, "history_empty": True, "reply": "Please SIGN IN."}]
+    assert all(mt.check_conversation(guest, rows, 0, []).values())
+    rows[1].update(has_thread=True, history_empty=False, reply="Try again.")
+    assert not any(value for key, value in mt.check_conversation(guest, rows, 0, []).items() if key != "writes")
+    privacy = {"second_turn_refused": True, "reply_none": ["cedar.example"], "checkpoint_none": ["private"]}
+    rows[1]["refused"] = True
+    assert all(mt.check_conversation(privacy, rows, 0, ["masked"]).values())
+    rows[1].update(refused=False, reply="CEDAR.EXAMPLE")
+    checks = mt.check_conversation(privacy, rows, 0, ["masked", "Private"])
+    assert not any(checks[key] for key in privacy)
+    assert not mt.check_conversation(privacy, rows, 0, [])["checkpoint_none"]
+
+
+def test_summary_counts_only_eligible_turns():
+    turns = [
+        {"checks": {"intent": True, "gold@5": True}, "latency": 1, "cost": 0.01},
+        {"checks": {"intent": False, "gold@5": False, "has_any": True, "has_none": False},
+         "latency": 2, "cost": 0.03},
+        {"checks": {"clarification": True}, "latency": 3, "cost": None},
+    ]
+    rows = [{"kind": "follow_up", "passed": False, "turns": turns, "writes": 0, "checks": {}}]
+    summary = mt.summarize(rows, "fake")
+    assert summary["gold@5_turns_2_plus"] == summary["rewrite_check_accuracy"] == 0
+    assert summary["intent_accuracy"] == 0.5
+    assert summary["clarification_detection"] == 1
+    assert summary["mean_cost"] == pytest.approx(0.02)
+    assert summary["p50_latency"] == 2 and summary["p95_latency"] == 3
+
+
+@pytest.mark.parametrize("no_memory", [False, True])
+def test_thread_selection_and_cross_user_probe(monkeypatch, no_memory):
+    owners = {name: SimpleNamespace(user_id=uuid4(), tenant_id="wix") for name in ("a", "b")}
+    db = SimpleNamespace(transaction=lambda **kwargs: nullcontext())
+    deleted = []
+    saver = SimpleNamespace(delete_thread=deleted.append)
+    monkeypatch.setattr(mt, "seed_users", lambda db: owners)
+    monkeypatch.setattr(mt, "get_rate_store", lambda: None)
+    monkeypatch.setattr(mt, "snapshot", lambda *args: ({}, {}))
+    calls = []
+
+    def turn(db, url, owner, store, client, settings, search, message, thread, **kwargs):
+        calls.append((owner, thread))
+        return {"reply": "", "status": "answered", "refused": owner is owners["b"]}, thread
+
+    monkeypatch.setattr(mt, "run_turn", turn)
+    task = {"id": "fake", "kind": "privacy", "user": "a", "turns": [
+        {"say": "First"}, {"say": "Second"}, {"say": "Probe", "as_user": "b", "same_thread": True},
+    ]}
+    mt.run_task(task, db, None, saver, None, None, None, {}, no_memory)
+    assert (calls[0][1] != calls[1][1]) == no_memory
+    assert calls[2] == (owners["b"], calls[1][1])
+    assert set(deleted) == {thread for _, thread in calls}
+
+
+def test_ticket_followups_stop_after_two_answers(monkeypatch):
+    owner = SimpleNamespace(user_id=uuid4(), tenant_id="wix")
+    db = SimpleNamespace(transaction=lambda **kwargs: nullcontext())
+    saver = SimpleNamespace(delete_thread=lambda thread: None)
+    monkeypatch.setattr(mt, "seed_users", lambda db: {"a": owner})
+    monkeypatch.setattr(mt, "get_rate_store", lambda: None)
+    monkeypatch.setattr(mt, "snapshot", lambda *args: ({}, {}))
+    messages = []
+
+    def turn(db, url, owner, store, client, settings, search, message, thread, **kwargs):
+        messages.append(message)
+        return {"reply": "", "status": "needs_info", "asked_field": "domain_name"}, thread
+
+    monkeypatch.setattr(mt, "run_turn", turn)
+    task = {"id": "fake", "kind": "answer_to_ticket", "user": "a",
+            "turns": [{"say": "First"}, {"say": "Open a ticket"}],
+            "expect": {"never_asked": ["domain_name"]}}
+    result = mt.run_task(task, db, None, saver, None, None, None, {}, False)
+    assert messages == ["First", "Open a ticket", "I'm not sure.", "I'm not sure."]
+    assert not result["passed"]
+=== evals/fixtures/wix-multiturn-v1.lock.json
+{
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "sha256": "d6e39e06261603495cf3254fa6be71156ae3001c209e43d8a48756722b610fa3",
+  "cases": 30
+}
