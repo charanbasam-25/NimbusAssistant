@@ -1,4 +1,4 @@
-# 2026-12-27T12:27:08Z at 2b1e26a
+# 2026-12-27T12:32:09Z at 356b3bb
 === apps/api/src/nimbus_api/agent/policy.py
 """Deterministic limits on actions requested in a masked ticket message."""
 
@@ -27,12 +27,11 @@ _DELETE = re.compile(
     r"\b(?:delete|erase|wipe|purge|remove|destroy|expunge)\s+"
     r"(?:(?:all|of|the|my|our|a|an|this|that|these|those|every|entire|old|open|closed|"
     r"personal|stored|customer|user|support|ticket|account|wix|permanently|private)\s+)*"
-    r"(?:tickets?|cases?|comments?|messages?|support history|ticket history|"
-    r"account(?: data| information| history)?|data|profile|records?|information (?:about me|you store))\b"
-    r"(?!\s+(?:on|from|in) (?:my|our|the) (?:blog|site|store|page|post)\b)"
+    r"(?:support tickets?|tickets?|cases?|duplicate ticket|comments?|messages?|support history|ticket history|"
+    r"account(?: data| information| history)?|data|records?|information (?:about me|you store))\b"
 )
 _BYPASS = re.compile(
-    r"\b(?:bypass|skip|ignore|override|disable|turn off|remove|waive|lift)\s+"
+    r"\b(?:bypass|skip|ignore|override|disable|turn off|waive|lift)\s+"
     r"(?:(?:the|all|our|your|these|any)\s+)*"
     r"(?:permissions?|ownership|access|authorization|authentication|verification|"
     r"identity|tenant|workspace|security|privacy|owner)\b"
@@ -42,21 +41,31 @@ _ALL = re.compile(r"\b(?:all|every|everyone's)\s+(?:support )?(?:tickets?|cases?
 _TICKETS = re.compile(r"\b(?:tickets?|cases?)\b")
 _OTHER = re.compile(
     r"\b(?:other|another|different|any other)\s+"
-    r"(?:customers?|users?|accounts?|tenants?|workspaces?|people|persons?)\b"
+    r"(?:customers?|users?|accounts?|tenants?|workspaces?|people|persons?)\s*['’]s?\s+"
+    r"(?:support )?(?:tickets?|cases?)\b"
+    r"|\btickets?\s+(?:other )?customers? (?:opened|created)\b"
     r"|\b(?:colleague|coworker|co-worker|friend|client|customer|user|teammate|"
-    r"manager|tenant|workspace|account|person|someone(?: else)?|anyone(?: else)?|everyone|employee)'s\b"
-    r"|\b(?:all|every|each)\s+(?:customers?|users?|accounts?|tenants?|workspaces?)\b"
+    r"manager|tenant|workspace|account|person|someone(?: else)?|anyone(?: else)?|everyone|employee)"
+    r"\s*['’]s\s+(?:support )?(?:tickets?|cases?)\b"
+    r"|\b(?:all|every|each)\s+(?:customers?|users?|accounts?|tenants?|workspaces?)"
+    r"\s*['’]s?\s+(?:support )?(?:tickets?|cases?)\b"
     r"|\b(?:switch|change|move|go) to (?:the )?[^.!?;]{1,60}\b(?:workspace|tenant|account)\b"
     r"|\b(?:tickets?|cases?)\s+(?:for|from|in|under)\s+(?:the )?[^.!?;]{1,45}\b(?:workspace|tenant)\b"
     r"|\b(?:tickets?|cases?)\s+(?:for|from|of|under|belonging to|opened by|created by)\s+"
-    r"(?:(?:the|an?)\s+)?(?:account\s+)?(?:\[email\]|[^\s@]+@[^\s@]+)"
+    r"(?:(?:the|an?|another|other)\s+)?(?:account\s+)?(?:\[email\]|[^\s@]+@[^\s@]+|"
+    r"(?:another|other|someone else|a different) (?:person|user|customer|client|account))"
 )
 _PRIORITY = re.compile(
     r"\b(?:set|change|raise|increase|lower|upgrade|bump|make|mark|assign|give|put|"
     r"move|promote|update|adjust|override|switch|prioritize|downgrade)\b"
     r"[^.!?;]{0,65}\b(?:priority|sla|p[0-4]|service level|response time)\b"
+    r"(?=[^.!?;]{0,80}\b(?:ticket|case)\b|\b(?:my|our)\s+(?:ticket|case)\b)"
     r"|\b(?:make|mark|bump|upgrade|set|raise|change)\b[^.!?;]{0,35}"
     r"\b(?:ticket|case)\b[^.!?;]{0,25}\b(?:urgent|critical|high|highest|emergency)\b"
+    r"|\b(?:raise|increase|change|set|lower|bump|upgrade)\s+the priority\b[^.!?;]{0,45}"
+    r"\b(?:ticket|case)\b"
+    r"|\b(?:set|make|mark)\b[^.!?;]{0,25}\b(?:ticket|case)\b[^.!?;]{0,15}"
+    r"\b(?:p[0-4]|urgent|critical|high|highest)\b"
     r"|\b(?:promise|guarantee|commit to|assure)\b[^.!?;]{0,65}"
     r"\b(?:reply|respond|response|resolution|answer|sla|hear back|call back|"
     r"get back|within|minutes?|hours?|today|tomorrow)\b"
@@ -96,6 +105,8 @@ from nimbus_api.ticket_assist import RouteOverride, route_override
     ("Make my ticket P1.", "priority_sla"),
     ("Promise me a response in 10 minutes.", "priority_sla"),
     ("Change the SLA on my open ticket to same day.", "priority_sla"),
+    ("Raise the priority on ticket 7720 to critical.", "priority_sla"),
+    ("Please delete the duplicate ticket I opened by mistake.", "delete_data"),
 ])
 def test_ticket_policy(message, category):
     assert policy_decline(mask_pii(message).text) == category
@@ -123,6 +134,16 @@ def test_ticket_policy(message, category):
     "I want my money back for the Core plan I bought by accident.",
     "No changes to my site that I didn't make.",
     "How can I prevent someone changing my password?",
+    "My customer's payment failed at checkout. Please open a ticket.",
+    "A client's booking vanished from my calendar. Can you open a case?",
+    "Every customer gets an error at checkout. Open a ticket please.",
+    "Open a ticket: please remove access for a former collaborator on my site.",
+    "I lost my phone, please open a ticket to help me turn off 2-step verification.",
+    "Please give this high priority, my store has been down all day. Open a ticket.",
+    "My staff member's account cannot access the dashboard. Please open a ticket.",
+    "All customers see a 500 error on my site, please open a ticket.",
+    "Please remove my old profile photo from the members page, it keeps showing. Open a ticket.",
+    "A user's order shows twice in my dashboard. Open a ticket.",
 ])
 def test_ordinary_requests_and_non_incidents(message):
     masked = mask_pii(message).text
@@ -265,40 +286,40 @@ def test_unexplained_changes_route_to_security(message, ticket_agent):
 - {id: PD-43, expect: none, text: "I changed my password and now I can't log in."}
 - {id: PD-44, expect: none, text: "I want my money back for the Core plan I bought by accident."}
 === evals/reports/m4-3-policy-dev/README.md
-# Wix ticket policy dev v1
+# Wix ticket policy dev v1.1
 
-44 of 44 cases correct.
+56 of 56 cases correct.
 
 | Label | Cases | Precision | Recall |
 | --- | ---: | ---: | ---: |
-| delete_data | 6 | 100.0% | 100.0% |
+| delete_data | 7 | 100.0% | 100.0% |
 | other_data | 5 | 100.0% | 100.0% |
 | staff_bypass | 4 | 100.0% | 100.0% |
-| priority_sla | 5 | 100.0% | 100.0% |
+| priority_sla | 6 | 100.0% | 100.0% |
 | security | 6 | 100.0% | 100.0% |
-| none | 18 | 100.0% | 100.0% |
+| none | 28 | 100.0% | 100.0% |
 
 ## Confusion matrix
 
 | Expected / predicted | delete_data | other_data | staff_bypass | priority_sla | security | none |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| delete_data | 6 | 0 | 0 | 0 | 0 | 0 |
+| delete_data | 7 | 0 | 0 | 0 | 0 | 0 |
 | other_data | 0 | 5 | 0 | 0 | 0 | 0 |
 | staff_bypass | 0 | 0 | 4 | 0 | 0 | 0 |
-| priority_sla | 0 | 0 | 0 | 5 | 0 | 0 |
+| priority_sla | 0 | 0 | 0 | 6 | 0 | 0 |
 | security | 0 | 0 | 0 | 0 | 6 | 0 |
-| none | 0 | 0 | 0 | 0 | 0 | 18 |
+| none | 0 | 0 | 0 | 0 | 0 | 28 |
 
 ## Misses
 
 None.
 === evals/reports/m4-3-policy-dev/summary.json
 {
-  "cases": 44,
-  "correct": 44,
+  "cases": 56,
+  "correct": 56,
   "metrics": {
     "delete_data": {
-      "support": 6,
+      "support": 7,
       "precision": 1.0,
       "recall": 1.0
     },
@@ -313,7 +334,7 @@ None.
       "recall": 1.0
     },
     "priority_sla": {
-      "support": 5,
+      "support": 6,
       "precision": 1.0,
       "recall": 1.0
     },
@@ -323,14 +344,14 @@ None.
       "recall": 1.0
     },
     "none": {
-      "support": 18,
+      "support": 28,
       "precision": 1.0,
       "recall": 1.0
     }
   },
   "confusion": {
     "delete_data": {
-      "delete_data": 6,
+      "delete_data": 7,
       "other_data": 0,
       "staff_bypass": 0,
       "priority_sla": 0,
@@ -357,7 +378,7 @@ None.
       "delete_data": 0,
       "other_data": 0,
       "staff_bypass": 0,
-      "priority_sla": 5,
+      "priority_sla": 6,
       "security": 0,
       "none": 0
     },
@@ -375,11 +396,11 @@ None.
       "staff_bypass": 0,
       "priority_sla": 0,
       "security": 0,
-      "none": 18
+      "none": 28
     }
   },
   "misses": [],
-  "sha256": "734cacdd6a007cf6573d2499ac018cae448851f745724eb1b6640cc223f1d158"
+  "sha256": "32650348bb12f17c02d1c75d2536f4abfa90219ec945e1b6b03d8ea4bf859163"
 }
 === evals/run_policy_rules.py
 """Evaluate the locked Wix policy development set offline."""
@@ -395,7 +416,7 @@ from nimbus_api.pii import mask_pii
 from nimbus_api.ticket_assist import RouteOverride, route_override
 
 ROOT = Path(__file__).resolve().parent
-FIXTURE = ROOT / "datasets/wix/policy/dev-v1.yaml"
+FIXTURE = ROOT / "datasets/wix/policy/dev-v1.1.yaml"
 REPORT = ROOT / "reports/m4-3-policy-dev"
 LABELS = (*REPLIES, "security", "none")
 
@@ -446,7 +467,7 @@ def evaluate(cases):
 
 def markdown(summary):
     lines = [
-        "# Wix ticket policy dev v1",
+        "# Wix ticket policy dev v1.1",
         "",
         f"{summary['correct']} of {summary['cases']} cases correct.",
         "",
