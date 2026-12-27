@@ -1,0 +1,11 @@
+# 2026-12-27T15:32:28Z at b8408be
+judge key ends: 
+openai key ends: ghgA
+{
+    "error": {
+        "message": "Your project has reached its configured enforced spend limit. Update your limit at https://platform.openai.com/settings/proj_HfpIXAUW3oEogWB1kHBfE0iV/limits.",
+        "type": "insufficient_quota",
+        "param": null,
+        "code": "project_spend_limit_exceeded"
+    }
+}
