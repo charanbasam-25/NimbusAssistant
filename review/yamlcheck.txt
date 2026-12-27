@@ -1,0 +1,24 @@
+# 2026-12-27T11:44:46Z at 0e4999b
+diff --git a/config/tenants/wix.yaml b/config/tenants/wix.yaml
+index 95c19f5..61b7b61 100644
+--- a/config/tenants/wix.yaml
++++ b/config/tenants/wix.yaml
+@@ -2,6 +2,7 @@ product_name: Wix
+ ticket_mode: hybrid
+ retrieval:
+   search_mode: hybrid
++ known_issue_min_similarity: 0.72
+   answer_mode: hybrid-article-score
+   hybrid_candidate_depth: 40
+   top_k: 5
+product_name: Wix$
+ticket_mode: hybrid$
+retrieval:$
+  search_mode: hybrid$
+ known_issue_min_similarity: 0.72$
+  answer_mode: hybrid-article-score$
+  hybrid_candidate_depth: 40$
+  top_k: 5$
+            raise TenantConfigError("Invalid tenant ID")
+>           raise ParserError("while parsing a block mapping", self.marks[-1],
+E           yaml.parser.ParserError: while parsing a block mapping
