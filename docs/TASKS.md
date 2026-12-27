@@ -298,13 +298,13 @@ any session.
 ## M4 · Memory, routing, and faithfulness
 - [x] M4.0a withheld replies always carry a fixed safe message (WT-48)
 - [x] M4.0b drop secrets but continue the ticket (WT-51)
-- [ ] M4.0c optional-field extraction (WT-07, WT-17, WT-20)
+- [ ] M4.0c optional-field extraction (WT-07, WT-17, WT-20) Deferred: needs development cases (current cases come from test failures).
 - [x] M4.x-hybrid time-boxed: rules + known-issue check in code before the single call (hybrid)
-- [ ] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory).
-- [ ] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks.
-- [ ] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set.
-- [ ] M4.3 Decline intents and routing behavior for unsupported/account-specific requests.
-- [ ] M4.4 Checkpointer memory, user facts with "forget me", the multi-turn set, tenant 2 isolation, and cross-tenant leak audit.
+- [x] M4.0 Thread memory and clarify/resume (moved from M2.6; requires thread memory). [Report](../evals/reports/m4-report.md)
+- [x] M4.1 Claim-level faithfulness evaluation and quote-to-claim checks. [Report](../evals/reports/m4-report.md) M4.1b runtime check not built: 3.5% of answers below the 5% gate.
+- [x] M4.2 Router prompt examples with reviewed labels and a disjoint evaluation set. [Report](../evals/reports/m4-report.md)
+- [x] M4.3 Decline intents and routing behavior for unsupported/account-specific requests. [Report](../evals/reports/m4-report.md)
+- [x] M4.4 Checkpointer memory, user facts with "forget me", the multi-turn set, tenant 2 isolation, and cross-tenant leak audit. [Report](../evals/reports/m4-report.md) Long-term user facts dropped; memory stays within one thread.
 ## Later (break down when reached)
 - M5: SSE event types, the step timeline UI, tool and approval cards, and Phoenix tracing.
 - M6: the CI eval gate, a hosted demo, a recruiter-facing README section, and a 3-minute video.

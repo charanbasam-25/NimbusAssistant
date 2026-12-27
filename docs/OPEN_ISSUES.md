@@ -2,9 +2,9 @@ Capstone review issues
 The December 11, 2026 rubric review used commit 0dc048d. Tick a fix
 when it is published and link its evidence.
 Open
-- [ ] Out-of-scope requests loop to the step limit (WT-48, WT-55).
+- [x] Out-of-scope requests loop to the step limit (WT-48, WT-55). Fixed by the M4.3 policy step; WT-48 and WT-55 pass in all modes (m4-3b).
 - [ ] Over-refusal after code removal (WT-51).
-- [ ] Field extraction and routing variance (WT-05, WT-08, WT-18).
+- [x] Field extraction and routing variance (WT-05, WT-08, WT-18). WT-18 fixed by M4.3 security routing; WT-05 and WT-08 remain agent-only variance.
 - [ ] Run-to-run variance (53 vs 49 on the same tasks).
 - [x] WT-48: withheld replies can return an empty reply. Fixed in 581db50 (fixed safe message).
 - [x] WT-51: one-time codes are removed and the ticket continues (581db50, 05c54be); agent over-refusal is tracked above.
@@ -14,8 +14,19 @@ Open
 The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 - [ ] Confirm the assistant-labelled fallback audit outcomes with the owner, especially WXR-06 and the simulated case 70 repair.
-- [ ] V2 M2.6 moved to M4: clarify/resume requires thread memory.
+- [x] V2 M2.6 moved to M4: clarify/resume requires thread memory. Done in M4.0 and M4.2.
+- [ ] WT-30 fails in all modes (turn statuses); not yet diagnosed.
+- [ ] Agent-mode variance: WT-03, WT-04 and WT-17 regressed between runs without code changes to the agent path.
+- [ ] Four multi-turn gold@5 misses with good rewrites are retrieval misses (M5.5).
+- [ ] Research hits the 12k token budget on some first turns (MT-25); the cascade inside the agentic graph is planned for M5.
+- [ ] Answers sometimes add unsupported inferences (7/198 in the M4.1a audit); prompt fix in M5.5.
+- [ ] Ticket subjects keep the "Please open a ticket:" prefix; invoice_number can capture a month name (M4.0c).
+- [ ] Policy rules miss some phrasings by design ("every trace of my support conversations removed", "tickets the workspace northwind has open", "support cases for my teammate's account"). Tools stay owner-scoped and there is no delete tool.
+- [ ] Known-issue threshold was calibrated on synthetic positives; recheck with real issues.
+- [ ] Wix contents have no Markdown headings, so chunk headings are article titles and sibling expansion adds nothing; test HTML headings or neighbour passages in M5.5.
+- [ ] Forget me deletes Redis drafts inside the database transaction; Redis cannot roll back if the database step fails.
 Resolved
+- [x] V2 M4. Memory, router v2, known-issue gate, policy declines, claim audit, forget me and the tenant leak audit. [M4 report](../evals/reports/m4-report.md)
 - [x] V2 M2.7. Compared direct, retrieve-first, cascade, and guarded expert replay; kept direct as Wix default and cascade + guard behind a flag. [Results and decision](../evals/reports/m2-7-report.md)
 - [x] V2 M2.5. Added bounded research agent loop and grounding quote guard. [M2 evaluation and limitations](../evals/reports/m2-7-report.md)
 - [x] V2 M2.4. Added scoped research tools with typed arguments and observation errors. [M2 evaluation](../evals/reports/m2-7-report.md)
