@@ -1,4 +1,8 @@
-# 2026-12-27T13:06:42Z at a8f385f
-Changed only the raw-query value in the specified hybrid graph test to “Make my ticket P1.”
+# 2026-12-27T13:16:01Z at d903dce
+Implemented M4.3 iteration 2 policy generalization.
 
-make test result using UV_CACHE_DIR=/tmp/uv-cache: 1 failed, 674 passed, 51 deselected. The failure is apps/api/tests/test_agent_tools.py::test_known_issue_search_scopes_and_ranks_distinct_articles. The initial make test invocation could not initialize the default uv cache due to restricted access.
+- Added locked 72-case dev-v1.2 dataset; v1 and v1.1 remain unchanged.
+- Generalized deletion scope, alternate tenant/workspace scope, and unexplained-change security routing.
+- Added unit coverage for all 16 new cases and switched run_policy_rules.py to v1.2.
+
+Verification: policy evaluator 72/72; focused policy tests 76 passed.
