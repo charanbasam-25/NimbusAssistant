@@ -1,4 +1,4 @@
-# 2026-12-27T12:22:43Z at 9e0b558
+# 2026-12-27T12:27:02Z at 57e1d5d
 Implemented all four deterministic policy declines with the exact replies. For verified owners, every ticket mode and ticket status checks the masked current request and any router rewrite before calling a handler or tool. Security routing now covers unexplained changes to sites, content, stores, account email and passwords. Existing non-incident checks still apply.
 
 The SHA-256-locked offline dev set scored 44/44 with 100% precision and recall for all six labels and zero misses. Reports are in evals/reports/m4-3-policy-dev/.
