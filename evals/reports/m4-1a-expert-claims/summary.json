@@ -1,0 +1,90 @@
+{
+  "model": "gpt-4o-2024-11-20",
+  "answered": 198,
+  "judged": 198,
+  "invalid_verdicts": 0,
+  "total_claims": 1016,
+  "unsupported_claims": 7,
+  "claim_support_rate": 0.9931102362204725,
+  "answers_all_supported": 193,
+  "answers_with_unsupported": 5,
+  "by_split": {
+    "development": {
+      "answered": 101,
+      "judged": 101,
+      "invalid_verdicts": 0,
+      "total_claims": 509,
+      "unsupported_claims": 7,
+      "claim_support_rate": 0.9862475442043221,
+      "answers_all_supported": 96,
+      "answers_with_unsupported": 5
+    },
+    "test": {
+      "answered": 97,
+      "judged": 97,
+      "invalid_verdicts": 0,
+      "total_claims": 507,
+      "unsupported_claims": 0,
+      "claim_support_rate": 1.0,
+      "answers_all_supported": 97,
+      "answers_with_unsupported": 0
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 365612,
+    "cached_prompt_tokens": 0,
+    "completion_tokens": 63769,
+    "total_tokens": 429381,
+    "cost_usd": 1.55172,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 1.25,
+      "output": 10.0
+    }
+  },
+  "invalid_cases": [],
+  "unsupported": [
+    {
+      "id": "expert:103",
+      "claim": "Content that is suspicious or prohibited by Wix, such as 'get rich quick' offers, debt relief, gambling, misleading subject lines, affiliate marketing, or links to spam sites, can cause campaigns to be declined or marked as spam.",
+      "status": "unsupported",
+      "reason": "The passage does not mention specific prohibited content types like 'get rich quick' offers or gambling, nor does it state that such content causes campaigns to be declined."
+    },
+    {
+      "id": "expert:103",
+      "claim": "Non-compliance with Wix Email Marketing best practices can delay delivery or cause emails to be rejected by providers with strict DMARC policies (e.g., Yahoo, AOL).",
+      "status": "unsupported",
+      "reason": "The passage does not discuss DMARC policies or the rejection of emails by providers like Yahoo or AOL due to non-compliance with best practices."
+    },
+    {
+      "id": "expert:108",
+      "claim": "The error with ID 7809 and opcode QUERY suggests a DNS query failure, consistent with NXDOMAIN, but no specific fix is given in the passages.",
+      "status": "unsupported",
+      "reason": "The passages do not mention error ID 7809 or opcode QUERY, nor do they connect these to DNS query failures or NXDOMAIN errors."
+    },
+    {
+      "id": "expert:116",
+      "claim": "This ensures that only registered users can place orders.",
+      "status": "unsupported",
+      "reason": "The source does not explicitly state that defining account requirements in the Terms ensures that only registered users can place orders. It discusses defining requirements but does not link this directly to restricting order placement to registered users."
+    },
+    {
+      "id": "expert:116",
+      "claim": "For detailed implementation, you may need to configure your website's settings to enforce account creation before order placement.",
+      "status": "unsupported",
+      "reason": "The source does not discuss configuring website settings to enforce account creation before order placement. It focuses on the legal and definitional aspects of Terms and Conditions."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Since it occurs on multiple platforms and with other users, it is unlikely to be a browser cache issue.",
+      "status": "unsupported",
+      "reason": "The passages do not discuss the likelihood of browser cache issues in relation to the error occurring across multiple platforms and users."
+    },
+    {
+      "id": "expert:44",
+      "claim": "You can customize the low stock message on the Product Page by editing the text options under the Text tab in the Product Page settings.",
+      "status": "unsupported",
+      "reason": "The source does not mention that the low stock message text can be customized under the Text tab in the Product Page settings. It only discusses general text customization options for buttons and other elements."
+    }
+  ]
+}
