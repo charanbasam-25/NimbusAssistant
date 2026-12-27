@@ -1,22 +1,3 @@
-# 2026-12-27T10:20:47Z at 0acea31
- M apps/api/src/nimbus_api/agent/graph.py
- M apps/api/src/nimbus_api/agent/research.py
- M apps/api/src/nimbus_api/agent/router.py
- M apps/api/src/nimbus_api/config.py
- M apps/api/tests/test_agent_graph.py
- M apps/api/tests/test_research.py
- M apps/api/tests/test_router.py
- M apps/api/tests/test_tenant_config.py
- M evals/run_multiturn.py
- M evals/run_ticket_tasks.py
- M evals/run_wix_router.py
- M evals/test_run_multiturn.py
- M evals/test_wix_router.py
+# 2026-12-27T11:24:22Z at 62a6892
  M review/status.txt
-?? apps/api/src/nimbus_api/prompts/router.v2.md
-?? evals/datasets/wix/router/dev-multiturn-v1.lock.json
-?? evals/datasets/wix/router/dev-multiturn-v1.yaml
-?? evals/router_eval.py
-?? evals/run_router_dev.py
-?? evals/test_run_router_dev.py
 ?? review/codex-reply.txt
