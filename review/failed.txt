@@ -1,4 +1,4 @@
-# 2026-12-27T11:38:06Z at 4806675
+# 2026-12-27T11:43:18Z at e768cdf
 FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[ticket_status]
 FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[create_ticket]
 FAILED apps/api/tests/test_agent_graph.py::test_unverified_owner_cannot_use_ticket_tools[feature_request]
