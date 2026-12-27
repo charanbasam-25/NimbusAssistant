@@ -1,840 +1,96 @@
 {
   "model": "gpt-4o-2024-11-20",
   "answered": 198,
-  "judged": 0,
-  "invalid_verdicts": 198,
-  "total_claims": 0,
-  "unsupported_claims": 0,
-  "claim_support_rate": null,
-  "answers_all_supported": 0,
-  "answers_with_unsupported": 0,
+  "judged": 198,
+  "invalid_verdicts": 0,
+  "total_claims": 1000,
+  "unsupported_claims": 8,
+  "claim_support_rate": 0.992,
+  "answers_all_supported": 191,
+  "answers_with_unsupported": 7,
   "by_split": {
     "development": {
       "answered": 101,
-      "judged": 0,
-      "invalid_verdicts": 101,
-      "total_claims": 0,
-      "unsupported_claims": 0,
-      "claim_support_rate": null,
-      "answers_all_supported": 0,
-      "answers_with_unsupported": 0
+      "judged": 101,
+      "invalid_verdicts": 0,
+      "total_claims": 500,
+      "unsupported_claims": 7,
+      "claim_support_rate": 0.986,
+      "answers_all_supported": 95,
+      "answers_with_unsupported": 6
     },
     "test": {
       "answered": 97,
-      "judged": 0,
-      "invalid_verdicts": 97,
-      "total_claims": 0,
-      "unsupported_claims": 0,
-      "claim_support_rate": null,
-      "answers_all_supported": 0,
-      "answers_with_unsupported": 0
+      "judged": 97,
+      "invalid_verdicts": 0,
+      "total_claims": 500,
+      "unsupported_claims": 1,
+      "claim_support_rate": 0.998,
+      "answers_all_supported": 96,
+      "answers_with_unsupported": 1
     }
   },
   "judge_usage": {
-    "prompt_tokens": 0,
+    "prompt_tokens": 374000,
     "cached_prompt_tokens": 0,
-    "completion_tokens": 0,
-    "total_tokens": 0,
-    "cost_usd": 0.0,
+    "completion_tokens": 61530,
+    "total_tokens": 435530,
+    "cost_usd": 1.5503,
     "usd_per_million": {
       "input": 2.5,
       "cached_input": 1.25,
       "output": 10.0
     }
   },
-  "invalid_cases": [
-    {
-      "id": "expert:1",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:10",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:100",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:101",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:102",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:103",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:104",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:105",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:106",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:107",
-      "error": "judge call failed"
-    },
+  "invalid_cases": [],
+  "unsupported": [
     {
       "id": "expert:108",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:109",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:11",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:110",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:111",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:112",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:113",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:114",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:115",
-      "error": "judge call failed"
+      "claim": "The error with ID 7809 and opcode QUERY suggests a DNS query failure, consistent with NXDOMAIN, but no specific fix is given in the passages.",
+      "status": "unsupported",
+      "reason": "The passages do not mention error ID 7809 or opcode QUERY, nor do they connect these to DNS query failures or NXDOMAIN errors."
     },
     {
       "id": "expert:116",
-      "error": "judge call failed"
+      "claim": "This ensures that only registered users can place orders.",
+      "status": "unsupported",
+      "reason": "The source does not explicitly state that defining account requirements in the Terms ensures that only registered users can place orders. This connection is not directly established."
     },
     {
-      "id": "expert:117",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:118",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:119",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:12",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:120",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:121",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:122",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:123",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:124",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:125",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:126",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:127",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:128",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:129",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:13",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:130",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:131",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:132",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:133",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:134",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:136",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:137",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:138",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:139",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:14",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:140",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:141",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:142",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:143",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:144",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:145",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:146",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:147",
-      "error": "judge call failed"
+      "id": "expert:116",
+      "claim": "For detailed implementation, you may need to configure your website's settings to enforce account creation before order placement.",
+      "status": "unsupported",
+      "reason": "The source does not discuss the technical implementation or configuration of website settings to enforce account creation. This aspect is not covered."
     },
     {
       "id": "expert:148",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:149",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:15",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:150",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:151",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:152",
-      "error": "judge call failed"
+      "claim": "Since it occurs on multiple platforms and with other users, it is unlikely to be a browser cache issue.",
+      "status": "unsupported",
+      "reason": "The passages do not discuss the likelihood of browser cache issues in relation to the error occurring across multiple platforms and users."
     },
     {
       "id": "expert:153",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:154",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:155",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:156",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:157",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:158",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:159",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:16",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:160",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:161",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:162",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:163",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:164",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:165",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:166",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:167",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:168",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:169",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:17",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:170",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:171",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:172",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:173",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:174",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:175",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:176",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:177",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:178",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:179",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:18",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:180",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:181",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:182",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:183",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:184",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:185",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:186",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:187",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:188",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:189",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:19",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:190",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:191",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:192",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:193",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:194",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:195",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:197",
-      "error": "judge call failed"
+      "claim": "To change the preview picture, update your page's og:image meta tag to the desired image.",
+      "status": "unsupported",
+      "reason": "The passage does not provide instructions on how to change the og:image meta tag itself; it only mentions that Telegram uses this tag for previews."
     },
     {
       "id": "expert:198",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:199",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:2",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:20",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:200",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:21",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:22",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:23",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:24",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:25",
-      "error": "judge call failed"
+      "claim": "There is no mention of a known glitch preventing updates, so this method is the standard way to update menu item text.",
+      "status": "unsupported",
+      "reason": "The source does not address the presence or absence of glitches related to updating menu item text."
     },
     {
       "id": "expert:26",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:27",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:28",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:29",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:3",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:30",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:31",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:32",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:33",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:34",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:35",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:36",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:37",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:38",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:39",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:4",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:40",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:41",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:42",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:43",
-      "error": "judge call failed"
+      "claim": "Plans are set to renew automatically, but since you missed the renewal, buying a new plan will ensure your site remains live without downtime.",
+      "status": "unsupported",
+      "reason": "The source mentions that plans are set to renew automatically to prevent downtime, but it does not explicitly state that buying a new plan after missing a renewal ensures no downtime. This connection is not directly supported."
     },
     {
       "id": "expert:44",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:45",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:46",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:47",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:48",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:49",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:5",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:50",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:51",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:52",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:53",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:54",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:55",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:56",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:57",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:58",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:59",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:6",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:60",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:61",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:62",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:63",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:64",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:65",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:66",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:67",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:68",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:69",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:7",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:70",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:71",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:72",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:73",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:74",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:75",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:76",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:77",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:78",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:79",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:8",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:80",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:81",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:82",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:83",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:84",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:85",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:86",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:87",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:88",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:89",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:9",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:90",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:91",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:92",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:93",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:94",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:95",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:96",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:97",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:98",
-      "error": "judge call failed"
-    },
-    {
-      "id": "expert:99",
-      "error": "judge call failed"
+      "claim": "You can customize the low stock message on the Product Page by editing the text options under the Text tab in the Product Page settings.",
+      "status": "unsupported",
+      "reason": "The source does not mention the ability to customize the low stock message text under the Text tab in the Product Page settings. It only discusses general text customization options."
     }
-  ],
-  "unsupported": []
+  ]
 }
