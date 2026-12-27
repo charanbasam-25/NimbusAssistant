@@ -62,7 +62,7 @@ def embed(inputs):
     return vectors
 
 
-def search_vector(connection, question, limit, spec, *, query_vector=None):
+def search_vector(connection, question, limit, spec, *, query_vector=None, article_type=None):
     audiences, regions = PERSONA_ACCESS[question["persona"]]
     if query_vector is None:
         query_vector = embed([question["query"]])[0]
@@ -76,6 +76,7 @@ def search_vector(connection, question, limit, spec, *, query_vector=None):
                    FROM chunks c JOIN documents d ON d.id = c.document_id AND d.tenant_id = c.tenant_id
                    WHERE NOT c.flagged AND d.audience = ANY(%s) AND d.region = ANY(%s)
                      AND d.tenant_id = %s
+                     AND (%s::text IS NULL OR d.metadata->>'article_type' = %s)
                ) SELECT source_path, source_url, document_id, chunk_id, heading, content,
                     ordinal, title, source_commit, embedding_input, content_hash, embedding_spec,
                     processing,
@@ -88,6 +89,8 @@ def search_vector(connection, question, limit, spec, *, query_vector=None):
                 audiences,
                 regions,
                 question.get("tenant_id", DEFAULT_TENANT),
+                article_type,
+                article_type,
                 str(query_vector),
                 Jsonb(spec),
                 limit,
@@ -104,6 +107,19 @@ def search_vector(connection, question, limit, spec, *, query_vector=None):
 CANDIDATE_LIMIT = 20
 ANSWER_PAGES = 5
 ANSWER_SIBLING_CANDIDATES = 8
+
+
+def search_known_issues(connection, query, persona, tenant_id, *, spec=None, query_vector=None):
+    """Rank all visible issue chunks before keeping each article's best match."""
+    hits = search_vector(
+        connection,
+        {"query": query, "persona": persona, "tenant_id": tenant_id},
+        None,
+        spec or model_spec(),
+        query_vector=query_vector,
+        article_type="known_issue",
+    )
+    return top_k_documents(hits, 2)
 
 
 def dense_candidates(

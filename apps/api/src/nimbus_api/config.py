@@ -50,6 +50,7 @@ class RetrievalWeights(ConfigModel):
 
 
 class RetrievalSettings(ConfigModel):
+    known_issue_min_similarity: float | None = Field(default=None, ge=0, le=1)
     search_mode: RetrievalMode
     answer_mode: AnswerMode
     top_k: int = Field(ge=1, le=20)

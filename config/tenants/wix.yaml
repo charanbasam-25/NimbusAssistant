@@ -2,6 +2,7 @@ product_name: Wix
 ticket_mode: hybrid
 retrieval:
   search_mode: hybrid
+  known_issue_min_similarity: 0.72
   answer_mode: hybrid-article-score
   hybrid_candidate_depth: 40
   top_k: 5

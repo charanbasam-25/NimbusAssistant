@@ -1,12 +1,14 @@
 """Agent research tool validation, result shaping, and access boundaries."""
 
 from uuid import uuid4
+from dataclasses import replace
 from contextlib import contextmanager
 
 import psycopg
 import pytest
 from psycopg.types.json import Jsonb
 
+from nimbus_api import dense
 from nimbus_api.agent import tools
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.tickets import TicketOwner
@@ -146,7 +148,7 @@ def test_read_article_invisible_id_is_not_found():
     assert result.error == "not found"
 
 
-def test_check_known_issues_delegates_with_type_filter(monkeypatch):
+def test_unset_known_issue_threshold_keeps_legacy_search(monkeypatch):
     seen = []
 
     def fake(args, ctx):
@@ -158,6 +160,65 @@ def test_check_known_issues_delegates_with_type_filter(monkeypatch):
     assert result.ok
     assert seen[0].article_type == "known_issue"
     assert seen[0].query == "booking"
+
+
+@pytest.mark.parametrize("value", [-0.01, 1.01])
+def test_known_issue_threshold_bounds(value):
+    settings = context().config.retrieval.model_dump()
+    with pytest.raises(ValueError, match="known_issue_min_similarity"):
+        type(context().config.retrieval).model_validate({**settings, "known_issue_min_similarity": value})
+
+
+def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
+    tenant = f"tool-test-{uuid4().hex}"
+    spec = {"model": "fixture"}
+    monkeypatch.setattr(dense, "model_spec", lambda: spec)
+    monkeypatch.setattr(dense, "embed", lambda inputs: [[1] + [0] * 1023])
+    with psycopg.connect(database_url()) as db, db.transaction(force_rollback=True):
+        def insert(name, vectors, *, scope=tenant, kind="known_issue", region="global",
+                   audience="public", flagged=False):
+            doc = db.execute(
+                """INSERT INTO documents (tenant_id, source_url, source_commit, source_path, title,
+                       audience, region, content_hash, metadata)
+                   VALUES (%s, 'test://article', 'fixture', %s, %s, %s, %s, %s, %s)
+                   RETURNING id""",
+                (scope, name, name, audience, region, str(uuid4()), Jsonb({"article_type": kind})),
+            ).fetchone()[0]
+            for ordinal, vector in enumerate(vectors):
+                db.execute(
+                    """INSERT INTO chunks (tenant_id, document_id, ordinal, content, token_count,
+                           embedding_input, content_hash, embedding, embedding_spec, flagged)
+                       VALUES (%s, %s, %s, %s, 2, 'fixture', %s, %s::vector, %s, %s)""",
+                    (scope, doc, ordinal, str(vector), str(uuid4()),
+                     str(vector + [0] * 1022), Jsonb(spec), flagged),
+                )
+            return str(doc)
+
+        best = insert("best", [[4, 3], [1, 0]])
+        second = insert("second", [[1, 1]])
+        insert("third", [[0, 1]])
+        insert("foreign", [[1, 0]], scope=f"other-{uuid4().hex}")
+        insert("ordinary", [[1, 0]], kind="article")
+        insert("private", [[1, 0]], audience="internal")
+        insert("regional", [[1, 0]], region="R1")
+        insert("flagged", [[1, 0]], flagged=True)
+        ctx = context(db, tenant=tenant)
+
+        def check(threshold):
+            settings = ctx.config.retrieval.model_copy(update={"known_issue_min_similarity": threshold})
+            config = ctx.config.model_copy(update={"retrieval": settings})
+            result = tools.check_known_issues(tools.CheckKnownIssuesArgs(topic="booking"), replace(ctx, config=config))
+            assert result.ok
+            assert result.evidence_ids == [item["id"] for item in result.data["items"]]
+            return result.data["items"]
+
+        items = check(0)
+        assert [item["id"] for item in items] == [best, second]
+        assert items[0]["snippet"] == "[1, 0]"
+        assert items[1]["score"] == pytest.approx(2 ** -0.5)
+        assert check(1) == items[:1]
+        monkeypatch.setattr(dense, "embed", lambda inputs: [[0, -1] + [0] * 1022])
+        assert check(0.5) == []
 
 
 def test_tool_specs_require_every_property():

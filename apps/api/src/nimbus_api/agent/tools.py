@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from nimbus_api.access import PERSONA_ACCESS, Persona
 from nimbus_api.config import TenantConfig
+from nimbus_api.dense import search_known_issues
 from nimbus_api.hybrid import rank_answer_candidates
 from nimbus_api import tickets
 from nimbus_api.pii import mask_pii
@@ -181,7 +182,23 @@ def read_article(args: ReadArticleArgs, context: ToolContext) -> ToolResult:
 def check_known_issues(args: CheckKnownIssuesArgs, context: ToolContext) -> ToolResult:
     try:
         with context.connection.transaction():
-            return search_kb(SearchKbArgs(query=args.topic, article_type="known_issue"), context)
+            threshold = context.config.retrieval.known_issue_min_similarity
+            if threshold is None:
+                return search_kb(SearchKbArgs(query=args.topic, article_type="known_issue"), context)
+            hits = search_known_issues(context.connection, args.topic, context.persona, context.tenant_id)
+            items = [
+                {
+                    "id": hit["document_id"],
+                    "source_path": hit["source_path"],
+                    "title": hit["title"],
+                    "url": hit["source_url"] or "",
+                    "article_type": "known_issue",
+                    "snippet": hit["content"][:300],
+                    "score": hit["score"],
+                }
+                for hit in hits if hit["score"] >= threshold
+            ]
+            return ToolResult(ok=True, data={"items": items}, evidence_ids=[item["id"] for item in items])
     except Exception as error:
         logger.warning("check_known_issues failed: %s", type(error).__name__)
         return ToolResult(ok=False, error="search unavailable")
