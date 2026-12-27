@@ -1,9 +1,12 @@
-# 2026-12-27T07:57:50Z at 36c1f23
-Added masked conversation history to owner-bound agentic threads. The graph keeps the last six messages, capped at 2,000 characters each. It records the original user query and final reply once per completed turn, including clarification questions.
+# 2026-12-27T08:37:29Z at c5b2bd1
+M4.0 now drops invalid history entries with a content-free warning, rejects unsupported roles, and checks thread ownership before recording replies.
 
-The router uses this history to interpret follow-ups. Research and ticket handlers use the standalone query, with existing ticket continuation and secret handling preserved. Guests stay single-turn.
+Added the 30-conversation Wix fixture and SHA256 lock, the multiturn runner and offline scoring tests. The runner uses the shared ticket and Wix evaluation helpers, checks full WixQA article IDs, measures each turn, and reports conversation and turn metrics. It rolls back database changes, cleans up drafts and checkpoints, and never resumes approval. Guest runs explicitly use public Wix retrieval. The cross-user probe reuses the original thread in both modes.
 
-Added local tests for follow-ups, clarification, masking, limits, source exclusion, guest behavior and Postgres resume. The existing owner check still passes. The agent test fixture now explicitly selects agent mode.
+Changed test files only. 69 passed, 1 integration test deselected by the default pytest filter. No hosted calls or measurement runs were made.
 
-make test passed with 558 tests.
-make test-int passed with 51 tests and one Alembic deprecation warning.
+Memory on
+PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_multiturn.py --allow-hosted --out evals/reports/m4-0-multiturn
+
+Memory off
+PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_multiturn.py --allow-hosted --no-memory --out evals/reports/m4-0-multiturn-nomem
