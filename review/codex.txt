@@ -1,25 +1,10 @@
-# 2026-12-27T10:20:45Z at a14e443
-M4.2 adds the supplied router v2 prompt and locked Wix development set. Ten conversations are in the examples split and 26 are in tune. Tenant configs and the agentic graph select the prompt through prompts.router, which defaults to v1.
+# 2026-12-27T11:24:20Z at 44a23a0
+Wix uses router v2 and Nimbus Cloud uses v1. Ticket history keeps the masked message passed to the handler, preserving the rewritten details on continuation. The raw input checks for secrets and verification codes remain in place.
 
-The router-only replay carries earlier user turns and any clarification questions forward. It scores labelled turns and reports accuracy by kind and split, latency, and cost. All three runners record the prompt version and file SHA-256. The Wix manual runner requires explicit opt-in for hosted endpoints.
+The requested commits already exist on codex/nimbus-v2. The local origin/codex/nimbus-v2 tracking ref matches HEAD. Commit 8145e86 contains the code and tests. Commit 3d68bb9 contains both reports.
 
-A non-truncation error during the 900-token research retry now reports "model unavailable". A second truncated completion still reports "truncated".
+Reran the changed test files. 59 passed, 1 integration test deselected by pytest's default filter.
 
-The seven changed test files passed with 144 tests. Pytest's default filter deselected one integration test. No hosted calls were made. The A/B measurements are pending.
+The saved hybrid regression passed 56/60 with zero unapproved writes, matching the previous run and the same four failures (WT-17, WT-18, WT-30, WT-60). The v2 answer-to-ticket check passed 2/2 with zero writes. MT-25 kept cedar.example and MT-26 kept Premium. MT-25's initial research response was withheld after exceeding the 12,000-token budget, but the ticket checks passed.
 
-Run the following commands from the repository root with the model credentials set in the environment. The manual replay uses ROUTER_API_KEY, falling back to LLM_API_KEY or OPENAI_API_KEY.
-
-Dev tune, router v1
-PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_router_dev.py --prompt v1 --split tune --allow-hosted --out evals/reports/m4-2-router-dev-tune-v1
-
-Dev tune, router v2
-PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_router_dev.py --prompt v2 --split tune --allow-hosted --out evals/reports/m4-2-router-dev-tune-v2
-
-Multiturn v1.1, router v2
-PYTHONPATH=apps/api/src:evals LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-mini-2025-04-14 uv run --locked --project apps/api python evals/run_multiturn.py --fixture evals/fixtures/wix-multiturn-v1.1.yaml --router-prompt v2 --allow-hosted --out evals/reports/m4-2-multiturn-v1.1-router-v2
-
-Manual-30, router v1
-PYTHONPATH=apps/api/src:evals ROUTER_API_KEY="${ROUTER_API_KEY:-${LLM_API_KEY:-${OPENAI_API_KEY:-}}}" uv run --locked --project apps/api python evals/run_wix_router.py --cohort manual --model gpt-4.1-mini-2025-04-14 --model-id gpt-4.1-mini-2025-04-14 --base-url https://api.openai.com/v1 --allow-hosted --router-prompt v1 --output-dir evals/reports/m4-2-router-manual-30-v1
-
-Manual-30, router v2
-PYTHONPATH=apps/api/src:evals ROUTER_API_KEY="${ROUTER_API_KEY:-${LLM_API_KEY:-${OPENAI_API_KEY:-}}}" uv run --locked --project apps/api python evals/run_wix_router.py --cohort manual --model gpt-4.1-mini-2025-04-14 --model-id gpt-4.1-mini-2025-04-14 --base-url https://api.openai.com/v1 --allow-hosted --router-prompt v2 --output-dir evals/reports/m4-2-router-manual-30-v2
+The two saved reports total about $0.0415. I used the existing results and made no new hosted calls, commits or pushes.
