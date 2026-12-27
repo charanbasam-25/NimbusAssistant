@@ -1,8 +1,1 @@
-# 2026-12-27T07:47:46Z at 50495da
- M review/status.txt
-?? evals/reports/m4-ticket-agent-r2/
-?? evals/reports/m4-ticket-agent-r3/
-?? evals/reports/m4-ticket-hybrid-r2/
-?? evals/reports/m4-ticket-hybrid-r3/
-?? evals/reports/m4-ticket-single-r2/
-?? evals/reports/m4-ticket-single-r3/
+# 2026-12-27T07:58:31Z at 65ae314
