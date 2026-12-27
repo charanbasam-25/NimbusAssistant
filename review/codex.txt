@@ -1,18 +1,6 @@
-# 2026-12-27T12:12:54Z at 07bf38b
-Added the optional `retrieval.known_issue_min_similarity` setting (0–1). When set, `check_known_issues` ranks only accessible, unflagged known-issue chunks for the tenant by raw cosine similarity. It shows up to two articles whose best chunk meets the threshold. Unset tenants retain the existing search behavior.
+# 2026-12-27T12:22:43Z at 9e0b558
+Implemented all four deterministic policy declines with the exact replies. For verified owners, every ticket mode and ticket status checks the masked current request and any router rewrite before calling a handler or tool. Security routing now covers unexplained changes to sites, content, stores, account email and passwords. Existing non-incident checks still apply.
 
-Local WixQA calibration selected **0.72**, the lowest threshold reaching 90% dev precision. Test precision was **91.4%** (32/35) and recall was **100%** (32/32). Three of 200 negatives showed an issue. The threshold remains unset in tenant configs.
+The SHA-256-locked offline dev set scored 44/44 with 100% precision and recall for all six labels and zero misses. Reports are in evals/reports/m4-3-policy-dev/.
 
-The sweep and ten highest-scoring negatives are in `evals/reports/known-issue-calibration/summary.json` and `README.md`.
-
-Changed tests passed (20 passed, one existing integration test deselected).
-
-```sh
-uv run --locked --project apps/api pytest apps/api/tests/test_agent_tools.py evals/test_calibrate_known_issues.py -q -x 2>&1 | tail -15
-```
-
-Calibration command
-
-```sh
-uv run --locked --project apps/api python evals/calibrate_known_issues.py
-```
+Only the changed test files ran. 89 passed and 1 integration test was deselected. Graph tests verified that declines call no ticket handler or tool.
