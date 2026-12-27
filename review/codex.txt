@@ -1,3 +1,9 @@
-# 2026-12-22T15:28:30Z at 05c54be
-Changed config/tenants/wix.yaml, evals/reports/m4-hybrid-report.md, docs/TASKS.md, docs/OPEN_ISSUES.md, README.md.
-Test: make test — pending.
+# 2026-12-27T07:57:50Z at 36c1f23
+Added masked conversation history to owner-bound agentic threads. The graph keeps the last six messages, capped at 2,000 characters each. It records the original user query and final reply once per completed turn, including clarification questions.
+
+The router uses this history to interpret follow-ups. Research and ticket handlers use the standalone query, with existing ticket continuation and secret handling preserved. Guests stay single-turn.
+
+Added local tests for follow-ups, clarification, masking, limits, source exclusion, guest behavior and Postgres resume. The existing owner check still passes. The agent test fixture now explicitly selects agent mode.
+
+make test passed with 558 tests.
+make test-int passed with 51 tests and one Alembic deprecation warning.
