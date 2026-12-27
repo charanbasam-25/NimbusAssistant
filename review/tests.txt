@@ -1,4 +1,4 @@
-# 2026-12-27T12:26:53Z at 7844585
-........................................................................ [ 97%]
-...............                                                          [100%]
-663 passed, 51 deselected in 1.75s
+# 2026-12-27T12:31:54Z at 567b460
+FAILED apps/api/tests/test_agent_graph.py::test_policy_decline_stops_ticket_execution[hybrid-create_ticket-Make it P1.-Make my ticket P1.-priority_sla-I can't change ticket priority or promise response times. I can add a comment to your ticket explaining the urgency.]
+1 failed, 674 passed, 51 deselected in 1.76s
+make: *** [test] Error 1
