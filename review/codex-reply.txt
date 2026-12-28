@@ -1,6 +1,3 @@
-Hybrid and single now ask for the missing domain name after a bare ticket request and show approval with example-shop.com on turn three.
-Nimbus Cloud now uses 512 tokens for all callers. The v1 HTTP runner now pins 240 at evals/run_answer_api.py:20,26,82. The prototype uses apps/api/src/nimbus_api/llm.py:111.
-How do I update an item in a React state array? Live guest status answered, valid_numbers, 3,197 input + 328 output = 3,525 tokens.
-How do I update an object in React state? This replaces the refund suggestion. Live guest status answered, valid_numbers, 2,790 input + 312 output = 3,102 tokens.
-Neither MT-12 turn entered the bare-ticket path. All 3 isolated v1.1 reruns passed with the v2 router and troubleshoot intent on turn two.
-make test passed 814 tests. make test-int passed 58 tests with one Alembic deprecation warning.
+Final chat ticket decisions clear draft state, preserve shown issues and discard the stored draft. Missing drafts start fresh.
+Hybrid and single each produced two tickets after approving the domain request and only the checkout ticket after rejecting it.
+make test passed 816 tests. make test-int passed 62 tests with one Alembic deprecation warning.

@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 connected streaming chat and approvals. Hybrid and single now ask for missing ticket fields.
+M5.3 connected streaming chat and approvals. Final ticket decisions reset the draft and preserve shown issues.
 Nimbus Cloud uses 512 answer tokens. Both public React suggestions passed live citation checks.
-Local tests passed 814 unit and 58 integration checks. MT-12 passed three isolated reruns. [Results](../review/codex-reply.txt)
+Local tests passed 816 unit and 62 integration checks, including consecutive tickets in hybrid and single. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

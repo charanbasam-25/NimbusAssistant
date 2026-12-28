@@ -64,6 +64,9 @@ class DraftStore(RateStore):
     def get(self, key):
         return self.drafts.get(key)
 
+    def delete(self, key):
+        self.drafts.pop(key, None)
+
     def eval(self, script, *args):
         if script != main.tickets.REPLACE_DRAFT:
             return super().eval(script, *args)
@@ -110,31 +113,42 @@ def offline(chat_client, monkeypatch):
     return chat_client
 
 
-@pytest.mark.parametrize("mode", ["hybrid", "single"])
-def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, mode):
+@pytest.fixture(params=["hybrid", "single"])
+def ticket_store(monkeypatch, request):
     from nimbus_api.agent import ticket
 
-    client, headers, _ = offline
-    config = main.load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
+    config = main.load_tenant_config("wix").model_copy(update={"ticket_mode": request.param})
     monkeypatch.setattr(main, "load_tenant_config", lambda tenant: config)
     monkeypatch.setattr(ticket, "_known_issues", lambda *args: ({}, tools.ToolResult(True), []))
-    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
     store = DraftStore()
     monkeypatch.setattr(main, "get_rate_store", lambda: store)
     original_chat = FixtureLLM.chat
 
     def chat(self, messages, *, max_tokens=None):
+        if max_tokens == 256:
+            query = json.loads(messages[-1]["content"])["current_query"]
+            return json.dumps({"intent": "create_ticket", "standalone_query": query})
         if max_tokens is None:
+            if messages[-1]["content"] == "My checkout page freezes":
+                return json.dumps({"topic_id": "store_orders", "fields": {"issue": "checkout"}})
             assert messages[-1]["content"] == "My domain won't connect to my site."
             return json.dumps({"topic_id": "domains", "fields": {"issue": "connect"}})
         return original_chat(self, messages, max_tokens=max_tokens)
 
     monkeypatch.setattr(FixtureLLM, "chat", chat)
+    return store
+
+
+def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, ticket_store):
+    from nimbus_api.agent import ticket
+
+    client, headers, _ = offline
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
     auth = headers()
     first = client.post(CHAT, headers=auth, json={"message": "I need to open a support ticket."}).json()
     assert first["status"] == "needs_info"
     assert first["answer"] == "Sure. What's going wrong? Tell me what you were trying to do and what happened."
-    assert not store.drafts
+    assert not ticket_store.drafts
     second = client.post(CHAT, headers=auth, json={
         "thread_id": first["thread_id"], "message": "My domain won't connect to my site.",
     }).json()
@@ -149,6 +163,22 @@ def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, mode):
     assert third["pending"]["topic"] == "Domains"
     assert third["pending"]["fields"]["description"] == "My domain won't connect to my site."
     assert third["pending"]["fields"]["domain_name"] == "example-shop.com"
+
+
+def test_expired_draft_starts_fresh_ticket(offline, monkeypatch, ticket_store):
+    from nimbus_api.agent import ticket
+
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
+    client, headers, _ = offline
+    first = client.post(CHAT, headers=headers(), json={"message": "My domain won't connect to my site."}).json()
+    assert first["status"] == "needs_info"
+    ticket_store.drafts.clear()
+    second = client.post(CHAT, headers=headers(), json={
+        "thread_id": first["thread_id"], "message": "My checkout page freezes",
+    }).json()
+    assert second["status"] == "pending_approval"
+    assert second["pending"]["topic"] == "Store and orders"
+    assert second["pending"]["fields"]["description"] == "My checkout page freezes"
 
 
 def test_chat_reply_exposes_only_submitted_ticket_id():
@@ -446,6 +476,59 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
             db.execute("DELETE FROM ticket_approval_results WHERE owner_user_id = %s", (uid,))
             db.execute("DELETE FROM events WHERE attributes->>'ticket_id' = %s", (str(target),))
             db.execute("DELETE FROM tickets WHERE id = %s", (target,))
+            db.execute("DELETE FROM users WHERE id = %s", (uid,))
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("approve_first", [True, False])
+def test_second_ticket_after_decision(chat_client, ticket_store, approve_first):
+    client, headers, uid = chat_client
+    auth = headers()
+    url = database_url()
+    thread = None
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute(
+            "INSERT INTO users (id, email, password_hash, home_region, tenant_id) "
+            "VALUES (%s, %s, 'fixture', 'R1', 'wix')", (uid, f"{uid}@example.test"),
+        )
+        try:
+            first = client.post(CHAT, headers=auth, json={"message": "My domain won't connect to my site."}).json()
+            thread = first["thread_id"]
+            assert first["answer"] == "What is the domain name?"
+            domain = client.post(CHAT, headers=auth, json={
+                "thread_id": thread, "message": "example-shop.com",
+            }).json()["pending"]
+            assert domain["topic"] == "Domains"
+            assert domain["fields"]["domain_name"] == "example-shop.com"
+            path = f"{CHAT}/{thread}/resume"
+            decision = {"approved": approve_first}
+            if approve_first:
+                decision["revision"] = domain["revision"]
+            result = client.post(path, headers=auth, json={"decision": decision}).json()
+            assert result["status"] == ("approved" if approve_first else "rejected")
+            assert not ticket_store.drafts
+
+            message = "My checkout page freezes"
+            second = client.post(CHAT, headers=auth, json={"thread_id": thread, "message": message}).json()
+            assert second["status"] == "pending_approval"
+            checkout = second["pending"]
+            assert checkout["topic"] == "Store and orders"
+            assert checkout["fields"] == {"subject": message, "description": message, "issue": "checkout"}
+            result = client.post(path, headers=auth, json={
+                "decision": {"approved": True, "revision": checkout["revision"]},
+            }).json()
+            assert result["status"] == "approved"
+            assert not ticket_store.drafts
+            rows = db.execute(
+                "SELECT topic_id FROM tickets WHERE owner_user_id = %s ORDER BY topic_id", (uid,)
+            ).fetchall()
+            assert rows == ([("domains",)] if approve_first else []) + [("store_orders",)]
+        finally:
+            if thread:
+                with graph.postgres_checkpointer(url) as saver:
+                    saver.delete_thread(thread)
+            db.execute("DELETE FROM ticket_approval_results WHERE owner_user_id = %s", (uid,))
+            db.execute("DELETE FROM tickets WHERE owner_user_id = %s", (uid,))
             db.execute("DELETE FROM users WHERE id = %s", (uid,))
 
 

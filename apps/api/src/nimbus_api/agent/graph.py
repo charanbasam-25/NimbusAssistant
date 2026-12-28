@@ -21,7 +21,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from nimbus_api import ticket_assist
+from nimbus_api import ticket_assist, tickets
 from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.policy import REPLIES, policy_decline
 from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
@@ -368,11 +368,29 @@ def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: 
     return {"result": result, "status": "answered"}
 
 
+def _fresh_ticket_conversation(previous):
+    return {
+        "shown_issues": previous.get("shown_issues", []),
+        "draft": None, "last_question": None, "history": [],
+        "answers": {}, "question_counts": {},
+    }
+
+
 def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
-    if not _verified_owner(context):
+    owner = _verified_owner(context)
+    if not owner:
         return _sign_in_required()
     previous = state.get("ticket_conversation", {})
+    # Agent tool summaries omit the stored draft ID.
+    draft = previous.get("draft")
+    if draft and "id" in draft:
+        try:
+            tickets.load_draft(context.ticket_store, owner, UUID(str(draft["id"])))
+        except HTTPException as error:
+            if error.status_code != 404:
+                raise
+            previous = _fresh_ticket_conversation(previous)
     shown = list(previous.get("shown_issues", []))
     answers = {topic: fields.copy() for topic, fields in previous.get("answers", {}).items()}
     counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
@@ -486,6 +504,9 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
         )),
     )
     outcome = result["approval_result"]["status"]
+    if pending["action"] == "submit_ticket" and outcome in {"approved", "already_approved", "rejected"}:
+        tickets.discard_submitted_draft(context.ticket_store, owner, UUID(str(pending["target_id"])))
+        result["ticket_conversation"] = _fresh_ticket_conversation(state.get("ticket_conversation", {}))
     if outcome in {"approved", "already_approved"}:
         answer = {
             "submit_ticket": "Your ticket was submitted.",

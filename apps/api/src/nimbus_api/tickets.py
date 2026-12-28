@@ -219,7 +219,7 @@ def load_draft(store, owner, draft_id):
 
 
 def discard_submitted_draft(store, owner, draft_id):
-    # The database has committed. If Redis is down, the draft expires on its own.
+    # After a final decision, the draft expires on its own if Redis is down.
     try:
         store.delete(draft_key(owner, draft_id))
     except RedisError:
