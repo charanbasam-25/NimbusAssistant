@@ -18,6 +18,7 @@ let token = null;
 let answerFlow = null;
 let productName = null;
 let threadId = null;
+let pendingActions = null;
 let pendingAnswer = null;
 let pendingLogin = null;
 let turnNumber = 0;
@@ -96,6 +97,7 @@ function updateAccount(credential, account = {}) {
   answerFlow = account.answer_flow;
   productName = account.product_name;
   threadId = null;
+  pendingActions = null;
   scope.textContent = token ? `Signed in · ${account.persona} · ${productName}` : "Guest · Public docs";
   accountAction.textContent = token ? "Sign out" : "Sign in";
   conversation.replaceChildren();
@@ -280,7 +282,7 @@ function showAnswer(result, responseTurn) {
       : result.answer;
     addFeedback(entry, result.answer_id);
     addTicketOffer(entry);
-    return;
+    return 0;
   }
 
   const { entry, body } = responseTurn ?? turn("Nimbus", "answer");
@@ -319,6 +321,7 @@ function showAnswer(result, responseTurn) {
     entry.append(section);
   }
   addFeedback(entry, result.answer_id);
+  return used.size;
 }
 
 const stepLabels = {
@@ -388,7 +391,8 @@ function showReceipt(steps, sourceCount, started) {
   receipt.className = "receipt";
   const summary = document.createElement("summary");
   const elapsed = ((performance.now() - started) / 1000).toFixed(1);
-  const label = sourceCount ? `Checked against ${sourceCount} sources` : "Done";
+  const noun = sourceCount === 1 ? "source" : "sources";
+  const label = sourceCount ? `Checked against ${sourceCount} ${noun}` : "Done";
   summary.textContent = `${label} · ${elapsed} s`;
   for (const step of steps.children) step.dataset.state = "done";
   steps.replaceWith(receipt);
@@ -428,6 +432,7 @@ function showPending(entry, pending) {
   const actionName = pending.action === "close_my_ticket" ? "Close ticket" : "Add comment";
   const actions = document.createElement("div");
   actions.className = "chat-actions";
+  pendingActions = actions;
   const labels = offer ? ["Open a ticket", "No thanks"]
     : submit ? ["Submit ticket", "Don't submit"] : [actionName, "Cancel"];
   const decisions = offer
@@ -441,7 +446,8 @@ function showPending(entry, pending) {
       if (pendingAnswer || button.disabled) return;
       for (const choice of buttons) choice.disabled = true;
       const decision = decisions[index];
-      const result = await chatTurn(`/v1/chat/${encodeURIComponent(threadId)}/resume/stream`, { decision });
+      const path = `/v1/chat/${encodeURIComponent(threadId)}/resume/stream`;
+      const result = await chatTurn(path, { decision }, actions);
       if (!result) return;
       if (submit && decision.approved && ["approved", "already_approved"].includes(result.status)) {
         actions.classList.remove("chat-actions");
@@ -457,7 +463,7 @@ function showPending(entry, pending) {
   entry.append(card);
 }
 
-async function recoverThread(controller) {
+async function recoverThread(controller, actions) {
   chatStatus.textContent = "Still working on your last message…";
   if (!threadId) return;
   const path = `/v1/chat/${encodeURIComponent(threadId)}`;
@@ -469,10 +475,15 @@ async function recoverThread(controller) {
     const state = await request(path, { credential: token, signal });
     if (signal.aborted || state.in_progress) continue;
     chatStatus.textContent = "";
+    actions?.remove();
+    pendingActions = null;
     if (state.pending) {
       const { entry, body } = turn("Nimbus", "answer");
       body.textContent = state.pending.offer ?? "";
       showPending(entry, state.pending);
+    } else {
+      const last = state.history.findLast((item) => item.role === "assistant");
+      if (last) turn("Nimbus", "answer").body.textContent = last.content;
     }
     return;
   }
@@ -509,9 +520,8 @@ function finishTurn(controller) {
   conversation.lastElementChild?.scrollIntoView({ block: "nearest" });
 }
 
-async function chatTurn(path, payload) {
+async function chatTurn(path, payload, actions = pendingActions) {
   const controller = beginTurn();
-  const previousActions = conversation.querySelector(".chat-actions");
   const started = performance.now();
   const responseTurn = turn("Nimbus", "answer");
   const { entry, body } = responseTurn;
@@ -525,13 +535,15 @@ async function chatTurn(path, payload) {
     const result = await readChatStream(response, (event) => updateStep(steps, event));
     if (pendingAnswer !== controller) return;
     threadId = result.thread_id;
-    if (payload.message) previousActions?.remove();
+    if (payload.message) actions?.remove();
+    pendingActions = null;
+    let citedCount = 0;
     if (result.status === "answered") {
-      showAnswer(result, responseTurn);
+      citedCount = showAnswer(result, responseTurn);
     } else {
       body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
     }
-    showReceipt(steps, result.sources.length, started);
+    showReceipt(steps, citedCount, started);
     showPending(entry, result.pending);
     chatStatus.textContent = "";
     return result;
@@ -539,18 +551,19 @@ async function chatTurn(path, payload) {
     entry.remove();
     if (pendingAnswer !== controller) return;
     if (error.status === 409) {
-      previousActions?.remove();
       try {
-        await recoverThread(controller);
+        await recoverThread(controller, actions);
         return;
       } catch (pollError) {
         if (pendingAnswer !== controller || pollError.name === "TimeoutError") return;
         error = pollError;
       }
     }
-    if (error.status === 404) previousActions?.remove();
-    else if (payload.decision) {
-      for (const button of previousActions?.querySelectorAll("button") ?? []) button.disabled = false;
+    if (error.status === 404) {
+      actions?.remove();
+      pendingActions = null;
+    } else if (actions) {
+      for (const button of actions.querySelectorAll("button")) button.disabled = false;
     }
     showError(error, true);
     if (payload.message && pendingAnswer === controller) question.value = payload.message;
