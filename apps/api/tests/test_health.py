@@ -33,7 +33,8 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
         assert "Sources for this answer" in script.text
         assert "Open article (opens in a new tab)" in script.text
         assert "Checking the answer" in script.text
-        assert "innerHTML" not in script.text
+        for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+            assert unsafe not in script.text
         assert client.get("/chat/assets/tickets.js").status_code == 200
 
 

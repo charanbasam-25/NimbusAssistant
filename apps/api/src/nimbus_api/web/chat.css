@@ -195,7 +195,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 }
 .turn { flex: none; min-width: 0; }
 .turn h2 { color: var(--accent); font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-.turn p {
+.turn p, .answer-body {
   max-width: 68ch;
   font-size: 16px;
   line-height: 1.6;
@@ -208,7 +208,30 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
   border-radius: 14px;
   max-width: 80%;
 }
-.turn.answer > p:not(:empty) { animation: appear 150ms ease-out; }
+.turn.answer > :is(p, .answer-body):not(:empty) { animation: appear 150ms ease-out; }
+.answer-body { min-width: 0; }
+.answer-body > * + * { margin-top: 12px; }
+.answer-body h3 { margin-top: 20px; font-size: 16px; font-weight: 600; }
+.answer-body strong { font-weight: 600; }
+.answer-body :is(ol, ul) { margin-bottom: 0; padding-left: 24px; }
+.answer-body li + li { margin-top: 4px; }
+.answer-body code { font-size: 14px; }
+.code-block {
+  background: var(--surface);
+  border: 1px solid var(--mist);
+  border-radius: 10px;
+}
+.code-block button {
+  display: flex;
+  margin-left: auto;
+  font-size: 13px;
+}
+.code-block pre {
+  overflow-x: auto;
+  white-space: pre;
+  padding: 0 16px 16px;
+  font-size: 14px;
+}
 .turn.notice { color: var(--slate); border-left: 2px solid var(--amber); padding-left: 16px; }
 .notice h2 { color: inherit; }
 .citation { position: relative; font-size: 13px; font-weight: 600; text-decoration: none; }
@@ -285,11 +308,11 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.turn:has(.skeleton) > p, .skeleton {
+.turn:has(.skeleton) > :is(p, .answer-body), .skeleton {
   grid-column: 1;
   grid-row: 2;
 }
-.turn:has(.steps + .skeleton) > p, .steps + .skeleton {
+.turn:has(.steps + .skeleton) > :is(p, .answer-body), .steps + .skeleton {
   grid-row: 3;
 }
 .skeleton {
@@ -352,9 +375,11 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
     font-weight: 500;
     margin-bottom: 6px;
   }
-  .source-rail ol { display: grid; gap: 8px; }
+  .source-rail ol { display: grid; gap: 20px; }
   .source-rail li {
-    padding: 8px 10px;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    padding: 0 10px;
     border-left: 2px solid transparent;
     border-radius: 0 8px 8px 0;
   }
@@ -364,13 +389,14 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
   }
   .citation.highlight { background: var(--mist); text-decoration: underline; }
   .source-label {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: 8px;
+    display: contents;
     font-size: 14px;
     font-weight: 500;
   }
-  .source-label span:first-child { color: var(--accent); font-weight: 600; }
+  .source-label span:first-child { grid-column: 1; color: var(--accent); font-weight: 600; }
+  .source-label span:not(:first-child), .source-rail details, .source-rail .source-link {
+    grid-column: 2;
+  }
   .source-context, .source-preview {
     color: var(--slate);
     font-size: 13px;
@@ -378,7 +404,6 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
     overflow: hidden;
   }
   .source-context {
-    grid-column: 2;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -400,7 +425,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
   .source-rail details[open] summary::before { content: "Show less"; color: var(--accent); }
   .source-rail .source-content { margin-top: 0; font-size: 13px; }
   .source-rail li .source-link, .source-link span:first-child { display: inline-flex; }
-  .source-rail .source-link { min-height: 32px; font-size: 13px; }
+  .source-rail .source-link { justify-self: start; min-height: 32px; font-size: 13px; }
 }
 @property --sweep {
   syntax: "<percentage>";
@@ -446,7 +471,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 @keyframes disappear { to { opacity: 0; } }
 @keyframes appear { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .turn.answer > p:not(:empty) { animation: none; }
+  .turn.answer > :is(p, .answer-body):not(:empty) { animation: none; }
 }
 
 .approval {

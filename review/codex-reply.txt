@@ -1,4 +1,4 @@
-At 1100px and above each answer has a sticky 260px source rail beside the 680px reading column. Smaller screens keep the chips.
-Citations and notes highlight each other. Chrome verified focus, scrolling, guest excerpts, reduced motion and the aligned loading rail.
-Captured ui-answer.png, ui-answer-long.png, ui-loading.png, ui-mobile.png and ui-dark.png with offline fixtures.
-make test passed 817 tests. Minimum highlighted text contrast was 4.58:1 in light mode and 5.20:1 in dark mode.
+Source notes now use a 28px number column and 20px gaps. Mobile chips share the rail title.
+Chat and guest answers render headings, paragraphs, lists, bold text, inline code and copyable code blocks using DOM nodes.
+Offline Chrome verified literal HTML and links, citation handling, code scrolling and clipboard contents. Refreshed the three requested screenshots.
+make test passed 817 tests, including the four unsafe HTML checks.

@@ -243,7 +243,7 @@ function sourceDetails(source, id) {
   const number = document.createElement("span");
   number.textContent = `[${source.number}]`;
   const title = document.createElement("span");
-  title.textContent = source.title || source.source_path || source.heading || "Source";
+  title.textContent = source.title || source.heading || source.source_path || "Source";
   const context = document.createElement("span");
   context.className = "source-context";
   context.textContent = source.heading || source.source_path || "";
@@ -252,7 +252,7 @@ function sourceDetails(source, id) {
   const details = document.createElement("details");
   const summary = document.createElement("summary");
   const chip = document.createElement("span");
-  chip.textContent = source.heading || source.title || source.source_path || "Source";
+  chip.textContent = title.textContent;
   summary.append(number.cloneNode(true), chip);
   details.append(summary);
   if (source.content) {
@@ -360,6 +360,115 @@ function addFeedback(entry, answerId) {
 
 const withheldMessage = "Nimbus couldn’t verify the answer’s sources. Try asking a more specific question.";
 
+function codeBlock(text) {
+  const block = document.createElement("div");
+  block.className = "code-block";
+  const pre = document.createElement("pre");
+  const code = document.createElement("code");
+  code.textContent = text;
+  pre.append(code);
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.textContent = "Copy";
+  copy.setAttribute("aria-live", "polite");
+  let reset;
+  copy.addEventListener("click", async () => {
+    clearTimeout(reset);
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Copy failed";
+    }
+    reset = setTimeout(() => { copy.textContent = "Copy"; }, 1500);
+  });
+  block.append(copy, pre);
+  return block;
+}
+
+function renderAnswer(text, sources, prefix) {
+  const body = document.createElement("div");
+  body.className = "answer-body";
+  const used = new Map();
+
+  function inline(parent, content) {
+    const tokens = /`([^`\n]+)`|\*\*((?:`[^`\n]*`|[^`\n])+?)\*\*|!?\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\]\([^\n)]*\)|<[^>\n]*>|(?<![\w\\])\[(\d+)\](?!\()/g;
+    let offset = 0;
+    for (const match of content.matchAll(tokens)) {
+      parent.append(content.slice(offset, match.index));
+      offset = match.index + match[0].length;
+      const number = Number(match[3]);
+      if (match[1] !== undefined) {
+        const code = document.createElement("code");
+        code.textContent = match[1];
+        parent.append(code);
+      } else if (match[2] !== undefined) {
+        const strong = document.createElement("strong");
+        inline(strong, match[2]);
+        parent.append(strong);
+      } else if (sources.has(number)) {
+        const citation = document.createElement("a");
+        citation.className = "citation";
+        citation.href = `#${prefix}${number}`;
+        citation.textContent = match[0];
+        citation.setAttribute("aria-label", `Source ${number}`);
+        if (!used.has(number)) used.set(number, []);
+        used.get(number).push(citation);
+        parent.append(citation);
+      } else {
+        parent.append(match[0]);
+      }
+    }
+    parent.append(content.slice(offset));
+  }
+
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  let paragraph = [];
+  let list = null;
+  function flushParagraph() {
+    if (!paragraph.length) return;
+    const p = document.createElement("p");
+    inline(p, paragraph.join("\n"));
+    body.append(p);
+    paragraph = [];
+  }
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const item = line.match(/^\s*(?:[-*]|(\d+)\.)\s+(.+)$/);
+    if (item) {
+      flushParagraph();
+      const type = item[1] ? "ol" : "ul";
+      if (list?.localName !== type) {
+        list = document.createElement(type);
+        if (item[1]) list.start = Number(item[1]);
+        body.append(list);
+      }
+      const li = document.createElement("li");
+      inline(li, item[2]);
+      list.append(li);
+      continue;
+    }
+    list = null;
+    const heading = line.match(/^#{1,3}\s+(.+)$/);
+    if (!line.trim() || heading || /^\s*```[\w.+-]*\s*$/.test(line)) {
+      flushParagraph();
+      if (heading) {
+        const label = document.createElement("h3");
+        inline(label, heading[1]);
+        body.append(label);
+      } else if (line.trim()) {
+        const start = ++i;
+        while (i < lines.length && !/^\s*```\s*$/.test(lines[i])) i++;
+        body.append(codeBlock(lines.slice(start, i).join("\n")));
+      }
+    } else {
+      paragraph.push(line);
+    }
+  }
+  flushParagraph();
+  return { body, used };
+}
+
 function showAnswer(result, responseTurn) {
   if (result.status !== "answered") {
     const withheld = result.status === "withheld";
@@ -377,28 +486,9 @@ function showAnswer(result, responseTurn) {
   const { entry, body } = responseTurn ?? turn("Nimbus", "answer");
   const prefix = `source-${++turnNumber}-`;
   const sources = new Map(result.sources.map((source) => [source.number, source]));
-  const used = new Map();
-  const references = /```[^]*?(?:```|$)|`[^`\n]*`|(?<![\w\\])\[(\d+)\](?!\()/g;
-  let offset = 0;
-  for (const match of result.answer.matchAll(references)) {
-    body.append(result.answer.slice(offset, match.index));
-    offset = match.index + match[0].length;
-    const number = Number(match[1]);
-    if (!sources.has(number)) {
-      body.append(match[0]);
-      continue;
-    }
-    const id = prefix + number;
-    if (!used.has(number)) used.set(number, []);
-    const citation = document.createElement("a");
-    citation.className = "citation";
-    citation.href = `#${id}`;
-    citation.textContent = match[0];
-    citation.setAttribute("aria-label", `Source ${number}`);
-    used.get(number).push(citation);
-    body.append(citation);
-  }
-  body.append(result.answer.slice(offset));
+  const formatted = renderAnswer(result.answer, sources, prefix);
+  body.replaceWith(formatted.body);
+  const { used } = formatted;
   if (used.size) {
     const section = document.createElement("aside");
     section.className = "sources source-rail";
