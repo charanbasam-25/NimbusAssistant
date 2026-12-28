@@ -20,6 +20,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     nimbus = load_tenant_config("nimbus-cloud")
     wix = load_tenant_config("wix")
     assert nimbus.answer_flow == "direct"
+    assert nimbus.suggestions is None
     assert wix.answer_flow == "agentic"
     assert (nimbus.retrieval.search_mode, nimbus.retrieval.answer_mode, nimbus.retrieval.top_k) == (
         "keyword",
@@ -40,6 +41,24 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid-article-score", 40)
     assert wix.ticket_catalog == "data/tickets/topics-wix.yaml"
     assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket", "submit_ticket")
+
+
+def test_tenant_suggestions_accept_three_prompts_at_length_limits(tmp_path):
+    content = load_tenant_config("nimbus-cloud").model_dump(mode="json")
+    content.update(ticket_catalog=None, ticket_rule_topics=None, enabled_tools=["retrieve"])
+    content["suggestions"] = ["Ask", "Question", "x" * 120]
+    write_config(tmp_path, content)
+    assert load_tenant_config("fixture", tmp_path).suggestions == tuple(content["suggestions"])
+
+
+@pytest.mark.parametrize("suggestions", [["Ask"] * 4, ["Hi"], ["   "], ["x" * 121], [123], "Ask"])
+def test_invalid_tenant_suggestions(tmp_path, suggestions):
+    content = load_tenant_config("nimbus-cloud").model_dump(mode="json")
+    content.update(ticket_catalog=None, ticket_rule_topics=None, enabled_tools=["retrieve"])
+    content["suggestions"] = suggestions
+    write_config(tmp_path, content)
+    with pytest.raises(TenantConfigError, match="fixture"):
+        load_tenant_config("fixture", tmp_path)
 
 
 @pytest.mark.parametrize("version", ["v2", "v3"])

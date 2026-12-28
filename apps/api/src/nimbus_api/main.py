@@ -292,6 +292,7 @@ def me(
         "persona": persona,
         "answer_flow": config.answer_flow,
         "product_name": config.product_name,
+        "suggestions": config.suggestions,
         "user_id": claims["sub"],
         "role": claims["role"],
         "region": claims["region"],

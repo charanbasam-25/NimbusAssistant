@@ -1,4 +1,7 @@
 product_name: Wix
+suggestions:
+  - "How do I connect my domain?"
+  - "Why won't my site publish?"
 answer_flow: agentic
 ticket_mode: hybrid
 retrieval:

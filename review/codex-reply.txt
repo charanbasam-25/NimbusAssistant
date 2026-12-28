@@ -1,5 +1,4 @@
-Redesigned /chat with a centered layout, light and dark themes, and self-hosted Instrument Sans under the OFL.
-The composer grows to eight lines. Enter sends and Shift+Enter adds a line.
-Restyled messages, source chips, receipts, approvals and dialogs. Minimum text contrast is 4.58:1.
-Added and tested the /chat Content-Security-Policy header. make test passed 796 tests.
-Playwright verified offline chat at widths down to 360px and saved five screenshots in review/.
+Polished the composer focus ring, citation spacing and source chips, and moved Open a ticket into the top bar.
+Updated guest, receipt and approval copy and reordered ticket fields for review.
+Tenant suggestions now come from /me, with up to three validated prompts and defaults for unconfigured tenants.
+make test passed 803 tests. Playwright verified widths from 360px to 1280px and refreshed all five screenshots.

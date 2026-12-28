@@ -9,7 +9,7 @@ from urllib.parse import quote
 
 import yaml
 from dotenv import load_dotenv
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from nimbus_api.access import TENANT_ID
 
@@ -32,6 +32,7 @@ RouterVersion = Literal["v1", "v2"]
 AnswerSelection = Literal["5+siblings", "7-distinct"]
 TenantTool = Literal["retrieve", "ticket_catalog", "draft_ticket", "assist_ticket", "submit_ticket"]
 Weight = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Suggestion = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
 
 
 class ConfigModel(BaseModel):
@@ -73,6 +74,7 @@ class TicketRuleTopics(ConfigModel):
 
 class TenantConfig(ConfigModel):
     product_name: str
+    suggestions: tuple[Suggestion, ...] | None = Field(default=None, max_length=3, strict=False)
     answer_flow: Literal["direct", "cascade", "agentic"] = "direct"
     retrieval: RetrievalSettings
     prompts: PromptSettings

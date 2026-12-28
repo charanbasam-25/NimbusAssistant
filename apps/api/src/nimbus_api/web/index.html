@@ -13,7 +13,8 @@
   <header class="topbar">
     <a class="brand" href="/chat"><span aria-hidden="true" class="brand-mark">N</span> Nimbus</a>
     <aside class="account" aria-label="Workspace">
-      <p id="scope" role="status">Guest · Public docs</p>
+      <p id="scope" role="status">Public docs only</p>
+      <button id="open-ticket" type="button">Open a ticket</button>
       <button id="account-action" type="button">Sign in</button>
     </aside>
   </header>
@@ -28,13 +29,10 @@
         <textarea id="question" name="query" rows="1" minlength="3" maxlength="1000" required placeholder="Ask a question…"></textarea>
         <button type="submit" id="send" aria-label="Send"><span aria-hidden="true">↑</span></button>
       </div>
-      <div class="composer-meta">
-        <label id="trace-consent" hidden>
-          <input type="checkbox" id="review-opt-in">
-          Share this exchange with reviewers for up to 14 days
-        </label>
-        <button id="open-ticket" type="button">Open a ticket</button>
-      </div>
+      <label id="trace-consent" hidden>
+        <input type="checkbox" id="review-opt-in">
+        Share this exchange with reviewers for up to 14 days
+      </label>
       <p id="chat-status" role="status"></p>
     </form>
     <div class="suggestions" aria-label="Suggested questions">

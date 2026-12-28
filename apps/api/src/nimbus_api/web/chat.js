@@ -10,8 +10,8 @@ const accountAction = document.querySelector("#account-action");
 const conversation = document.querySelector("#conversation");
 const welcome = document.querySelector("#welcome");
 const welcomeTitle = document.querySelector("#welcome-title");
-const suggestions = document.querySelectorAll(".suggestions button");
-const defaultSuggestions = Array.from(suggestions, (button) => button.textContent);
+const suggestions = document.querySelector(".suggestions");
+const defaultSuggestions = Array.from(suggestions.children, (button) => button.textContent);
 const dialog = document.querySelector("#login-dialog");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
@@ -101,12 +101,15 @@ function updateAccount(credential, account = {}) {
   productName = account.product_name;
   threadId = null;
   pendingActions = null;
-  scope.textContent = token ? `${productName} workspace` : "Guest · Public docs";
+  scope.textContent = token ? `${productName} workspace` : "Public docs only";
   welcomeTitle.textContent = token && productName ? `Ask about your ${productName} site` : "How can we help?";
-  const prompts = usesChat()
-    ? ["How do I connect my domain?", "Why won’t my site publish?"]
-    : defaultSuggestions;
-  suggestions.forEach((button, index) => { button.textContent = prompts[index]; });
+  const prompts = account.suggestions?.length ? account.suggestions : defaultSuggestions;
+  suggestions.replaceChildren(...prompts.map((prompt) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = prompt;
+    return button;
+  }));
   accountAction.textContent = token ? "Sign out" : "Sign in";
   conversation.replaceChildren();
   question.value = "";
@@ -207,8 +210,11 @@ function sourceDetails(source, id) {
   item.id = id;
   const details = document.createElement("details");
   const summary = document.createElement("summary");
-  const title = source.heading || source.title || source.source_path;
-  summary.textContent = title ? `[${source.number}] ${title}` : `Source ${source.number}`;
+  const number = document.createElement("span");
+  number.textContent = `[${source.number}]`;
+  const title = document.createElement("span");
+  title.textContent = source.heading || source.title || source.source_path || "Source";
+  summary.append(number, title);
   details.append(summary);
   if (source.content) {
     const excerpt = document.createElement("pre");
@@ -401,8 +407,8 @@ function showReceipt(steps, sourceCount, started) {
   const summary = document.createElement("summary");
   const elapsed = ((performance.now() - started) / 1000).toFixed(1);
   const noun = sourceCount === 1 ? "source" : "sources";
-  const label = sourceCount ? `Checked against ${sourceCount} ${noun}` : "Done";
-  summary.textContent = `${label} · ${elapsed} s`;
+  const label = sourceCount ? `Checked against ${sourceCount} ${noun}` : "Finished";
+  summary.textContent = `${label} in ${elapsed} s`;
   for (const step of steps.children) step.dataset.state = "done";
   steps.replaceWith(receipt);
   receipt.append(summary, steps);
@@ -414,10 +420,12 @@ function approvalCard(pending) {
   const heading = document.createElement("h3");
   heading.textContent = "Review your ticket";
   const details = document.createElement("dl");
+  const { subject, description, ...remaining } = pending.fields ?? {};
   const fields = [
     ["Topic", pending.topic],
-    ["Ticket", pending.ticket?.subject],
-    ...Object.entries(pending.fields ?? {}),
+    ["Subject", subject ?? pending.ticket?.subject],
+    ["Description", description],
+    ...Object.entries(remaining),
     ["Comment", pending.comment],
   ];
   for (const [label, value] of fields) {
@@ -432,11 +440,14 @@ function approvalCard(pending) {
   return card;
 }
 
-function showPending(entry, pending) {
+function showPending({ entry, body }, pending) {
   if (!pending) return;
   const offer = pending.kind === "ticket_offer";
   if (!offer && pending.kind !== "approval") return;
   const submit = !offer && (!pending.action || pending.action === "submit_ticket");
+  if (!offer) {
+    body.textContent = submit ? "Check the details, then submit your ticket." : "Check the details, then confirm.";
+  }
   const card = offer ? document.createElement("div") : approvalCard(pending);
   const actionName = pending.action === "close_my_ticket" ? "Close ticket" : "Add comment";
   const actions = document.createElement("div");
@@ -461,7 +472,7 @@ function showPending(entry, pending) {
       if (!result) return;
       if (submit && decision.approved && ["approved", "already_approved"].includes(result.status)) {
         actions.classList.remove("chat-actions");
-        actions.textContent = result.ticket_id ? `Ticket submitted · ${result.ticket_id}` : "Ticket submitted";
+        actions.textContent = result.ticket_id ? `Ticket submitted (${result.ticket_id})` : "Ticket submitted";
       } else {
         actions.remove();
       }
@@ -488,9 +499,9 @@ async function recoverThread(controller, actions) {
     actions?.remove();
     pendingActions = null;
     if (state.pending) {
-      const { entry, body } = turn("Nimbus", "answer");
-      body.textContent = state.pending.offer ?? "";
-      showPending(entry, state.pending);
+      const responseTurn = turn("Nimbus", "answer");
+      responseTurn.body.textContent = state.pending.offer ?? "";
+      showPending(responseTurn, state.pending);
     } else {
       const last = state.history.findLast((item) => item.role === "assistant");
       if (last) turn("Nimbus", "answer").body.textContent = last.content;
@@ -554,7 +565,7 @@ async function chatTurn(path, payload, actions = pendingActions) {
       body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
     }
     showReceipt(steps, citedCount, started);
-    showPending(entry, result.pending);
+    showPending(responseTurn, result.pending);
     chatStatus.textContent = "";
     return result;
   } catch (error) {
@@ -644,9 +655,9 @@ async function submitQuestion(query) {
   }
 }
 
-for (const button of suggestions) {
-  button.addEventListener("click", () => {
-    question.value = button.textContent.trim();
-    question.focus();
-  });
-}
+suggestions.addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  question.value = button.textContent.trim();
+  question.focus();
+});

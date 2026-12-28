@@ -207,10 +207,11 @@ def test_expired_or_foreign_key_token_is_401(client, foreign_key) -> None:
     assert connection.calls == []
 
 
-@pytest.mark.parametrize(("tenant", "flow", "product"), [
-    ("wix", "agentic", "Wix"), ("nimbus-cloud", "direct", "Nimbus Cloud"),
+@pytest.mark.parametrize(("tenant", "flow", "product", "suggestions"), [
+    ("wix", "agentic", "Wix", ["How do I connect my domain?", "Why won't my site publish?"]),
+    ("nimbus-cloud", "direct", "Nimbus Cloud", None),
 ])
-def test_me_returns_r2_claims_and_guest(client, tenant, flow, product) -> None:
+def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestions) -> None:
     test_client, _, settings = client
     token = issue_token(settings, "r2-user-id", "user", "R2", tenant_id=tenant)
 
@@ -221,6 +222,7 @@ def test_me_returns_r2_claims_and_guest(client, tenant, flow, product) -> None:
     assert authenticated.json()["persona"] == "R2"
     assert authenticated.json()["answer_flow"] == flow
     assert authenticated.json()["product_name"] == product
+    assert authenticated.json()["suggestions"] == suggestions
     assert authenticated.json()["user_id"] == "r2-user-id"
     assert authenticated.json()["region"] == "R2"
     assert authenticated.json()["role"] == "user"

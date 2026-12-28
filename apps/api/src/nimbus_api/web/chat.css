@@ -78,7 +78,7 @@ pre, code { font-family: ui-monospace, monospace; }
   white-space: nowrap;
 }
 
-.topbar, .account, .composer-row, .composer-meta, .ticket-header {
+.topbar, .account, .composer-row, .ticket-header {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -139,13 +139,15 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 .composer { flex: none; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
 .composer-row {
   align-items: flex-end;
-  padding: 10px 10px 10px 18px;
+  padding: 9px 9px 9px 17px;
   background: var(--surface);
-  border: 1px solid var(--mist);
+  border: 2px solid var(--mist);
   border-radius: 24px;
 }
-.composer-row:focus-within { border-color: var(--accent); }
-.composer-row:has(#question:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.composer-row:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
 #question {
   flex: 1;
   min-width: 0;
@@ -158,7 +160,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
   border: 0;
   resize: none;
 }
-#question:focus-visible { outline: none; }
+#question:focus-visible, #send:focus-visible { outline: none; }
 #question::placeholder { color: var(--slate); opacity: 1; }
 #send, #submit-login, .ticket-primary {
   background: var(--accent);
@@ -169,12 +171,11 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 #send { width: 44px; padding: 0; border-radius: 50%; font-size: 24px; }
 #send:hover { text-decoration: none; }
 #send:disabled, .ticket-primary:disabled { background: var(--mist); color: var(--slate); }
-.composer-meta { justify-content: space-between; flex-wrap: wrap; gap: 0 12px; }
-.composer-meta, #chat-status, #login-status, #ticket-status, .feedback, .receipt, .steps {
+#trace-consent, #chat-status, #login-status, #ticket-status, .feedback, .receipt, .steps {
   color: var(--slate);
   font-size: 13px;
 }
-#open-ticket { margin-left: auto; padding-inline: 6px; }
+#open-ticket { padding-inline: 6px; white-space: nowrap; }
 #trace-consent { display: flex; align-items: center; gap: 8px; cursor: pointer; min-height: 44px; }
 #review-opt-in { accent-color: var(--accent); margin: 0; width: 16px; height: 16px; }
 #chat-status:not(:empty) { padding: 4px 6px; }
@@ -208,7 +209,7 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 .turn.answer { animation: appear 150ms ease-out; }
 .turn.notice { color: var(--slate); border-left: 2px solid var(--amber); padding-left: 16px; }
 .notice h2 { color: inherit; }
-.citation { position: relative; font-size: 13px; font-weight: 600; text-decoration: none; padding-inline: 2px; }
+.citation { position: relative; font-size: 13px; font-weight: 600; text-decoration: none; }
 .citation::after {
   content: "";
   position: absolute;
@@ -229,13 +230,23 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 .sources li { max-width: 100%; scroll-margin-block: 12px; }
 .sources li:has(details[open]) { flex-basis: 100%; }
 .sources summary {
-  padding: 6px 14px;
-  color: var(--accent);
+  height: 32px;
+  min-height: 0;
+  max-width: 100%;
+  gap: 6px;
+  padding: 0 12px;
+  color: var(--ink);
   border-radius: 24px;
   background: var(--mist);
   text-align: left;
-  font-size: 13px;
-  font-weight: 550;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sources summary span:first-child { color: var(--accent); font-weight: 600; }
+.sources summary span:last-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .source-content { max-height: 20em; overflow: auto; white-space: pre-wrap; margin-top: 12px; font-size: 14px; }
 .source-link { font-size: 14px; }
@@ -335,10 +346,13 @@ dialog textarea { resize: vertical; }
   .topbar, .account { gap: 8px; }
   #account-action { padding-inline: 12px; }
   #conversation { gap: 22px; padding-block: 24px; }
-  .composer-row { padding-left: 14px; }
+  .composer-row { padding-left: 13px; }
   .suggestions { align-items: stretch; }
   .suggestions button { justify-content: flex-start; padding-block: 6px; }
   .approval, dialog { padding: 18px 16px; }
   .approval dl, .ticket-details { gap: 8px 12px; }
   .chat-actions, .dialog-actions, .ticket-actions { gap: 4px; }
+}
+@media (width < 480px) {
+  #scope { display: none; }
 }
