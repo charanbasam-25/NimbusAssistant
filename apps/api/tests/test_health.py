@@ -29,6 +29,10 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
         assert 'from "./tickets.js"' in script.text
         assert "/v1/chat/stream" in script.text
         assert "/resume/stream" in script.text
+        assert "source-rail" in script.text
+        assert "Sources for this answer" in script.text
+        assert "Open article (opens in a new tab)" in script.text
+        assert "Checking the answer" in script.text
         assert "innerHTML" not in script.text
         assert client.get("/chat/assets/tickets.js").status_code == 200
 

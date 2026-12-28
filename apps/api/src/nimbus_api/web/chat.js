@@ -237,20 +237,35 @@ function sourceDetails(source, id) {
   const item = document.createElement("li");
   item.value = source.number;
   item.id = id;
-  const details = document.createElement("details");
-  const summary = document.createElement("summary");
+  item.tabIndex = -1;
+  const label = document.createElement("div");
+  label.className = "source-label";
   const number = document.createElement("span");
   number.textContent = `[${source.number}]`;
   const title = document.createElement("span");
-  title.textContent = source.heading || source.title || source.source_path || "Source";
-  summary.append(number, title);
+  title.textContent = source.title || source.source_path || source.heading || "Source";
+  const context = document.createElement("span");
+  context.className = "source-context";
+  context.textContent = source.heading || source.source_path || "";
+  label.append(number, title, context);
+  item.append(label);
+  const details = document.createElement("details");
+  const summary = document.createElement("summary");
+  const chip = document.createElement("span");
+  chip.textContent = source.heading || source.title || source.source_path || "Source";
+  summary.append(number.cloneNode(true), chip);
   details.append(summary);
   if (source.content) {
+    const preview = document.createElement("span");
+    preview.className = "source-preview";
+    preview.textContent = source.content;
+    summary.append(preview);
     const excerpt = document.createElement("pre");
     excerpt.className = "source-content";
     excerpt.textContent = source.content;
     details.append(excerpt);
   }
+  item.append(details);
   const url = source.source_url || source.url;
   if (/^https?:\/\//i.test(url)) {
     const link = document.createElement("a");
@@ -258,11 +273,39 @@ function sourceDetails(source, id) {
     link.href = url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
-    link.textContent = "Open documentation";
-    details.append(link);
+    link.setAttribute("aria-label", "Open article (opens in a new tab)");
+    const article = document.createElement("span");
+    article.textContent = "Open article";
+    const documentation = document.createElement("span");
+    documentation.textContent = "Open documentation";
+    link.append(article, documentation);
+    item.append(link);
   }
-  item.append(details);
   return item;
+}
+
+function connectSource(note, citations) {
+  const linked = [note, ...citations];
+  const highlight = () => {
+    const active = linked.some((element) => element.matches(":hover, :focus-within"));
+    for (const element of linked) element.classList.toggle("highlight", active);
+  };
+  for (const element of linked) {
+    for (const event of ["pointerenter", "pointerleave", "focusin", "focusout"]) {
+      element.addEventListener(event, highlight);
+    }
+  }
+  for (const citation of citations) {
+    citation.addEventListener("click", (event) => {
+      if (getComputedStyle(note.closest("aside")).position !== "sticky") {
+        note.querySelector("details").open = true;
+        return;
+      }
+      event.preventDefault();
+      note.focus({ preventScroll: true });
+      note.scrollIntoView({ block: "nearest" });
+    });
+  }
 }
 
 function addTicketOffer(entry) {
@@ -346,23 +389,28 @@ function showAnswer(result, responseTurn) {
       continue;
     }
     const id = prefix + number;
-    if (!used.has(number)) used.set(number, sourceDetails(sources.get(number), id));
+    if (!used.has(number)) used.set(number, []);
     const citation = document.createElement("a");
     citation.className = "citation";
     citation.href = `#${id}`;
     citation.textContent = match[0];
     citation.setAttribute("aria-label", `Source ${number}`);
-    citation.addEventListener("click", () => { used.get(number).firstElementChild.open = true; });
+    used.get(number).push(citation);
     body.append(citation);
   }
   body.append(result.answer.slice(offset));
   if (used.size) {
-    const section = document.createElement("section");
-    section.className = "sources";
+    const section = document.createElement("aside");
+    section.className = "sources source-rail";
+    section.setAttribute("aria-label", "Sources for this answer");
     const title = document.createElement("h3");
     title.textContent = "Sources";
     const list = document.createElement("ol");
-    for (const number of [...used.keys()].sort((a, b) => a - b)) list.append(used.get(number));
+    for (const number of [...used.keys()].sort((a, b) => a - b)) {
+      const note = sourceDetails(sources.get(number), prefix + number);
+      connectSource(note, used.get(number));
+      list.append(note);
+    }
     section.append(title, list);
     entry.append(section);
   }
@@ -372,6 +420,7 @@ function showAnswer(result, responseTurn) {
 
 const stepLabels = {
   gate: "Checking your question",
+  checking: "Checking the answer",
   router: "Understanding your question",
   answer: "Finding sources",
   research: "Researching further",
@@ -711,7 +760,7 @@ async function submitQuestion(query) {
       if (pendingAnswer !== controller) return;
       chatStatus.textContent = stage === "checking" ? "Checking the answer and sources…" : "Finding sources…";
       preview.steps.replaceChildren();
-      updateStep(preview.steps, { name: stage === "checking" ? "gate" : "answer", state: "start" });
+      updateStep(preview.steps, { name: stage === "checking" ? "checking" : "answer", state: "start" });
     }, (text) => {
       if (pendingAnswer !== controller) return;
       preview.steps.remove();

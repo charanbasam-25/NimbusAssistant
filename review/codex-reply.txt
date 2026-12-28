@@ -1,4 +1,4 @@
-Chat JSON and NDJSON 409 responses now include busy, pending or no_pending. The failed submission reply invites a fresh request.
-Offline Chrome confirmed that typing over an offer silently declines it and continues. Approval blocks Enter and the header button while preserving the text.
-Simulated busy and pending responses left one card. no_pending removed the stale card.
-make test passed 817 tests. make test-int passed 70 tests with one Alembic deprecation warning.
+At 1100px and above each answer has a sticky 260px source rail beside the 680px reading column. Smaller screens keep the chips.
+Citations and notes highlight each other. Chrome verified focus, scrolling, guest excerpts, reduced motion and the aligned loading rail.
+Captured ui-answer.png, ui-answer-long.png, ui-loading.png, ui-mobile.png and ui-dark.png with offline fixtures.
+make test passed 817 tests. Minimum highlighted text contrast was 4.58:1 in light mode and 5.20:1 in dark mode.
