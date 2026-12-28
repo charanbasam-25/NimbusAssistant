@@ -6,7 +6,7 @@ import logging
 import os
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -16,6 +16,7 @@ from uuid import UUID
 from fastapi import HTTPException
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
+from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
@@ -27,7 +28,7 @@ from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_qu
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
-from nimbus_api.agent.tools import ToolContext, run_tool, utc_now
+from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
 from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
@@ -138,7 +139,16 @@ def build_direct_graph(*, checkpointer=None):
     return graph.compile(checkpointer=checkpointer)
 
 
+def _start_step(node):
+    try:
+        writer = get_stream_writer()
+    except RuntimeError:
+        return
+    writer({"node": node})
+
+
 def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    _start_step("gate")
     update = gate(state, runtime)
     update["speculation"] = {"speculative": "skipped", "wasted_answer_tokens": 0}
     owner = _verified_owner(runtime.context)
@@ -201,6 +211,7 @@ def _speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext]):
 
 
 def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    _start_step("router")
     speculation = {"speculative": "skipped", "wasted_answer_tokens": 0}
     try:
         context = runtime.context
@@ -241,6 +252,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
 
 
 def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    _start_step("research")
     fallback = False
     speculation = state.get("speculation", {})
     try:
@@ -336,6 +348,7 @@ def _policy_result(original: str, message: str) -> AnswerState | None:
 
 
 def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    _start_step("ticket_status")
     if not _verified_owner(runtime.context):
         return _sign_in_required()
     original = mask_pii(runtime.context.raw_query).text
@@ -430,6 +443,7 @@ def _run_ticket_node(state, runtime, config, handler):
 
 
 def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    _start_step("ticket")
     settings = runtime.context.resolve_config(state["tenant_id"])
     handler = {"agent": run_ticket_agent, "single": run_single_ticket,
                "hybrid": run_hybrid_ticket}[settings.ticket_mode]
@@ -446,6 +460,7 @@ def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: R
 
 
 def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+    _start_step("approval")
     context = runtime.context
     owner = _verified_owner(context)
     thread = config.get("configurable", {}).get("thread_id", "")
@@ -548,6 +563,7 @@ def research_fallback(llm, query: str, tool_context: ToolContext) -> dict[str, A
 
 
 def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    _start_step("fallback")
     context = runtime.context
     config = context.resolve_config(state["tenant_id"])
     tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config,
@@ -599,17 +615,24 @@ class InvalidDecisionError(ValueError):
     """The response does not match the active interrupt."""
 
 
+def _try_lock(connection, thread_id):
+    return connection.execute(
+        "SELECT pg_try_advisory_lock(hashtextextended(%s, 0)) AS acquired", (thread_id,)
+    ).fetchone()["acquired"]
+
+
+def _unlock(connection, thread_id):
+    connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (thread_id,))
+
+
 @contextmanager
 def _thread_lock(connection, thread_id):
-    acquired = connection.execute(
-        "SELECT pg_try_advisory_lock(hashtextextended(%s, 0)) AS acquired", (thread_id,)
-    ).fetchone()
-    if not acquired["acquired"]:
+    if not _try_lock(connection, thread_id):
         raise ThreadBusyError("A reply is still in progress for this conversation.")
     try:
         yield
     finally:
-        connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", (thread_id,))
+        _unlock(connection, thread_id)
 
 
 def _existing_thread(snapshot, owner):
@@ -625,11 +648,14 @@ def read_thread(connection_string, owner, thread_id):
     config = {"configurable": {"thread_id": thread_id}}
     with postgres_checkpointer(connection_string) as saver:
         graph = build_agentic_graph(checkpointer=saver)
-        return _existing_thread(graph.get_state(config), owner)
+        in_progress = not _try_lock(saver.conn, thread_id)
+        if not in_progress:
+            _unlock(saver.conn, thread_id)
+        return _existing_thread(graph.get_state(config), owner), in_progress
 
 
-def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None, require_existing=False):
-    """Invoke or resume a private ticket thread using the PostgreSQL saver."""
+@contextmanager
+def _locked_turn(connection_string, context, *, thread_id=None, resume=None, require_existing=False):
     owner = _verified_owner(context)
     if owner is None:
         raise PermissionError("sign in required")
@@ -652,5 +678,65 @@ def run_agentic_turn(connection_string, context, *, thread_id=None, resume=None,
             offer = "offer" in snapshot.interrupts[0].value
             if offer != isinstance(resume, bool):
                 raise InvalidDecisionError("Decision does not match the pending interaction.")
-        state = graph.invoke(Command(resume=resume) if resume is not None else {}, config, context=context)
-    return {"thread_id": thread_id, **state}
+        yield graph, config, Command(resume=resume) if resume is not None else {}, thread_id
+
+
+def run_agentic_turn(connection_string, context, **options):
+    """Invoke or resume a private ticket thread using the PostgreSQL saver."""
+    with _locked_turn(connection_string, context, **options) as (graph, config, inputs, thread_id):
+        state = graph.invoke(inputs, config, context=context)
+        return {"thread_id": thread_id, **state}
+
+
+_STEP_NAMES = {
+    "gate": "gate", "router": "router", "research": "answer", "fallback": "research",
+    "ticket": "ticket", "ticket_status": "ticket", "approval": "approval",
+}
+_PUBLIC_TOOLS = frozenset(_TOOLS) | frozenset(_TICKET_TOOLS)
+
+
+def stream_chat_graph(graph, context, inputs, config=None, *, thread_id=None):
+    """Project graph events into public metadata, keeping values private until completion."""
+    state = {}
+    interrupts = ()
+    active = set()
+    chunks = graph.stream(inputs, config, context=context, stream_mode=["updates", "custom", "values"])
+    with closing(chunks):
+        for mode, data in chunks:
+            if mode == "values":
+                state = data
+            elif mode == "custom" and isinstance(data, dict):
+                node = data.get("node")
+                if isinstance(node, str) and node in _STEP_NAMES:
+                    active.add(node)
+                    yield {"type": "step", "name": _STEP_NAMES[node], "state": "start"}
+                elif (data.get("type") == "tool" and isinstance(data.get("name"), str)
+                      and data["name"] in _PUBLIC_TOOLS
+                      and isinstance(data.get("ok"), bool)):
+                    yield {"type": "tool", "name": data["name"], "ok": data["ok"]}
+            elif mode == "updates":
+                if "__interrupt__" in data:
+                    interrupts = data["__interrupt__"]
+                    if "approval" in active:
+                        active.remove("approval")
+                        yield {"type": "step", "name": "approval", "state": "end"}
+                for node, update in data.items():
+                    if node == "research" and "fallback" in active:
+                        active.remove("fallback")
+                        yield {"type": "step", "name": "research", "state": "end"}
+                    if node not in active:
+                        continue
+                    active.remove(node)
+                    event = {"type": "step", "name": _STEP_NAMES[node], "state": "end"}
+                    if node == "router":
+                        event["intent"] = update["intent"]
+                    if node == "research":
+                        event["path"] = "research" if update["result"].get("fallback") else "direct"
+                    yield event
+    # Internal only. The API applies its normal reply projection before sending anything.
+    yield {"type": "result", "state": {**state, "thread_id": thread_id, "__interrupt__": interrupts}}
+
+
+def stream_agentic_turn(connection_string, context, **options):
+    with _locked_turn(connection_string, context, **options) as (graph, config, inputs, thread_id):
+        yield from stream_chat_graph(graph, context, inputs, config, thread_id=thread_id)

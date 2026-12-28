@@ -1,0 +1,5 @@
+M5.2 streaming chat events and reconnect status is implemented and committed.
+
+Tests: make test — 793 passed, 58 deselected. make test-int — 58 passed, 793 deselected.
+
+The first integration attempt was blocked by sandbox networking. Rerunning with access to the local Postgres and Redis services passed. No hosted model calls were made.

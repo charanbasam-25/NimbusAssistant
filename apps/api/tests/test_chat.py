@@ -7,6 +7,7 @@ from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
 
+import anyio
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -82,6 +83,8 @@ def offline(chat_client, monkeypatch):
     saver.conn = db
     monkeypatch.setattr(graph, "postgres_checkpointer", lambda url: nullcontext(saver))
     monkeypatch.setattr(graph, "_thread_lock", lambda *args: nullcontext())
+    monkeypatch.setattr(graph, "_try_lock", lambda *args: True)
+    monkeypatch.setattr(graph, "_unlock", lambda *args: None)
     monkeypatch.setattr(main, "database_url", lambda: "fixture")
     return chat_client
 
@@ -105,7 +108,7 @@ def test_chat_and_reload_mask_history_and_project_public_fields(offline, monkeyp
     assert metrics == [("chat", "signed_in", "answered")]
     reload = client.get(f"{CHAT}/{thread}", headers=headers())
     assert reload.json() == {
-        "thread_id": thread, "pending": None, "history": [
+        "thread_id": thread, "pending": None, "in_progress": False, "history": [
             {"role": "user", "content": "Help [EMAIL]"},
             {"role": "assistant", "content": "Open the guide [1]."},
         ],
@@ -301,17 +304,35 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
             path = f"{CHAT}/{thread}"
             message = {"message": "On mobile?", "thread_id": thread}
             with ThreadPoolExecutor(max_workers=1) as pool:
-                pending = pool.submit(client.post, CHAT, headers=auth, json=message)
+                pending = pool.submit(client.post, CHAT + "/stream", headers=auth, json=message)
                 try:
                     assert started.wait(timeout=5)
+                    assert client.get(path, headers=auth).json()["in_progress"] is True
+                    busy_stream = client.post(CHAT + "/stream", headers=auth, json=message)
+                    assert stream_events(busy_stream)[0]["status"] == 409
                     busy = client.post(CHAT, headers=auth, json=message)
                     assert busy.status_code == 409
                     assert busy.json()["detail"] == "A reply is still in progress for this conversation."
                 finally:
                     release.set()
-                assert pending.result(timeout=5).json()["answer"] == "Open the guide [1]."
-            history = client.get(path, headers=auth).json()["history"]
+                assert stream_events(pending.result(timeout=5))[-2]["answer"] == "Open the guide [1]."
+            reloaded = client.get(path, headers=auth).json()
+            assert reloaded["in_progress"] is False
+            history = reloaded["history"]
             assert len(history) == 4 and history[2]["content"] == "On mobile?"
+
+            async def disconnect(event):
+                if event["type"] == "http.response.body":
+                    raise OSError("client disconnected")
+
+            stream = main.stream_chat(
+                main.ChatRequest(message="Help", thread_id=thread),
+                main.current_claims(auth["Authorization"]), "signed_in", db,
+                FixtureLLM("fake", "http://localhost", ""),
+            )
+            with pytest.raises(OSError, match="client disconnected"):
+                anyio.run(stream.stream_response, disconnect)
+            assert client.get(path, headers=auth).json()["in_progress"] is False
 
             offer = client.post(CHAT, headers=auth, json={
                 "message": "My invoice is incorrect.", "thread_id": thread,
@@ -434,3 +455,138 @@ def test_resume_offer_drafts_from_standalone_query(chat_client, monkeypatch, fol
                 with graph.postgres_checkpointer(url) as saver:
                     saver.delete_thread(thread)
             db.execute("DELETE FROM users WHERE id = %s", (uid,))
+
+
+def stream_events(response):
+    assert response.headers["content-type"] == "application/x-ndjson"
+    events = [json.loads(line) for line in response.text.splitlines()]
+    assert events[-1] == {"type": "done"}
+    assert sum(event["type"] == "done" for event in events) == 1
+    assert sum(event["type"] == "answer" for event in events) <= 1
+    return events
+
+
+def step(name, state, **extra):
+    return {"type": "step", "name": name, "state": state, **extra}
+
+
+@pytest.mark.parametrize("signed", [True, False])
+def test_chat_stream_answer_order_and_public_projection(offline, signed):
+    client, headers, _ = offline
+    auth = headers() if signed else {}
+    payload = {"message": "Private question"}
+    response = client.post(CHAT + "/stream", headers=auth, json=payload)
+    events = stream_events(response)
+    assert events[:-2] == [
+        step("gate", "start"), step("gate", "end"),
+        step("router", "start"), step("router", "end", intent="how_to"),
+        step("answer", "start"), step("answer", "end", path="direct"),
+    ]
+    answer = events[-2]
+    assert answer["type"] == "answer"
+    assert bool(answer["thread_id"]) == signed
+    expected = client.post(CHAT, headers=auth, json=payload).json()
+    assert answer == {"type": "answer", **expected, "thread_id": answer["thread_id"]}
+    assert "Private question" not in response.text and "private-chunk" not in response.text
+
+
+def test_stream_approval_and_resume(offline, monkeypatch):
+    client, headers, uid = offline
+
+    def ticket(llm, message, context, summary):
+        return {
+            "status": "pending_approval", "answer": "Review the action.",
+            "pending_approval": {
+                "action": "add_comment", "thread_id": context.thread_id,
+                "owner_id": str(uid), "tenant_id": "wix", "target_id": str(uuid4()),
+                "comment": "Details", "revision": None,
+            },
+        }
+
+    monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
+    response = client.post(CHAT + "/stream", headers=headers(), json={"message": "Please open a ticket"})
+    events = stream_events(response)
+    assert events[:-2] == [
+        step("gate", "start"), step("gate", "end"),
+        step("router", "start"), step("router", "end", intent="create_ticket"),
+        step("ticket", "start"), step("ticket", "end"),
+        step("approval", "start"), step("approval", "end"),
+    ]
+    assert events[-2]["pending"]["kind"] == "approval"
+    assert "owner_id" not in response.text and "target_id" not in response.text
+    path = f"{CHAT}/{events[-2]['thread_id']}/resume/stream"
+    response = client.post(path, headers=headers(), json={"decision": {"approved": False}})
+    events = stream_events(response)
+    assert events[:-2] == [step("approval", "start"), step("approval", "end")]
+    assert events[-2]["status"] == "rejected" and events[-2]["pending"] is None
+    assert stream_events(client.post(path, headers=headers(), json={"decision": False}))[0]["status"] == 409
+
+
+def test_stream_research_tools_without_arguments_or_results(offline, monkeypatch):
+    from langgraph.config import get_stream_writer
+
+    client, headers, _ = offline
+    monkeypatch.setattr(main, "answer_passages", lambda *args: [])
+    monkeypatch.setattr(research, "run_tool", tools.run_tool)
+    def search(*args):
+        get_stream_writer()({"node": "unknown", "text": "hidden observation"})
+        get_stream_writer()({"type": "tool", "name": "unknown", "ok": False})
+        return tools.ToolResult(True, {"private": "hidden observation"})
+
+    monkeypatch.setitem(tools._TOOLS, "search_kb", (tools.SearchKbArgs, search))
+    response = client.post(CHAT + "/stream", headers=headers(), json={"message": "Private argument"})
+    events = stream_events(response)
+    assert events[4:-2] == [
+        step("answer", "start"), step("research", "start"),
+        {"type": "tool", "name": "search_kb", "ok": True},
+        step("research", "end"), step("answer", "end", path="research"),
+    ]
+    assert events[-2]["pending"]["kind"] == "ticket_offer"
+    assert "hidden observation" not in response.text and "Private argument" not in response.text
+    path = f"{CHAT}/{events[-2]['thread_id']}/resume/stream"
+    resumed = stream_events(client.post(path, headers=headers(), json={"decision": False}))
+    assert resumed[0]["type"] == "answer" and resumed[0]["pending"] is None
+
+
+def test_stream_never_emits_unchecked_completion(offline, monkeypatch):
+    client, headers, _ = offline
+    monkeypatch.setenv("MODE", "direct")
+    original = FixtureLLM.chat
+
+    def invalid_citation(self, messages, *, max_tokens=None):
+        if max_tokens == 256:
+            return original(self, messages, max_tokens=max_tokens)
+        return "Unchecked text [99]."
+
+    monkeypatch.setattr(FixtureLLM, "chat", invalid_citation)
+    response = client.post(CHAT + "/stream", headers=headers(), json={"message": "Help"})
+    events = stream_events(response)
+    assert events[-2]["status"] == "withheld"
+    assert "Unchecked text" not in response.text
+
+
+def test_stream_kill_switch_and_errors(offline, monkeypatch):
+    client, headers, _ = offline
+    path = CHAT + "/stream"
+    monkeypatch.setenv("MODE", "direct")
+    events = stream_events(client.post(path, headers=headers(), json={"message": "Help"}))
+    assert events[:-2] == [step("gate", "start"), step("gate", "end"),
+                           step("answer", "start"), step("answer", "end", path="direct")]
+    assert events[-2]["thread_id"] is None
+    monkeypatch.delenv("MODE")
+
+    def unavailable(*args, **kwargs):
+        raise ChatServiceError("private model text")
+
+    monkeypatch.setattr(FixtureLLM, "chat", unavailable)
+    response = client.post(path, headers=headers(), json={"message": "Help"})
+    events = stream_events(response)
+    assert events[-2]["type"] == "error" and events[-2]["status"] == 503
+    assert "private model text" not in response.text
+    assert stream_events(client.post(CHAT + "/any/resume/stream", json={"decision": False}))[0]["status"] == 401
+    missing = client.post(path, headers=headers(), json={"message": "Help", "thread_id": "unknown"})
+    assert stream_events(missing)[0]["status"] == 404
+    monkeypatch.setattr(main, "answer_retry_after", lambda *args: 3)
+    limited = client.post(path, headers=headers(), json={"message": "Help"})
+    assert stream_events(limited)[0]["status"] == 429
+    assert limited.headers["retry-after"] == "3"

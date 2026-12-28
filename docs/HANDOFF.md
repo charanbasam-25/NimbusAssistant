@@ -7,9 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.1b added stateful chat, reload and resume. Wix uses agentic chat and Nimbus Cloud uses direct.
-The local suites passed, including exactly-once approval and busy-thread checks.
-Next, connect the chat UI to the new endpoints and retire the separate confirmation path in M5.3.
+M5.2 added NDJSON streaming for stateful chat and reconnect status. The local suites passed: 793 unit tests and 58 integration tests.
+Next, connect the chat UI to the streaming endpoints and retire the separate confirmation path in M5.3.
 
 ## Done in v2
 

@@ -11,6 +11,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import HTTPException
+from langgraph.config import get_stream_writer
 from pydantic import BaseModel, ConfigDict, Field
 
 from nimbus_api.access import PERSONA_ACCESS, Persona
@@ -418,6 +419,17 @@ def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) ->
     registry = _TOOLS | _TICKET_TOOLS
     if name not in registry:
         return ToolResult(ok=False, error="unknown tool")
+    result = _run_registered_tool(registry[name], raw_args, context)
+    try:
+        writer = get_stream_writer()
+    except RuntimeError:
+        # Tools also run outside LangGraph in the evaluation runners.
+        return result
+    writer({"type": "tool", "name": name, "ok": result.ok})
+    return result
+
+
+def _run_registered_tool(tool, raw_args, context):
     if isinstance(raw_args, str):
         import json
 
@@ -428,7 +440,7 @@ def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) ->
             return ToolResult(ok=False, error="invalid JSON")
     if not isinstance(raw_args, dict):
         return ToolResult(ok=False, error="invalid arguments")
-    model, function = registry[name]
+    model, function = tool
     try:
         args = model.model_validate(raw_args)
     except (ValueError, TypeError) as error:
