@@ -1,3 +1,4 @@
-Chat streams now return the HTTP error status, NDJSON body and headers when a request fails before its first event.
-Midstream errors stay in NDJSON, and disconnects record an interrupted outcome.
-make test passed 793 tests. make test-int passed 58 tests with one Alembic deprecation warning.
+Signed-in GET /me returns answer_flow from the caller’s tenant config. Guests still receive only their persona.
+Wix enables submit_ticket through chat approval. Form confirmation returns 409 before any write. Nimbus Cloud keeps form confirmation.
+Wix model tool lists change? No. The agent uses fixed specs (agent/ticket.py:43,359). Single and hybrid use structured chat (agent/ticket.py:200–206,238–241, ticket_assist.py:334).
+make test passed 795 tests and make test-int passed 58, including exactly-once chat approval with the real Wix config. No evals ran.

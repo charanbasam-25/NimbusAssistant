@@ -39,7 +39,7 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert wix.prompts.answer == "grounded-public"
     assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid-article-score", 40)
     assert wix.ticket_catalog == "data/tickets/topics-wix.yaml"
-    assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket")
+    assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket", "submit_ticket")
 
 
 @pytest.mark.parametrize("version", ["v2", "v3"])

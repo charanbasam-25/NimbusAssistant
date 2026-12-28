@@ -207,15 +207,17 @@ def test_expired_or_foreign_key_token_is_401(client, foreign_key) -> None:
     assert connection.calls == []
 
 
-def test_me_returns_r2_claims_and_guest(client) -> None:
+@pytest.mark.parametrize(("tenant", "flow"), [("wix", "agentic"), ("nimbus-cloud", "direct")])
+def test_me_returns_r2_claims_and_guest(client, tenant, flow) -> None:
     test_client, _, settings = client
-    token = issue_token(settings, "r2-user-id", "user", "R2")
+    token = issue_token(settings, "r2-user-id", "user", "R2", tenant_id=tenant)
 
     authenticated = test_client.get("/me", headers={"Authorization": f"Bearer {token}"})
     guest = test_client.get("/me")
 
     assert authenticated.status_code == 200
     assert authenticated.json()["persona"] == "R2"
+    assert authenticated.json()["answer_flow"] == flow
     assert authenticated.json()["user_id"] == "r2-user-id"
     assert authenticated.json()["region"] == "R2"
     assert authenticated.json()["role"] == "user"

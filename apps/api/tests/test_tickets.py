@@ -59,6 +59,22 @@ def test_guest_cannot_reach_ticket_storage(monkeypatch, path, payload):
     assert response.json()["detail"] == "Please log in to open a ticket"
 
 
+def test_wix_form_confirmation_rejects_before_storage(monkeypatch):
+    owner = tickets.TicketOwner(uuid4(), "R1", "owner@example.test", "wix")
+    monkeypatch.setitem(main.app.dependency_overrides, main.ticket_owner, lambda: owner)
+    monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection, lambda: object())
+
+    def no_storage():
+        pytest.fail("Form confirmation reached draft storage")
+
+    monkeypatch.setattr(main, "get_rate_store", no_storage)
+    response = TestClient(main.app).post(
+        f"/tickets/{uuid4()}/confirm", json={"revision": str(uuid4()), "confirm": True}
+    )
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Use chat approval for this workspace."}
+
+
 def test_assistance_prefills_only_valid_explicit_values():
     issue = ticket_assist.masked_issue(
         "Duplicate charge on my invoice. Email me at me@example.com."

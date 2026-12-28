@@ -285,6 +285,7 @@ def me(
     persona: Persona = persona_from_claims(claims)
     return {
         "persona": persona,
+        "answer_flow": tenant_config(tenant_from_claims(claims)).answer_flow,
         "user_id": claims["sub"],
         "role": claims["role"],
         "region": claims["region"],
@@ -323,13 +324,21 @@ def delete_my_data(
     }
 
 
-def enabled_tenant_tool(tenant_id: str, tool: TenantTool) -> TenantConfig:
+def tenant_config(tenant_id: str) -> TenantConfig:
     try:
-        config = load_tenant_config(tenant_id)
+        return load_tenant_config(tenant_id)
     except TenantConfigError as error:
         raise HTTPException(status_code=503, detail="Tenant configuration unavailable") from error
+
+
+def require_tool(config: TenantConfig, tool: TenantTool) -> None:
     if tool not in config.enabled_tools:
         raise HTTPException(status_code=403, detail="Tool unavailable for this tenant")
+
+
+def enabled_tenant_tool(tenant_id: str, tool: TenantTool) -> TenantConfig:
+    config = tenant_config(tenant_id)
+    require_tool(config, tool)
     return config
 
 
@@ -709,8 +718,11 @@ def confirm_ticket(
     owner: VerifiedTicketOwner,
     connection: TicketConnection,
 ):
-    # This is the second write path. Remove it in M5.3 when the UI uses chat approvals.
-    enabled_tenant_tool(owner.tenant_id, "submit_ticket")
+    # Agentic tenants submit only through chat approval. Other tenants use this form path.
+    config = tenant_config(owner.tenant_id)
+    if config.answer_flow == "agentic":
+        raise HTTPException(status_code=409, detail="Use chat approval for this workspace.")
+    require_tool(config, "submit_ticket")
     store = get_rate_store()
     with connection.transaction():
         submitted = tickets.confirm_draft(connection, store, owner, draft_id, request.revision)

@@ -24,3 +24,4 @@ enabled_tools:
   - retrieve
   - ticket_catalog
   - draft_ticket
+  - submit_ticket

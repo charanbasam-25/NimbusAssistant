@@ -386,10 +386,6 @@ def test_resume_offer_drafts_from_standalone_query(chat_client, monkeypatch, fol
     standalone = "How do I connect my domain on mobile?" if followup else question
     drafting_inputs = []
     original_chat = FixtureLLM.chat
-    config = main.load_tenant_config("wix")
-    # Enable submission for this fixture only, as in the ticket approval tests.
-    settings = config.model_copy(update={"enabled_tools": (*config.enabled_tools, "submit_ticket")})
-    monkeypatch.setattr(main, "load_tenant_config", lambda tenant: settings)
     monkeypatch.setattr(main, "answer_passages", lambda db, query, *args: [HIT] if query == first else [])
     monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
 

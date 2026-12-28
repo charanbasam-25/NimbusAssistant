@@ -64,7 +64,7 @@ def observations(monkeypatch):
     ("I want a refund for my subscription.", "plans_billing"),
 ])
 def test_rule_locks_topic_before_model_can_choose(observations, message, topic):
-    ctx = _with_submission(_context())
+    ctx = _context()
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
     result = ticket.run_ticket_agent(llm, message, ctx)
     assert result["topic_id"] == topic
@@ -99,7 +99,7 @@ def test_takeover_continues_drafting_after_known_issue(monkeypatch, observations
         return dispatch(name, args, context)
 
     monkeypatch.setattr(ticket, "run_tool", run)
-    ctx = _with_submission(_context())
+    ctx = _context()
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
     result = ticket.run_ticket_agent(llm, "Someone compromised my account.", ctx)
     assert result["status"] == "pending_approval"
@@ -352,9 +352,6 @@ def test_postgres_checkpoint_resumes_only_for_owner(monkeypatch, observations):
 
 def test_complete_draft_automatically_requests_approval(observations):
     ctx = _context()
-    ctx = replace(ctx, config=ctx.config.model_copy(update={
-        "enabled_tools": (*ctx.config.enabled_tools, "submit_ticket"),
-    }))
     llm = FakeToolLLM([_turn(
         "draft_ticket", topic_id="store_orders",
         fields={"subject": "Checkout problem", "description": "Checkout freezes."},
@@ -406,17 +403,11 @@ def test_model_cannot_finish_with_a_text_submission_confirmation(observations):
     )
 
 
-def _with_submission(ctx):
-    return replace(ctx, config=ctx.config.model_copy(update={
-        "enabled_tools": (*ctx.config.enabled_tools, "submit_ticket"),
-    }))
-
-
 def test_draft_heading_uses_first_message_and_description_uses_conversation(observations):
     first = "I need help with " + "a very long support request " * 6
     conversation = first + "\nThere is a second detail."
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="other", fields={})])
-    result = ticket.run_ticket_agent(llm, conversation, _with_submission(_context()))
+    result = ticket.run_ticket_agent(llm, conversation, _context())
     fields = result["pending_approval"]["fields"]
     assert fields["subject"] == first[:120].strip()
     assert fields["description"] == conversation
@@ -424,7 +415,7 @@ def test_draft_heading_uses_first_message_and_description_uses_conversation(obse
 
 
 def test_unknown_select_reply_uses_other_for_required_and_omits_optional(observations):
-    ctx = replace(_with_submission(_context()), field_answers={
+    ctx = replace(_context(), field_answers={
         "site_apps": {"app": "I don't know.", "issue": "I’m not sure."},
     })
     llm = FakeToolLLM([_turn("draft_ticket", topic_id="site_apps", fields={"app": "Blog", "issue": "setup"})])
@@ -525,7 +516,7 @@ def test_hybrid_known_issue_stops_before_model_or_draft(observations):
 
 
 def test_hybrid_fixed_takeover_shows_issue_and_drafts(observations):
-    ctx = replace(_with_submission(_context()), known_issue_lookup=lambda message, context: tools.ToolResult(
+    ctx = replace(_context(), known_issue_lookup=lambda message, context: tools.ToolResult(
         True, data={"items": [{"id": "known-1", "title": "Sign-in incident"}]}))
     result = ticket.run_hybrid_ticket(FakeLLM('{"topic_id":"account_access","fields":{}}'),
                                       "Someone compromised my account.", ctx)
