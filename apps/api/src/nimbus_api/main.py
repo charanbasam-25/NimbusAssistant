@@ -26,7 +26,7 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from langgraph.checkpoint.postgres import PostgresSaver
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
@@ -235,12 +235,16 @@ class RetrievalRequest(AnswerRequest):
     mode: RetrievalMode = "keyword"
 
 
+def check_chat_message(message: str) -> None:
+    guardrail = check_input(message)
+    if not guardrail.allowed:
+        raise HTTPException(status_code=422, detail=guardrail.reason)
+
+
 def check_query(query: str) -> None:
     if len(query.strip()) < 3:
         raise HTTPException(status_code=422, detail="query must contain at least 3 characters")
-    guardrail = check_input(query)
-    if not guardrail.allowed:
-        raise HTTPException(status_code=422, detail=guardrail.reason)
+    check_chat_message(query)
 
 
 def validate_retrieval_request(request: RetrievalRequest) -> RetrievalRequest:
@@ -749,7 +753,7 @@ app.include_router(ticket_router)
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    message: str = Field(min_length=3, max_length=1000)
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
     thread_id: str | None = None
 
 
@@ -874,12 +878,12 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
                 raise PermissionError("guest thread")
             context = AnswerContext(
                 raw_query=message, claims=claims, connection=connection, llm=llm,
-                validate_query=check_query, resolve_config=lambda tenant: config,
+                validate_query=check_chat_message, resolve_config=lambda tenant: config,
                 retrieve=answer_passages, generate=checked_answer, ticket_owner=owner,
                 resolve_flow=lambda _: flow, raise_unavailable=True,
             )
             if decision is None:
-                check_query(message)
+                check_chat_message(message)
             if flow != "agentic":
                 if thread_id is not None:
                     graph.read_thread(database_url(), owner, thread_id)

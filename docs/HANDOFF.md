@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 chat dismisses offers on new messages and preserves typed text during approval. Final decisions reset ticket state.
-Loading steps and skeletons share a 1.4s shimmer. Guest deltas end loading. [Light](../review/ui-loading.png) · [Dark](../review/ui-loading-dark.png)
-Local tests passed 817 unit and 70 integration checks. Offline Chrome verified pending card handling. [Results](../review/codex-reply.txt)
+M5.3 chat accepts short replies and preserves typed text during approval. Final decisions reset ticket state.
+Formatted answers have sticky source notes on desktop and expandable chips on mobile. [Long answer](../review/ui-answer-long.png)
+Local tests passed 827 unit and 70 integration checks. Offline Chrome verified the composer limits. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

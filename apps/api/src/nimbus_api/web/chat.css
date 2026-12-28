@@ -212,24 +212,33 @@ h1 { font-size: 28px; line-height: 1.2; font-weight: 560; letter-spacing: -.01em
 .answer-body { min-width: 0; }
 .answer-body > * + * { margin-top: 12px; }
 .answer-body h3 { margin-top: 20px; font-size: 16px; font-weight: 600; }
+.answer-body > :first-child { margin-top: 0; }
 .answer-body strong { font-weight: 600; }
 .answer-body :is(ol, ul) { margin-bottom: 0; padding-left: 24px; }
 .answer-body li + li { margin-top: 4px; }
-.answer-body code { font-size: 14px; }
+.answer-body :not(pre) > code {
+  background: var(--mist);
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: .92em;
+}
 .code-block {
+  position: relative;
   background: var(--surface);
   border: 1px solid var(--mist);
   border-radius: 10px;
 }
 .code-block button {
-  display: flex;
-  margin-left: auto;
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--surface);
   font-size: 13px;
 }
 .code-block pre {
   overflow-x: auto;
   white-space: pre;
-  padding: 0 16px 16px;
+  padding: 16px;
   font-size: 14px;
 }
 .turn.notice { color: var(--slate); border-left: 2px solid var(--amber); padding-left: 16px; }

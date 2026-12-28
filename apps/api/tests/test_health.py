@@ -21,6 +21,7 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
         )
         assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
         assert 'id="chat-form"' in response.text
+        assert "minlength" not in response.text
         for asset in ("chat.js", "chat.css"):
             path = f"/chat/assets/{asset}"
             assert path in response.text

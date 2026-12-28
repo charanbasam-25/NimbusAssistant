@@ -22,7 +22,10 @@ from nimbus_api import tickets
 from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
-UNSURE_FIELD_REPLIES = {"i'm not sure", "not sure", "i don't know", "don't know", "i do not know", "unsure"}
+UNSURE_FIELD_REPLIES = {
+    "i'm not sure", "not sure", "i don't know", "don't know", "i do not know", "unsure",
+    "idk", "dunno", "no idea",
+}
 
 
 def utc_now():

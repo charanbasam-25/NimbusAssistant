@@ -247,6 +247,7 @@ function sourceDetails(source, id) {
   const context = document.createElement("span");
   context.className = "source-context";
   context.textContent = source.heading || source.source_path || "";
+  if (source.content?.trimStart().startsWith(context.textContent)) context.hidden = true;
   label.append(number, title, context);
   item.append(label);
   const details = document.createElement("details");
@@ -810,8 +811,8 @@ question.addEventListener("keydown", (event) => {
 
 async function submitQuestion(query) {
   if (pendingAnswer) return;
-  if (query.length < 3) {
-    chatStatus.textContent = "Enter at least three characters.";
+  if (query.length < (usesChat() ? 1 : 3)) {
+    chatStatus.textContent = usesChat() ? "Enter a message." : "Enter at least three characters.";
     return;
   }
   const ticketRequest = /^(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*(?:ticket|support case)\b/i;

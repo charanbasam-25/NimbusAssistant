@@ -42,7 +42,7 @@ class RouterDecision(BaseModel):
     intent: Intent
     needs_clarification: bool
     clarification_question: str | None
-    standalone_query: str = Field(min_length=3, max_length=MAX_INPUT_CHARS)
+    standalone_query: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
     decline_reason: str | None = None
 
     @model_validator(mode="after")
@@ -103,8 +103,8 @@ def router_prompt(product_name: str = "the product", version: RouterVersion = "v
     return f"You route questions for {product_name} support.\n\n" + PROMPTS[version].read_text(encoding="utf-8")
 
 
-def _checked_text(text: str, *, min_length: int = 3, max_chars: int = MAX_INPUT_CHARS) -> str:
-    if not isinstance(text, str) or not min_length <= len(text.strip()) <= max_chars:
+def _checked_text(text: str, *, max_chars: int = MAX_INPUT_CHARS) -> str:
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= max_chars:
         raise ValueError("Router input length is invalid")
     if not check_input(text, max_chars=max_chars).allowed:
         raise ValueError("Router input fails guardrails")
@@ -123,7 +123,7 @@ def route_query(
         if not isinstance(turn, dict) or turn.get("role") not in {"user", "assistant"}:
             raise ValueError("Router history has an unsupported role")
         try:
-            content = _checked_text(turn.get("content"), min_length=1, max_chars=HISTORY_ENTRY_CHARS)
+            content = _checked_text(turn.get("content"), max_chars=HISTORY_ENTRY_CHARS)
         except ValueError:
             logger.warning("Dropped invalid router history entry")
             continue
