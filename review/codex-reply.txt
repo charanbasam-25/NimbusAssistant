@@ -1,3 +1,3 @@
-Chat accepts 1–1000 trimmed characters with guardrails. Both answer endpoints retain the three-character minimum.
-Hybrid and single accepted no in a test select field and treated idk, dunno and no idea as unsure.
-Refreshed ui-answer-long.png and verified the composer and formatting in Chrome. make test passed 827 tests and make test-int passed 70 with one Alembic warning.
+Cancellation discards the active draft before any model call or field capture, resets ticket state and preserves shown issues.
+Hybrid and single verified no write, fresh routing after cancellation and no as a select answer. Chrome showed a normal Nimbus turn.
+make test passed 847 tests. make test-int passed 70 tests with one Alembic deprecation warning.

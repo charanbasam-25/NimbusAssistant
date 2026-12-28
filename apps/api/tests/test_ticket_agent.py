@@ -525,6 +525,20 @@ def test_hybrid_fixed_takeover_shows_issue_and_drafts(observations):
     assert ctx.store.values
 
 
+@pytest.mark.parametrize("message", [
+    "cancel", "OK, cancel it!", "okay cancel the ticket.", "Stop", "Actually, never mind",
+    "nevermind", "please forget it", "no thanks", "not now", "I don't need a ticket",
+    "I don’t need a ticket anymore.", "don't open a ticket", "DON'T OPEN THE TICKET?",
+])
+def test_cancel_ticket_phrases(message):
+    assert ticket.CANCEL_TICKET.fullmatch(message)
+
+
+@pytest.mark.parametrize("message", ["no", "nope", "cancel my subscription", "stop publishing", "please cancel my order"])
+def test_cancel_ticket_requires_a_full_match(message):
+    assert not ticket.CANCEL_TICKET.fullmatch(message)
+
+
 @pytest.mark.parametrize("handler", [ticket.run_single_ticket, ticket.run_hybrid_ticket])
 @pytest.mark.parametrize("message", ["open a ticket", "please file a ticket", "I need to open a support ticket."])
 def test_bare_ticket_request_asks_for_problem(handler, message):

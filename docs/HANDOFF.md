@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 chat accepts short replies and preserves typed text during approval. Final decisions reset ticket state.
+M5.3 chat accepts short replies and cancels active tickets before routing or capturing field answers.
 Formatted answers have sticky source notes on desktop and expandable chips on mobile. [Long answer](../review/ui-answer-long.png)
-Local tests passed 827 unit and 70 integration checks. Offline Chrome verified the composer limits. [Results](../review/codex-reply.txt)
+Local tests passed 847 unit and 70 integration checks. Offline Chrome verified the cancellation reply. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

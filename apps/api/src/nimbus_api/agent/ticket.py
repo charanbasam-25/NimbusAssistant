@@ -33,6 +33,13 @@ BARE_TICKET_REQUEST = re.compile(
     r"(?:ticket|support case)(?:\s+please)?[.!?]*",
     re.I,
 )
+CANCEL_TICKET = re.compile(
+    r"(?:(?:ok|okay|actually|please)[,!.]?\s+)?"
+    r"(?:cancel(?:\s+(?:it|the\s+ticket))?|stop|never\s*mind|forget\s+it|no\s+thanks|not\s+now"
+    r"|i\s+don['’]t\s+need\s+a\s+ticket(?:\s+anymore)?|don['’]t\s+open\s+(?:a|the)\s+ticket)"
+    r"[.!?,;:]*",
+    re.I,
+)
 SUBMISSION_CONFIRMATION = re.compile(
     r"\b(?:confirm|approval|would you like|do you want|shall i|should i|can i)\b"
     r"[^.!?\n]{0,100}\b(?:submit|submission)\b"

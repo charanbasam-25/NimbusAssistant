@@ -210,6 +210,42 @@ def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, ticket_s
     assert third["pending"]["fields"]["domain_name"] == "example-shop.com"
 
 
+def test_cancel_during_ticket_question_returns_to_router(offline, monkeypatch, ticket_store):
+    from nimbus_api.agent import ticket
+
+    client, headers, _ = offline
+    auth = headers()
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
+    monkeypatch.setattr(main.tickets, "confirm_draft", lambda *args: pytest.fail("Unexpected ticket write"))
+    first = client.post(CHAT, headers=auth, json={"message": "My domain won't connect to my site."}).json()
+    assert first["answer"] == "What is the domain name?"
+    assert len(ticket_store.drafts) == 1
+    thread = first["thread_id"]
+    routed = []
+
+    def route(llm, query, *args, **kwargs):
+        routed.append(query)
+        return SimpleNamespace(intent="how_to", standalone_query=query, needs_clarification=False)
+
+    monkeypatch.setattr(graph, "route_query", route)
+    with monkeypatch.context() as patch:
+        patch.setattr(FixtureLLM, "chat", lambda *args, **kwargs: pytest.fail("Unexpected model call"))
+        result = client.post(CHAT + "/stream", headers=auth, json={"thread_id": thread, "message": "never mind"})
+        cancelled = stream_events(result)[-2]
+    assert cancelled["status"] == "cancelled"
+    assert cancelled["answer"] == "Okay, I stopped this ticket. Nothing was sent."
+    assert cancelled["pending"] is None
+    assert "ticket_id" not in cancelled
+    assert not ticket_store.drafts
+    assert not routed
+    for message in ("How do I change my font?", "cancel"):
+        result = client.post(CHAT, headers=auth, json={"thread_id": thread, "message": message}).json()
+        assert result["status"] == "answered"
+        assert result["intent"] == "how_to"
+    assert routed == ["How do I change my font?", "cancel"]
+    assert not ticket_store.drafts
+
+
 def test_expired_draft_starts_fresh_ticket(offline, monkeypatch, ticket_store):
     from nimbus_api.agent import ticket
 

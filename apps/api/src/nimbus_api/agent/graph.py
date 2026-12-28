@@ -28,7 +28,7 @@ from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_qu
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import (
-    BARE_TICKET_REQUEST, WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent,
+    BARE_TICKET_REQUEST, CANCEL_TICKET, WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent,
 )
 from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
@@ -376,6 +376,24 @@ def _fresh_ticket_conversation(previous):
     }
 
 
+def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    owner = _verified_owner(runtime.context)
+    if not owner:
+        return _sign_in_required()
+    previous = state.get("ticket_conversation", {})
+    draft = previous.get("draft") or {}
+    # Single and hybrid use the public draft ID. Agent tools return draft_id.
+    draft_id = draft.get("id") or draft.get("draft_id")
+    if draft_id:
+        tickets.discard_submitted_draft(runtime.context.ticket_store, owner, UUID(str(draft_id)))
+    return {
+        "status": "cancelled",
+        "result": {"status": "cancelled", "answer": "Okay, I stopped this ticket. Nothing was sent.", "sources": []},
+        "ticket_conversation": _fresh_ticket_conversation(previous),
+        "pending_approval": None,
+    }
+
+
 def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
     owner = _verified_owner(context)
@@ -558,6 +576,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("research", agentic_research)
     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
     graph.add_node("ticket_status", _ticket_status)
+    graph.add_node("cancel_ticket", _cancel_ticket)
     if ticket_handler is None:
         graph.add_node("ticket", _ticket)
     else:
@@ -570,21 +589,26 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("needs_clarification", _clarification)
     graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
-    if ticket_intent is None:
-        def after_gate(state: AnswerState, runtime: Runtime[AnswerContext]):
-            conversation = state.get("ticket_conversation", {})
-            if conversation.get("last_question") or state.get("status") == "known_issue":
-                return "ticket"
-            if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(state["query"].strip()):
-                if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
-                    return "ticket"
-            return "router"
-
-        graph.add_conditional_edges("gate", after_gate, {"ticket": "ticket", "router": "router"})
-    elif ticket_intent in {"create_ticket", "feature_request", "ticket_status"}:
-        graph.add_edge("gate", "ticket_status" if ticket_intent == "ticket_status" else "ticket")
-    else:
+    if ticket_intent not in {None, "create_ticket", "feature_request", "ticket_status"}:
         raise ValueError(f"Invalid direct ticket intent: {ticket_intent}")
+
+    def after_gate(state: AnswerState, runtime: Runtime[AnswerContext]):
+        conversation = state.get("ticket_conversation", {})
+        continuing = conversation.get("last_question") or state.get("status") == "known_issue"
+        if (continuing or conversation.get("draft")) and CANCEL_TICKET.fullmatch(state["query"].strip()):
+            return "cancel_ticket"
+        if ticket_intent == "ticket_status":
+            return "ticket_status"
+        if ticket_intent or continuing:
+            return "ticket"
+        if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(state["query"].strip()):
+            if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
+                return "ticket"
+        return "router"
+
+    graph.add_conditional_edges("gate", after_gate, {
+        "ticket": "ticket", "ticket_status": "ticket_status", "cancel_ticket": "cancel_ticket", "router": "router",
+    })
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
         "create_ticket": "ticket", "feature_request": "ticket",
@@ -596,7 +620,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
                                 {"ticket": "ticket", "end": "remember_turn"})
     graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
                                 {"approval": "approval", "end": "remember_turn"})
-    for name in ("approval", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
+    for name in ("approval", "cancel_ticket", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
         graph.add_edge(name, "remember_turn")
     graph.add_edge("remember_turn", END)
     return graph.compile(checkpointer=checkpointer)
