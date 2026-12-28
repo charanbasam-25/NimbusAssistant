@@ -875,6 +875,10 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
             reply = _chat_reply(state)
             outcome = reply["status"]
             yield {"type": "answer", **reply} if streaming else reply
+    except GeneratorExit:
+        if streaming:
+            outcome = "interrupted"
+        raise
     finally:
         observe_answer("chat", caller, outcome, started, result)
 
@@ -883,7 +887,10 @@ def _chat_turn(message, thread_id, decision, claims, caller, connection, llm, *,
     events = _chat_events(message, thread_id, decision, claims, caller, connection, llm,
                           streaming=streaming)
     if streaming:
-        return _ChatStream(_chat_lines(events), media_type="application/x-ndjson")
+        # FastAPI runs this synchronous endpoint in its threadpool. Resolve the
+        # first event before StreamingResponse commits the HTTP status.
+        first = next(events)
+        return _ChatStream(_chat_lines(first, events), media_type="application/x-ndjson")
     with closing(events):
         return next(events)
 
@@ -893,8 +900,9 @@ def _error_line(error):
     return stream_event("error", status=error.status_code, detail=detail)
 
 
-async def _chat_lines(events):
+async def _chat_lines(first, events):
     try:
+        yield stream_event(first.pop("type"), **first)
         while (event := await run_in_threadpool(next, events, None)) is not None:
             yield stream_event(event.pop("type"), **event)
     except HTTPException as error:
@@ -929,6 +937,7 @@ class _ChatStreamRoute(APIRoute):
             except HTTPException as exc:
                 error = exc
             return Response(_error_line(error) + stream_event("done"),
+                            status_code=error.status_code,
                             media_type="application/x-ndjson", headers=error.headers)
 
         return handle

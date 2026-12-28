@@ -309,6 +309,7 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
                     assert started.wait(timeout=5)
                     assert client.get(path, headers=auth).json()["in_progress"] is True
                     busy_stream = client.post(CHAT + "/stream", headers=auth, json=message)
+                    assert busy_stream.status_code == 409
                     assert stream_events(busy_stream)[0]["status"] == 409
                     busy = client.post(CHAT, headers=auth, json=message)
                     assert busy.status_code == 409
@@ -325,6 +326,8 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
                 if event["type"] == "http.response.body":
                     raise OSError("client disconnected")
 
+            outcomes = []
+            monkeypatch.setattr(main, "observe_answer", lambda *args: outcomes.append(args[2]))
             stream = main.stream_chat(
                 main.ChatRequest(message="Help", thread_id=thread),
                 main.current_claims(auth["Authorization"]), "signed_in", db,
@@ -332,6 +335,7 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
             )
             with pytest.raises(OSError, match="client disconnected"):
                 anyio.run(stream.stream_response, disconnect)
+            assert outcomes == ["interrupted"]
             assert client.get(path, headers=auth).json()["in_progress"] is False
 
             offer = client.post(CHAT, headers=auth, json={
@@ -580,13 +584,29 @@ def test_stream_kill_switch_and_errors(offline, monkeypatch):
 
     monkeypatch.setattr(FixtureLLM, "chat", unavailable)
     response = client.post(path, headers=headers(), json={"message": "Help"})
+    assert response.status_code == 200
     events = stream_events(response)
     assert events[-2]["type"] == "error" and events[-2]["status"] == 503
     assert "private model text" not in response.text
-    assert stream_events(client.post(CHAT + "/any/resume/stream", json={"decision": False}))[0]["status"] == 401
+    guest = client.post(CHAT + "/any/resume/stream", json={"decision": False})
+    assert guest.status_code == 401
+    assert stream_events(guest)[0]["status"] == 401
+    invalid = client.post(path, headers=headers(), json={"message": ""})
+    assert invalid.status_code == 422
+    assert stream_events(invalid)[0]["status"] == 422
     missing = client.post(path, headers=headers(), json={"message": "Help", "thread_id": "unknown"})
+    assert missing.status_code == 404
     assert stream_events(missing)[0]["status"] == 404
+
+    def busy(*args, **kwargs):
+        raise graph.ThreadBusyError("A reply is still in progress for this conversation.")
+
+    monkeypatch.setattr(graph, "stream_agentic_turn", busy)
+    conflict = client.post(path, headers=headers(), json={"message": "Help", "thread_id": "busy"})
+    assert conflict.status_code == 409
+    assert stream_events(conflict)[0]["status"] == 409
     monkeypatch.setattr(main, "answer_retry_after", lambda *args: 3)
     limited = client.post(path, headers=headers(), json={"message": "Help"})
+    assert limited.status_code == 429
     assert stream_events(limited)[0]["status"] == 429
     assert limited.headers["retry-after"] == "3"

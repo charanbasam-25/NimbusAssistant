@@ -1,5 +1,3 @@
-M5.2 streaming chat events and reconnect status is implemented and committed.
-
-Tests: make test — 793 passed, 58 deselected. make test-int — 58 passed, 793 deselected.
-
-The first integration attempt was blocked by sandbox networking. Rerunning with access to the local Postgres and Redis services passed. No hosted model calls were made.
+Chat streams now return the HTTP error status, NDJSON body and headers when a request fails before its first event.
+Midstream errors stay in NDJSON, and disconnects record an interrupted outcome.
+make test passed 793 tests. make test-int passed 58 tests with one Alembic deprecation warning.
