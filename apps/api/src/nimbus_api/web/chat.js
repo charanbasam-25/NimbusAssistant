@@ -15,6 +15,9 @@ const loginStatus = document.querySelector("#login-status");
 const submitLogin = document.querySelector("#submit-login");
 
 let token = null;
+let answerFlow = null;
+let productName = null;
+let threadId = null;
 let pendingAnswer = null;
 let pendingLogin = null;
 let turnNumber = 0;
@@ -81,12 +84,19 @@ async function readAnswerStream(response, onProgress, onDelta) {
   }
 }
 
-function updateAccount(credential, persona) {
+function usesChat() {
+  return Boolean(token) && answerFlow === "agentic";
+}
+
+function updateAccount(credential, account = {}) {
   ticketFlow.reset();
   pendingAnswer?.abort();
   pendingAnswer = null;
   token = credential;
-  scope.textContent = token ? `Signed in · ${persona}` : "Guest · Public docs";
+  answerFlow = account.answer_flow;
+  productName = account.product_name;
+  threadId = null;
+  scope.textContent = token ? `Signed in · ${account.persona} · ${productName}` : "Guest · Public docs";
   accountAction.textContent = token ? "Sign out" : "Sign in";
   conversation.replaceChildren();
   question.value = "";
@@ -97,7 +107,7 @@ function updateAccount(credential, persona) {
 }
 
 function expireSession() {
-  updateAccount(null, "guest");
+  updateAccount(null);
   chatStatus.textContent = "Your session expired. Sign in again to continue.";
 }
 
@@ -108,14 +118,19 @@ function openLogin(forTicket = false) {
 }
 
 const ticketFlow = setupTickets(request, () => token, () => openLogin(true), expireSession);
-document.querySelector("#open-ticket").addEventListener("click", () => ticketFlow.open());
+function openTicket() {
+  if (usesChat()) submitQuestion("I need to open a support ticket.");
+  else ticketFlow.open();
+}
+
+document.querySelector("#open-ticket").addEventListener("click", openTicket);
 request("/v1/trace-review/settings").then(({ capture_enabled }) => {
   document.querySelector("#trace-consent").hidden = !capture_enabled;
 }).catch(() => {});
 
 accountAction.addEventListener("click", () => {
   if (token) {
-    updateAccount(null, "guest");
+    updateAccount(null);
     question.focus();
     return;
   }
@@ -144,13 +159,13 @@ loginForm.addEventListener("submit", async (event) => {
       body: { email: fields.get("email"), password: fields.get("password") },
       signal: controller.signal,
     });
-    const { persona } = await request("/me", { credential, signal: controller.signal });
+    const account = await request("/me", { credential, signal: controller.signal });
     if (pendingLogin !== controller || !dialog.open) return;
-    if (!credential || !["R1", "R2"].includes(persona)) throw new Error("Invalid session");
+    if (!credential || !["R1", "R2"].includes(account.persona)) throw new Error("Invalid session");
     const resume = resumeTicket;
-    updateAccount(credential, persona);
+    updateAccount(credential, account);
     dialog.close();
-    if (resume) ticketFlow.open();
+    if (resume) openTicket();
     else question.focus();
   } catch (error) {
     if (pendingLogin !== controller || !dialog.open) return;
@@ -182,15 +197,19 @@ function sourceDetails(source, id) {
   item.id = id;
   const details = document.createElement("details");
   const summary = document.createElement("summary");
-  summary.textContent = source.heading || source.source_path;
-  const excerpt = document.createElement("pre");
-  excerpt.className = "source-content";
-  excerpt.textContent = source.content;
-  details.append(summary, excerpt);
-  if (/^https?:\/\//i.test(source.source_url)) {
+  summary.textContent = source.heading || source.title || source.source_path || `Source ${source.number}`;
+  details.append(summary);
+  if (source.content) {
+    const excerpt = document.createElement("pre");
+    excerpt.className = "source-content";
+    excerpt.textContent = source.content;
+    details.append(excerpt);
+  }
+  const url = source.source_url || source.url;
+  if (/^https?:\/\//i.test(url)) {
     const link = document.createElement("a");
     link.className = "source-link";
-    link.href = source.source_url;
+    link.href = url;
     link.target = "_blank";
     link.rel = "noopener noreferrer";
     link.textContent = "Open documentation";
@@ -250,19 +269,21 @@ function addFeedback(entry, answerId) {
   entry.append(group);
 }
 
-function showAnswer(result) {
+const withheldMessage = "Nimbus couldn’t verify the answer’s sources. Try asking a more specific question.";
+
+function showAnswer(result, responseTurn) {
   if (result.status !== "answered") {
     const withheld = result.status === "withheld";
     const { entry, body } = turn(withheld ? "Answer withheld" : "No supported answer", "notice");
     body.textContent = withheld
-      ? "Nimbus couldn’t verify the answer’s sources. Try asking a more specific question."
+      ? withheldMessage
       : result.answer;
     addFeedback(entry, result.answer_id);
     addTicketOffer(entry);
     return;
   }
 
-  const { entry, body } = turn("Nimbus", "answer");
+  const { entry, body } = responseTurn ?? turn("Nimbus", "answer");
   const prefix = `source-${++turnNumber}-`;
   const sources = new Map(result.sources.map((source) => [source.number, source]));
   const used = new Map();
@@ -300,29 +321,270 @@ function showAnswer(result) {
   addFeedback(entry, result.answer_id);
 }
 
-chatForm.addEventListener("submit", async (event) => {
+const stepLabels = {
+  gate: "Checking your question",
+  router: "Understanding your question",
+  answer: "Finding sources",
+  research: "Researching further",
+  ticket: "Preparing your ticket",
+  approval: "Waiting for your approval",
+};
+
+async function readChatStream(response, onStep) {
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  let answer;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) throw new Error("Chat stream ended early");
+      const lines = (buffer + value).split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        const event = JSON.parse(line);
+        switch (event.type) {
+          case "step":
+            onStep(event);
+            break;
+          case "tool":
+            break;
+          case "answer":
+            answer = event;
+            break;
+          case "error":
+            throw Object.assign(new Error("Chat failed"), {
+              status: event.status,
+              retryAfter: event.retry_after ?? Number(response.headers.get("Retry-After")),
+            });
+          case "done":
+            if (!answer) throw new Error("Missing chat answer");
+            return answer;
+          default:
+            throw new Error("Unknown chat event");
+        }
+      }
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
+function updateStep(steps, { name, state }) {
+  if (!Object.hasOwn(stepLabels, name)) return;
+  let item = steps.querySelector(`[data-step="${name}"][data-state="active"]`);
+  if (state === "start" || !item) {
+    item = document.createElement("li");
+    item.dataset.step = name;
+    item.textContent = stepLabels[name];
+    steps.append(item);
+  }
+  item.dataset.state = state === "start" ? "active" : "done";
+}
+
+function showReceipt(steps, sourceCount, started) {
+  const receipt = document.createElement("details");
+  receipt.className = "receipt";
+  const summary = document.createElement("summary");
+  const elapsed = ((performance.now() - started) / 1000).toFixed(1);
+  const label = sourceCount ? `Checked against ${sourceCount} sources` : "Done";
+  summary.textContent = `${label} · ${elapsed} s`;
+  for (const step of steps.children) step.dataset.state = "done";
+  steps.replaceWith(receipt);
+  receipt.append(summary, steps);
+}
+
+function approvalCard(pending) {
+  const card = document.createElement("section");
+  card.className = "approval";
+  const heading = document.createElement("h3");
+  heading.textContent = "Review your ticket";
+  const details = document.createElement("dl");
+  const fields = [
+    ["Topic", pending.topic],
+    ["Ticket", pending.ticket?.subject],
+    ...Object.entries(pending.fields ?? {}),
+    ["Comment", pending.comment],
+  ];
+  for (const [label, value] of fields) {
+    if (value == null) continue;
+    const term = document.createElement("dt");
+    term.textContent = label;
+    const description = document.createElement("dd");
+    description.textContent = value;
+    details.append(term, description);
+  }
+  card.append(heading, details);
+  return card;
+}
+
+function showPending(entry, pending) {
+  if (!pending) return;
+  const offer = pending.kind === "ticket_offer";
+  if (!offer && pending.kind !== "approval") return;
+  const submit = !offer && (!pending.action || pending.action === "submit_ticket");
+  const card = offer ? document.createElement("div") : approvalCard(pending);
+  const actionName = pending.action === "close_my_ticket" ? "Close ticket" : "Add comment";
+  const actions = document.createElement("div");
+  actions.className = "chat-actions";
+  const labels = offer ? ["Open a ticket", "No thanks"]
+    : submit ? ["Submit ticket", "Don't submit"] : [actionName, "Cancel"];
+  const decisions = offer
+    ? [{ accept: true }, { accept: false }]
+    : [{ approved: true, revision: pending.revision }, { approved: false }];
+  const buttons = labels.map((label, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", async () => {
+      if (pendingAnswer || button.disabled) return;
+      for (const choice of buttons) choice.disabled = true;
+      const decision = decisions[index];
+      const result = await chatTurn(`/v1/chat/${encodeURIComponent(threadId)}/resume/stream`, { decision });
+      if (!result) return;
+      if (submit && decision.approved && ["approved", "already_approved"].includes(result.status)) {
+        actions.classList.remove("chat-actions");
+        actions.textContent = result.ticket_id ? `Ticket submitted · ${result.ticket_id}` : "Ticket submitted";
+      } else {
+        actions.remove();
+      }
+    });
+    return button;
+  });
+  actions.append(...buttons);
+  card.append(actions);
+  entry.append(card);
+}
+
+async function recoverThread(controller) {
+  chatStatus.textContent = "Still working on your last message…";
+  if (!threadId) return;
+  const path = `/v1/chat/${encodeURIComponent(threadId)}`;
+  const timeout = AbortSignal.timeout(30000);
+  const signal = AbortSignal.any([controller.signal, timeout]);
+  while (!signal.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (signal.aborted) return;
+    const state = await request(path, { credential: token, signal });
+    if (signal.aborted || state.in_progress) continue;
+    chatStatus.textContent = "";
+    if (state.pending) {
+      const { entry, body } = turn("Nimbus", "answer");
+      body.textContent = state.pending.offer ?? "";
+      showPending(entry, state.pending);
+    }
+    return;
+  }
+}
+
+function showError(error, chat = false) {
+  if (error.status === 401) {
+    expireSession();
+  } else if (error.status === 429) {
+    const seconds = Math.max(1, error.retryAfter || 1);
+    chatStatus.textContent = `Question limit reached. Try again in ${seconds} seconds.`;
+  } else if (chat && error.status === 404) {
+    threadId = null;
+    chatStatus.textContent = "That conversation has ended. Ask again.";
+  } else {
+    chatStatus.textContent = !chat && error.status === 422
+      ? "Nimbus couldn’t accept that question. Try rephrasing it."
+      : "Nimbus couldn’t load an answer. Try again.";
+  }
+}
+
+function beginTurn() {
+  pendingAnswer = new AbortController();
+  send.disabled = true;
+  welcome.hidden = true;
+  chatStatus.textContent = "Finding an answer…";
+  return pendingAnswer;
+}
+
+function finishTurn(controller) {
+  if (pendingAnswer !== controller) return;
+  pendingAnswer = null;
+  send.disabled = false;
+  conversation.lastElementChild?.scrollIntoView({ block: "nearest" });
+}
+
+async function chatTurn(path, payload) {
+  const controller = beginTurn();
+  const previousActions = conversation.querySelector(".chat-actions");
+  const started = performance.now();
+  const responseTurn = turn("Nimbus", "answer");
+  const { entry, body } = responseTurn;
+  const steps = document.createElement("ol");
+  steps.className = "steps";
+  entry.append(steps);
+  try {
+    const response = await request(path, {
+      body: payload, credential: token, signal: controller.signal, stream: true,
+    });
+    const result = await readChatStream(response, (event) => updateStep(steps, event));
+    if (pendingAnswer !== controller) return;
+    threadId = result.thread_id;
+    if (payload.message) previousActions?.remove();
+    if (result.status === "answered") {
+      showAnswer(result, responseTurn);
+    } else {
+      body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
+    }
+    showReceipt(steps, result.sources.length, started);
+    showPending(entry, result.pending);
+    chatStatus.textContent = "";
+    return result;
+  } catch (error) {
+    entry.remove();
+    if (pendingAnswer !== controller) return;
+    if (error.status === 409) {
+      previousActions?.remove();
+      try {
+        await recoverThread(controller);
+        return;
+      } catch (pollError) {
+        if (pendingAnswer !== controller || pollError.name === "TimeoutError") return;
+        error = pollError;
+      }
+    }
+    if (error.status === 404) previousActions?.remove();
+    else if (payload.decision) {
+      for (const button of previousActions?.querySelectorAll("button") ?? []) button.disabled = false;
+    }
+    showError(error, true);
+    if (payload.message && pendingAnswer === controller) question.value = payload.message;
+  } finally {
+    finishTurn(controller);
+  }
+}
+
+chatForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  submitQuestion(question.value.trim());
+});
+
+async function submitQuestion(query) {
   if (pendingAnswer) return;
-  const query = question.value.trim();
   if (query.length < 3) {
     chatStatus.textContent = "Enter at least three characters.";
     return;
   }
   const ticketRequest = /^(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*(?:ticket|support case)\b/i;
-  if (ticketRequest.test(query)) {
+  if (!usesChat() && ticketRequest.test(query)) {
     question.value = "";
     ticketFlow.open(query);
     return;
   }
-  const controller = new AbortController();
-  pendingAnswer = controller;
-  send.disabled = true;
-  welcome.hidden = true;
   turn("You", "question").body.textContent = query;
   const review = reviewOptIn.checked;
   reviewOptIn.checked = false;
   question.value = "";
-  chatStatus.textContent = "Finding an answer…";
+  if (usesChat()) {
+    await chatTurn("/v1/chat/stream", { message: query, thread_id: threadId });
+    return;
+  }
+  const controller = beginTurn();
   let preview;
   try {
     const response = await request("/v1/answers/stream", {
@@ -343,30 +605,15 @@ chatForm.addEventListener("submit", async (event) => {
     preview?.entry.remove();
     showAnswer(result);
     chatStatus.textContent = "";
-    conversation.lastElementChild.scrollIntoView({ block: "nearest" });
   } catch (error) {
     if (pendingAnswer !== controller) return;
-    if (error.status === 401) {
-      expireSession();
-      return;
-    }
-    if (error.status === 429) {
-      const seconds = Math.max(1, error.retryAfter || 1);
-      chatStatus.textContent = `Question limit reached. Try again in ${seconds} seconds.`;
-    } else {
-      chatStatus.textContent = error.status === 422
-        ? "Nimbus couldn’t accept that question. Try rephrasing it."
-        : "Nimbus couldn’t load an answer. Try again.";
-    }
-    question.value = query;
+    showError(error);
+    if (pendingAnswer === controller) question.value = query;
   } finally {
     preview?.entry.remove();
-    if (pendingAnswer === controller) {
-      pendingAnswer = null;
-      send.disabled = false;
-    }
+    finishTurn(controller);
   }
-});
+}
 
 for (const button of document.querySelectorAll(".suggestions button")) {
   button.addEventListener("click", () => {

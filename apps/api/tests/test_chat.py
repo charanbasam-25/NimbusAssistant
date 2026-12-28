@@ -89,6 +89,17 @@ def offline(chat_client, monkeypatch):
     return chat_client
 
 
+def test_chat_reply_exposes_only_submitted_ticket_id():
+    ticket_id = str(uuid4())
+    state = {
+        "result": {"status": "approved", "answer": "Your ticket was submitted."},
+        "approval_result": {"result": {"status": "submitted", "ticket_id": ticket_id}},
+    }
+    assert main._chat_reply(state)["ticket_id"] == ticket_id
+    state["approval_result"]["result"]["status"] = "closed"
+    assert "ticket_id" not in main._chat_reply(state)
+
+
 def test_chat_and_reload_mask_history_and_project_public_fields(offline, monkeypatch):
     client, headers, uid = offline
     metrics = []

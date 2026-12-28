@@ -20,6 +20,9 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
             assert client.get(path).status_code == 200
         script = client.get("/chat/assets/chat.js")
         assert 'from "./tickets.js"' in script.text
+        assert "/v1/chat/stream" in script.text
+        assert "/resume/stream" in script.text
+        assert "innerHTML" not in script.text
         assert client.get("/chat/assets/tickets.js").status_code == 200
 
 

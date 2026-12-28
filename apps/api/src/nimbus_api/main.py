@@ -283,9 +283,11 @@ def me(
     if claims is None:
         return {"persona": "guest"}
     persona: Persona = persona_from_claims(claims)
+    config = tenant_config(tenant_from_claims(claims))
     return {
         "persona": persona,
-        "answer_flow": tenant_config(tenant_from_claims(claims)).answer_flow,
+        "answer_flow": config.answer_flow,
+        "product_name": config.product_name,
         "user_id": claims["sub"],
         "role": claims["role"],
         "region": claims["region"],
@@ -795,7 +797,7 @@ def _chat_reply(state):
     if result.get("reason") in {"model unavailable", "search unavailable", "agent unavailable"}:
         raise HTTPException(status_code=503, detail="Chat is temporarily unavailable")
     source_fields = ("number", "id", "title", "heading", "source_path", "source_url", "url")
-    return {
+    reply = {
         "thread_id": state.get("thread_id"),
         "status": result["status"],
         "answer": result.get("answer", result.get("reply", "")),
@@ -806,6 +808,11 @@ def _chat_reply(state):
         "intent": state.get("intent"),
         "pending": _pending_chat(state.get("__interrupt__")),
     }
+    if result["status"] in {"approved", "already_approved"}:
+        outcome = state.get("approval_result", {}).get("result", {})
+        if outcome.get("status") == "submitted":
+            reply["ticket_id"] = outcome["ticket_id"]
+    return reply
 
 
 def _stateless_chat(context, config, *, streaming):
