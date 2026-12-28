@@ -81,7 +81,11 @@ app.mount("/chat/assets", StaticFiles(directory=CHAT_DIR), name="chat-assets")
 
 @app.get("/chat", include_in_schema=False)
 def chat_page() -> FileResponse:
-    return FileResponse(CHAT_DIR / "index.html")
+    policy = (
+        "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    )
+    return FileResponse(CHAT_DIR / "index.html", headers={"Content-Security-Policy": policy})
 
 
 @app.get("/health/live", tags=["health"])

@@ -1,3 +1,5 @@
+import re
+
 from fastapi.testclient import TestClient
 from nimbus_api.main import app
 
@@ -13,6 +15,11 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
     with TestClient(app) as client:
         response = client.get("/chat")
         assert response.status_code == 200
+        assert response.headers["Content-Security-Policy"] == (
+            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+        )
+        assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
         assert 'id="chat-form"' in response.text
         for asset in ("chat.js", "chat.css"):
             path = f"/chat/assets/{asset}"

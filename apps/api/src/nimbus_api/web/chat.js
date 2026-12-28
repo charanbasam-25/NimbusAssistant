@@ -9,6 +9,9 @@ const scope = document.querySelector("#scope");
 const accountAction = document.querySelector("#account-action");
 const conversation = document.querySelector("#conversation");
 const welcome = document.querySelector("#welcome");
+const welcomeTitle = document.querySelector("#welcome-title");
+const suggestions = document.querySelectorAll(".suggestions button");
+const defaultSuggestions = Array.from(suggestions, (button) => button.textContent);
 const dialog = document.querySelector("#login-dialog");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
@@ -98,7 +101,12 @@ function updateAccount(credential, account = {}) {
   productName = account.product_name;
   threadId = null;
   pendingActions = null;
-  scope.textContent = token ? `Signed in · ${account.persona} · ${productName}` : "Guest · Public docs";
+  scope.textContent = token ? `${productName} workspace` : "Guest · Public docs";
+  welcomeTitle.textContent = token && productName ? `Ask about your ${productName} site` : "How can we help?";
+  const prompts = usesChat()
+    ? ["How do I connect my domain?", "Why won’t my site publish?"]
+    : defaultSuggestions;
+  suggestions.forEach((button, index) => { button.textContent = prompts[index]; });
   accountAction.textContent = token ? "Sign out" : "Sign in";
   conversation.replaceChildren();
   question.value = "";
@@ -199,7 +207,8 @@ function sourceDetails(source, id) {
   item.id = id;
   const details = document.createElement("details");
   const summary = document.createElement("summary");
-  summary.textContent = source.heading || source.title || source.source_path || `Source ${source.number}`;
+  const title = source.heading || source.title || source.source_path;
+  summary.textContent = title ? `[${source.number}] ${title}` : `Source ${source.number}`;
   details.append(summary);
   if (source.content) {
     const excerpt = document.createElement("pre");
@@ -414,7 +423,7 @@ function approvalCard(pending) {
   for (const [label, value] of fields) {
     if (value == null) continue;
     const term = document.createElement("dt");
-    term.textContent = label;
+    term.textContent = label.replaceAll("_", " ").replace(/^./, (letter) => letter.toUpperCase());
     const description = document.createElement("dd");
     description.textContent = value;
     details.append(term, description);
@@ -442,6 +451,7 @@ function showPending(entry, pending) {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = label;
+    if (index === 0) button.className = "ticket-primary";
     button.addEventListener("click", async () => {
       if (pendingAnswer || button.disabled) return;
       for (const choice of buttons) choice.disabled = true;
@@ -577,6 +587,12 @@ chatForm.addEventListener("submit", (event) => {
   submitQuestion(question.value.trim());
 });
 
+question.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+  event.preventDefault();
+  if (!pendingAnswer) chatForm.requestSubmit();
+});
+
 async function submitQuestion(query) {
   if (pendingAnswer) return;
   if (query.length < 3) {
@@ -628,7 +644,7 @@ async function submitQuestion(query) {
   }
 }
 
-for (const button of document.querySelectorAll(".suggestions button")) {
+for (const button of suggestions) {
   button.addEventListener("click", () => {
     question.value = button.textContent.trim();
     question.focus();

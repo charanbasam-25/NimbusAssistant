@@ -201,6 +201,7 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
   function showForm(flow, values = flow.draft?.fields ?? {}) {
     const form = document.createElement("form");
     const fieldset = document.createElement("fieldset");
+    fieldset.className = "ticket-fields";
     const legend = document.createElement("legend");
     legend.textContent = "Ticket details";
     fieldset.append(legend);

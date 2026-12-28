@@ -1,5 +1,5 @@
-Signed-in /me now supplies product_name and answer_flow. Agentic threads reset on account changes and expiry.
-Wix uses streaming chat with step receipts and citations. Guests and Nimbus Cloud retain answer streaming and the ticket form.
-Ticket offers and approvals resume through chat. Successful submissions show the ticket ID when available.
-Chat handles session expiry, rate limits, ended threads and busy-thread recovery with up to 30 seconds of polling.
-make test passed 796 tests and make test-int passed 58. Chrome passed the simulated stream and approval checks.
+Redesigned /chat with a centered layout, light and dark themes, and self-hosted Instrument Sans under the OFL.
+The composer grows to eight lines. Enter sends and Shift+Enter adds a line.
+Restyled messages, source chips, receipts, approvals and dialogs. Minimum text contrast is 4.58:1.
+Added and tested the /chat Content-Security-Policy header. make test passed 796 tests.
+Playwright verified offline chat at widths down to 360px and saved five screenshots in review/.
