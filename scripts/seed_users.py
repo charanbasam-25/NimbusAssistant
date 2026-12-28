@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create or update the three synthetic Nimbus access-evaluation users."""
+"""Create or update synthetic Nimbus and Wix access-evaluation users."""
 
 from __future__ import annotations
 
@@ -12,9 +12,10 @@ from nimbus_api.auth import hash_password
 from nimbus_api.config import database_url
 
 USERS = (
-    ("r1-user@nimbus.test", "user", "R1"),
-    ("r2-user@nimbus.test", "user", "R2"),
-    ("admin-r1@nimbus.test", "admin", "R1"),
+    ("r1-user@nimbus.test", "user", "R1", DEFAULT_TENANT),
+    ("r2-user@nimbus.test", "user", "R2", DEFAULT_TENANT),
+    ("admin-r1@nimbus.test", "admin", "R1", DEFAULT_TENANT),
+    ("wix-user@wix.test", "user", "R1", "wix"),
 )
 
 
@@ -44,11 +45,11 @@ def main() -> int:
         return 2
 
     with psycopg.connect(database_url()) as connection, connection.transaction():
-        for email, role, region in USERS:
+        for email, role, region, tenant_id in USERS:
             upsert_user(
-                connection, email, hash_password(password), role, region, DEFAULT_TENANT
+                connection, email, hash_password(password), role, region, tenant_id
             )
-    print(f"Seeded or updated {len(USERS)} synthetic Nimbus users.")
+    print(f"Seeded or updated {len(USERS)} synthetic users.")
     return 0
 
 

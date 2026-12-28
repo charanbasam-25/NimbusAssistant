@@ -1,4 +1,2 @@
-Polished the composer focus ring, citation spacing and source chips, and moved Open a ticket into the top bar.
-Updated guest, receipt and approval copy and reordered ticket fields for review.
-Tenant suggestions now come from /me, with up to three validated prompts and defaults for unconfigured tenants.
-make test passed 803 tests. Playwright verified widths from 360px to 1280px and refreshed all five screenshots.
+Seed script adds wix-user@wix.test as a Wix R1 user using the shared SEED_PASSWORD.
+The existing three synthetic Nimbus users remain on the default tenant. make test passed.

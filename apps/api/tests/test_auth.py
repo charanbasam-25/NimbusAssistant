@@ -181,3 +181,15 @@ def test_authenticate_normalizes_email_and_handles_wrong_or_unknown_password() -
     assert authenticate(connection, "r1-user@nimbus.test", "wrong-password") is None
     missing = FakeUserConnection(None)
     assert authenticate(missing, "unknown@nimbus.test", "wrong-password") is None
+
+
+def test_seed_users_preserves_default_tenant_and_adds_wix_user():
+    from nimbus_api.access import DEFAULT_TENANT
+    from scripts.seed_users import USERS
+
+    assert USERS == (
+        ("r1-user@nimbus.test", "user", "R1", DEFAULT_TENANT),
+        ("r2-user@nimbus.test", "user", "R2", DEFAULT_TENANT),
+        ("admin-r1@nimbus.test", "admin", "R1", DEFAULT_TENANT),
+        ("wix-user@wix.test", "user", "R1", "wix"),
+    )
