@@ -206,6 +206,33 @@ function turn(label, style) {
   return { entry, body };
 }
 
+function loadingTurn() {
+  const response = turn("Nimbus", "answer");
+  const steps = document.createElement("ol");
+  steps.className = "steps";
+  const skeleton = document.createElement("div");
+  skeleton.className = "skeleton";
+  skeleton.setAttribute("aria-hidden", "true");
+  for (const [name, count] of [["lines", 3], ["rail", 2]]) {
+    const group = document.createElement("div");
+    group.className = `skeleton-${name}`;
+    for (let i = 0; i < count; i++) group.append(document.createElement("span"));
+    skeleton.append(group);
+  }
+  response.entry.append(steps, skeleton);
+  return { ...response, steps, skeleton };
+}
+
+function fadeSkeleton(skeleton) {
+  if (skeleton.classList.contains("leaving")) return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    skeleton.remove();
+    return;
+  }
+  skeleton.addEventListener("animationend", () => skeleton.remove(), { once: true });
+  skeleton.classList.add("leaving");
+}
+
 function sourceDetails(source, id) {
   const item = document.createElement("li");
   item.value = source.number;
@@ -293,7 +320,9 @@ const withheldMessage = "Nimbus couldn’t verify the answer’s sources. Try as
 function showAnswer(result, responseTurn) {
   if (result.status !== "answered") {
     const withheld = result.status === "withheld";
-    const { entry, body } = turn(withheld ? "Answer withheld" : "No supported answer", "notice");
+    const { entry, body } = responseTurn ?? turn("Nimbus", "answer");
+    entry.className = "turn notice";
+    entry.querySelector("h2").textContent = withheld ? "Answer withheld" : "No supported answer";
     body.textContent = withheld
       ? withheldMessage
       : result.answer;
@@ -557,15 +586,14 @@ function finishTurn(controller) {
 async function chatTurn(path, payload, actions = pendingActions, silent = false) {
   const controller = beginTurn();
   const started = performance.now();
-  const responseTurn = silent ? null : turn("Nimbus", "answer");
-  const steps = document.createElement("ol");
-  steps.className = "steps";
-  responseTurn?.entry.append(steps);
+  const responseTurn = silent ? null : loadingTurn();
   try {
     const response = await request(path, {
       body: payload, credential: token, signal: controller.signal, stream: true,
     });
-    const result = await readChatStream(response, (event) => updateStep(steps, event));
+    const result = await readChatStream(response, (event) => {
+      if (responseTurn) updateStep(responseTurn.steps, event);
+    });
     if (pendingAnswer !== controller) return;
     threadId = result.thread_id;
     if (silent) {
@@ -580,7 +608,8 @@ async function chatTurn(path, payload, actions = pendingActions, silent = false)
     } else {
       responseTurn.body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
     }
-    showReceipt(steps, citedCount, started);
+    fadeSkeleton(responseTurn.skeleton);
+    showReceipt(responseTurn.steps, citedCount, started);
     showPending(responseTurn, result.pending);
     chatStatus.textContent = "";
     return result;
@@ -670,7 +699,7 @@ async function submitQuestion(query) {
     return;
   }
   const controller = beginTurn();
-  let preview;
+  const preview = loadingTurn();
   try {
     const response = await request("/v1/answers/stream", {
       body: review ? { query, review_opt_in: true } : { query },
@@ -681,21 +710,26 @@ async function submitQuestion(query) {
     const result = await readAnswerStream(response, (stage) => {
       if (pendingAnswer !== controller) return;
       chatStatus.textContent = stage === "checking" ? "Checking the answer and sources…" : "Finding sources…";
+      preview.steps.replaceChildren();
+      updateStep(preview.steps, { name: stage === "checking" ? "gate" : "answer", state: "start" });
     }, (text) => {
       if (pendingAnswer !== controller) return;
-      preview ??= turn("Nimbus", "answer");
+      preview.steps.remove();
+      fadeSkeleton(preview.skeleton);
       preview.body.textContent = text;
     });
     if (pendingAnswer !== controller) return;
-    preview?.entry.remove();
-    showAnswer(result);
+    preview.steps.remove();
+    fadeSkeleton(preview.skeleton);
+    preview.body.replaceChildren();
+    showAnswer(result, preview);
     chatStatus.textContent = "";
   } catch (error) {
+    preview.entry.remove();
     if (pendingAnswer !== controller) return;
     showError(error);
     if (pendingAnswer === controller) question.value = query;
   } finally {
-    preview?.entry.remove();
     finishTurn(controller);
   }
 }
