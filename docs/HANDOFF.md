@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 connected streaming chat and approvals. Final ticket decisions reset the draft and preserve shown issues.
+M5.3 chat dismisses offers on new messages and preserves typed text during approval. Final decisions reset ticket state.
 Nimbus Cloud uses 512 answer tokens. Both public React suggestions passed live citation checks.
-Local tests passed 816 unit and 70 integration checks, including expiry and consecutive tickets in hybrid and single. [Results](../review/codex-reply.txt)
+Local tests passed 817 unit and 70 integration checks. Offline Chrome verified pending card handling. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

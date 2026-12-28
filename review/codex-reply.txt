@@ -1,4 +1,4 @@
-Final decisions reset ticket state, preserve shown issues and discard the owner's stored draft.
-Chat now distinguishes submission, decline, expiry, write failure and other rejections.
-Hybrid and single produced two tickets after approval and only the checkout ticket after rejection. Expired reviews started fresh and expired drafts rebuilt from the conversation.
-make test passed 816 tests. make test-int passed 70 tests with one Alembic deprecation warning.
+Chat JSON and NDJSON 409 responses now include busy, pending or no_pending. The failed submission reply invites a fresh request.
+Offline Chrome confirmed that typing over an offer silently declines it and continues. Approval blocks Enter and the header button while preserving the text.
+Simulated busy and pending responses left one card. no_pending removed the stale card.
+make test passed 817 tests. make test-int passed 70 tests with one Alembic deprecation warning.

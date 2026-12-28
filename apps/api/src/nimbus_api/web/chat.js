@@ -39,10 +39,12 @@ async function request(path, { body, credential, signal, method, stream = false 
     signal,
   });
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
+    const error = response.headers.get("Content-Type")?.includes("application/x-ndjson")
+      ? await response.text().then((text) => JSON.parse(text.split("\n")[0])).catch(() => ({}))
+      : await response.json().catch(() => ({}));
     throw Object.assign(new Error("Request failed"), {
       status: response.status, retryAfter: Number(response.headers.get("Retry-After")),
-      detail: error.detail,
+      detail: error.detail, code: error.code,
     });
   }
   return stream ? response : response.json();
@@ -373,6 +375,7 @@ async function readChatStream(response, onStep) {
           case "error":
             throw Object.assign(new Error("Chat failed"), {
               status: event.status,
+              code: event.code,
               retryAfter: event.retry_after ?? Number(response.headers.get("Retry-After")),
             });
           case "done":
@@ -441,7 +444,7 @@ function approvalCard(pending) {
 }
 
 function showPending({ entry, body }, pending) {
-  if (!pending) return;
+  if (!pending || pendingActions?.isConnected) return;
   const offer = pending.kind === "ticket_offer";
   if (!offer && pending.kind !== "approval") return;
   const submit = !offer && (!pending.action || pending.action === "submit_ticket");
@@ -452,6 +455,7 @@ function showPending({ entry, body }, pending) {
   const actionName = pending.action === "close_my_ticket" ? "Close ticket" : "Add comment";
   const actions = document.createElement("div");
   actions.className = "chat-actions";
+  actions.dataset.kind = pending.kind;
   pendingActions = actions;
   const labels = offer ? ["Open a ticket", "No thanks"]
     : submit ? ["Submit ticket", "Don't submit"] : [actionName, "Cancel"];
@@ -484,7 +488,19 @@ function showPending({ entry, body }, pending) {
   entry.append(card);
 }
 
-async function recoverThread(controller, actions) {
+function clearPending() {
+  pendingActions?.parentElement.remove();
+  pendingActions = null;
+}
+
+function restorePending(pending) {
+  if (!pending || pendingActions?.isConnected) return;
+  const responseTurn = turn("Nimbus", "answer");
+  responseTurn.body.textContent = pending.offer ?? "";
+  showPending(responseTurn, pending);
+}
+
+async function recoverThread(controller) {
   chatStatus.textContent = "Still working on your last message…";
   if (!threadId) return;
   const path = `/v1/chat/${encodeURIComponent(threadId)}`;
@@ -496,12 +512,9 @@ async function recoverThread(controller, actions) {
     const state = await request(path, { credential: token, signal });
     if (signal.aborted || state.in_progress) continue;
     chatStatus.textContent = "";
-    actions?.remove();
-    pendingActions = null;
+    clearPending();
     if (state.pending) {
-      const responseTurn = turn("Nimbus", "answer");
-      responseTurn.body.textContent = state.pending.offer ?? "";
-      showPending(responseTurn, state.pending);
+      restorePending(state.pending);
     } else {
       const last = state.history.findLast((item) => item.role === "assistant");
       if (last) turn("Nimbus", "answer").body.textContent = last.content;
@@ -541,14 +554,13 @@ function finishTurn(controller) {
   conversation.lastElementChild?.scrollIntoView({ block: "nearest" });
 }
 
-async function chatTurn(path, payload, actions = pendingActions) {
+async function chatTurn(path, payload, actions = pendingActions, silent = false) {
   const controller = beginTurn();
   const started = performance.now();
-  const responseTurn = turn("Nimbus", "answer");
-  const { entry, body } = responseTurn;
+  const responseTurn = silent ? null : turn("Nimbus", "answer");
   const steps = document.createElement("ol");
   steps.className = "steps";
-  entry.append(steps);
+  responseTurn?.entry.append(steps);
   try {
     const response = await request(path, {
       body: payload, credential: token, signal: controller.signal, stream: true,
@@ -556,35 +568,59 @@ async function chatTurn(path, payload, actions = pendingActions) {
     const result = await readChatStream(response, (event) => updateStep(steps, event));
     if (pendingAnswer !== controller) return;
     threadId = result.thread_id;
+    if (silent) {
+      clearPending();
+      return result;
+    }
     if (payload.message) actions?.remove();
     pendingActions = null;
     let citedCount = 0;
     if (result.status === "answered") {
       citedCount = showAnswer(result, responseTurn);
     } else {
-      body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
+      responseTurn.body.textContent = result.answer || (result.status === "withheld" ? withheldMessage : "");
     }
     showReceipt(steps, citedCount, started);
     showPending(responseTurn, result.pending);
     chatStatus.textContent = "";
     return result;
   } catch (error) {
-    entry.remove();
+    responseTurn?.entry.remove();
     if (pendingAnswer !== controller) return;
+    if (actions) {
+      for (const button of actions.querySelectorAll("button")) button.disabled = false;
+    }
     if (error.status === 409) {
+      if (payload.message) {
+        conversation.lastElementChild?.remove();
+        question.value = payload.message;
+      }
       try {
-        await recoverThread(controller, actions);
-        return;
+        if (error.code === "busy") {
+          await recoverThread(controller);
+          return;
+        }
+        if (error.code === "pending") {
+          const state = await request(`/v1/chat/${encodeURIComponent(threadId)}`, {
+            credential: token, signal: controller.signal,
+          });
+          if (pendingAnswer !== controller) return;
+          restorePending(state.pending);
+          chatStatus.textContent = "Finish the step above first.";
+          return;
+        }
+        if (error.code === "no_pending") {
+          clearPending();
+          chatStatus.textContent = "That step already finished.";
+          return;
+        }
       } catch (pollError) {
         if (pendingAnswer !== controller || pollError.name === "TimeoutError") return;
         error = pollError;
       }
     }
     if (error.status === 404) {
-      actions?.remove();
-      pendingActions = null;
-    } else if (actions) {
-      for (const button of actions.querySelectorAll("button")) button.disabled = false;
+      clearPending();
     }
     showError(error, true);
     if (payload.message && pendingAnswer === controller) question.value = payload.message;
@@ -615,6 +651,15 @@ async function submitQuestion(query) {
     question.value = "";
     ticketFlow.open(query);
     return;
+  }
+  if (usesChat() && pendingActions?.dataset.kind === "approval") {
+    chatStatus.textContent = "Submit or cancel the ticket above first.";
+    return;
+  }
+  if (usesChat() && pendingActions?.dataset.kind === "ticket_offer") {
+    const path = `/v1/chat/${encodeURIComponent(threadId)}/resume/stream`;
+    const declined = await chatTurn(path, { decision: { accept: false } }, pendingActions, true);
+    if (!declined) return;
   }
   turn("You", "question").body.textContent = query;
   const review = reviewOptIn.checked;

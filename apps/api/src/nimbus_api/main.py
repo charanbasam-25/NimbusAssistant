@@ -773,6 +773,17 @@ def chat_claims(
     return claims
 
 
+class _ChatConflict(HTTPException):
+    def __init__(self, error: graph.ThreadBusyError | graph.ThreadConflictError):
+        super().__init__(status_code=409, detail=str(error))
+        self.code = error.code
+
+
+@app.exception_handler(_ChatConflict)
+async def _chat_conflict_response(request: Request, error: _ChatConflict):
+    return JSONResponse(status_code=error.status_code, content={"detail": error.detail, "code": error.code})
+
+
 @contextmanager
 def _chat_errors():
     try:
@@ -780,7 +791,7 @@ def _chat_errors():
     except PermissionError as error:
         raise HTTPException(status_code=404, detail="Conversation not found") from error
     except (graph.ThreadBusyError, graph.ThreadConflictError) as error:
-        raise HTTPException(status_code=409, detail=str(error)) from error
+        raise _ChatConflict(error) from error
     except graph.InvalidDecisionError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except (ChatServiceError, DenseUnavailable, RedisError, psycopg.Error) as error:
@@ -873,7 +884,7 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
                 if thread_id is not None:
                     graph.read_thread(database_url(), owner, thread_id)
                 if decision is not None:
-                    raise graph.ThreadConflictError("Chat interactions are temporarily unavailable.")
+                    raise graph.ThreadConflictError("Chat interactions are temporarily unavailable.", code="no_pending")
                 if streaming:
                     yield {"type": "step", "name": "gate", "state": "start"}
                     yield {"type": "step", "name": "gate", "state": "end"}
@@ -921,6 +932,8 @@ def _chat_turn(message, thread_id, decision, claims, caller, connection, llm, *,
 
 def _error_line(error):
     detail = error.detail if isinstance(error.detail, str) else "Invalid chat request"
+    if isinstance(error, _ChatConflict):
+        return stream_event("error", status=error.status_code, detail=detail, code=error.code)
     return stream_event("error", status=error.status_code, detail=detail)
 
 

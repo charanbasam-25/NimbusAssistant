@@ -501,7 +501,7 @@ def _approval_reply(action, decision):
         if reason in {"approval expired", "draft unavailable"}:
             return "That ticket review expired, so nothing was sent. Ask again to start a new one."
         if reason == "write failed":
-            return "The ticket couldn't be submitted. Nothing was sent. Try again."
+            return "The ticket couldn't be submitted, so nothing was sent. Ask again to start a new one."
     return "The ticket action was not completed."
 
 
@@ -657,9 +657,15 @@ def postgres_checkpointer(connection_string: str):
 class ThreadBusyError(RuntimeError):
     """Another turn is already running on this conversation."""
 
+    code = "busy"
+
 
 class ThreadConflictError(ValueError):
     """The requested turn conflicts with the current interaction."""
+
+    def __init__(self, detail: str, *, code: Literal["pending", "no_pending"]):
+        super().__init__(detail)
+        self.code = code
 
 
 class InvalidDecisionError(ValueError):
@@ -722,9 +728,9 @@ def _locked_turn(connection_string, context, *, thread_id=None, resume=None, req
             _existing_thread(snapshot, owner)
         interrupted = bool(snapshot.interrupts)
         if resume is not None and not interrupted:
-            raise ThreadConflictError("This conversation has no pending interaction.")
+            raise ThreadConflictError("This conversation has no pending interaction.", code="no_pending")
         if resume is None and interrupted:
-            raise ThreadConflictError("Resolve the pending interaction before starting a new turn.")
+            raise ThreadConflictError("Resolve the pending interaction before starting a new turn.", code="pending")
         if require_existing and resume is not None:
             offer = "offer" in snapshot.interrupts[0].value
             if offer != isinstance(resume, bool):

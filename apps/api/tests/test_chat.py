@@ -271,7 +271,8 @@ def test_stateless_chat_and_ticket_kill_switch(offline, monkeypatch, mode, tenan
     assert ticket["answer"] == TICKET_DISABLED and ticket["thread_id"] is None
 
 
-def test_chat_pending_conflicts_wrong_decision_and_declined_offer(offline, monkeypatch):
+@pytest.mark.parametrize("stream", [False, True])
+def test_chat_pending_conflicts_wrong_decision_and_declined_offer(offline, monkeypatch, stream):
     client, headers, _ = offline
     monkeypatch.setattr(main, "answer_passages", lambda *args: [])
     response = client.post(CHAT, headers=headers(), json={"message": "Help"}).json()
@@ -279,14 +280,25 @@ def test_chat_pending_conflicts_wrong_decision_and_declined_offer(offline, monke
     path = f"{CHAT}/{thread}"
     assert response["pending"] == {"kind": "ticket_offer", "offer": response["answer"]}
     assert client.get(path, headers=headers()).json()["pending"] == response["pending"]
-    conflict = client.post(CHAT, headers=headers(), json={"message": "Help", "thread_id": thread})
-    assert conflict.status_code == 409 and "pending" in conflict.json()["detail"]
+    suffix = "/stream" if stream else ""
+    conflict = client.post(CHAT + suffix, headers=headers(), json={"message": "Help", "thread_id": thread})
+    assert conflict.status_code == 409
+    expected = {"code": "pending", "detail": "Resolve the pending interaction before starting a new turn."}
+    if stream:
+        assert stream_events(conflict)[0] == {"type": "error", "status": 409, **expected}
+    else:
+        assert conflict.json() == expected
     wrong = client.post(path + "/resume", headers=headers(), json={"decision": {"approved": True}})
     assert wrong.status_code == 422
-    declined = client.post(path + "/resume", headers=headers(), json={"decision": False})
+    declined = client.post(path + "/resume", headers=headers(), json={"decision": {"accept": False}})
     assert declined.status_code == 200 and declined.json()["pending"] is None
-    again = client.post(path + "/resume", headers=headers(), json={"decision": True})
-    assert again.status_code == 409 and "no pending" in again.json()["detail"]
+    again = client.post(path + "/resume" + suffix, headers=headers(), json={"decision": True})
+    assert again.status_code == 409
+    expected = {"code": "no_pending", "detail": "This conversation has no pending interaction."}
+    if stream:
+        assert stream_events(again)[0] == {"type": "error", "status": 409, **expected}
+    else:
+        assert again.json() == expected
 
 
 def test_chat_busy_and_pending_approval_with_fake_services(offline, monkeypatch):
@@ -328,7 +340,7 @@ def test_chat_busy_and_pending_approval_with_fake_services(offline, monkeypatch)
     monkeypatch.setattr(graph, "run_agentic_turn", busy)
     response = client.post(CHAT, headers=headers(), json={"message": "Help", "thread_id": data["thread_id"]})
     assert response.status_code == 409
-    assert response.json()["detail"] == "A reply is still in progress for this conversation."
+    assert response.json() == {"code": "busy", "detail": "A reply is still in progress for this conversation."}
 
 
 @pytest.mark.parametrize("failure", ["model", "retrieval", "router", "research", "search", "ticket", "mode"])
@@ -491,7 +503,7 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
     ("declined", "Okay, I didn't submit the ticket."),
     ("expired", "That ticket review expired, so nothing was sent. Ask again to start a new one."),
     ("missing", "That ticket review expired, so nothing was sent. Ask again to start a new one."),
-    ("failed", "The ticket couldn't be submitted. Nothing was sent. Try again."),
+    ("failed", "The ticket couldn't be submitted, so nothing was sent. Ask again to start a new one."),
     ("stale", "The ticket action was not completed."),
 ])
 def test_second_ticket_after_decision(chat_client, ticket_store, monkeypatch, outcome, reply):
@@ -774,7 +786,10 @@ def test_stream_kill_switch_and_errors(offline, monkeypatch):
     monkeypatch.setattr(graph, "stream_agentic_turn", busy)
     conflict = client.post(path, headers=headers(), json={"message": "Help", "thread_id": "busy"})
     assert conflict.status_code == 409
-    assert stream_events(conflict)[0]["status"] == 409
+    assert stream_events(conflict)[0] == {
+        "type": "error", "status": 409, "code": "busy",
+        "detail": "A reply is still in progress for this conversation.",
+    }
     monkeypatch.setattr(main, "answer_retry_after", lambda *args: 3)
     limited = client.post(path, headers=headers(), json={"message": "Help"})
     assert limited.status_code == 429
