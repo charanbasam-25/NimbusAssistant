@@ -263,9 +263,6 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
                     return _code_notice(_known_notice(duplicate, sources), code_removed)
             entry = tickets.get_topic(proposal.topic_id, context.tenant_id)
             proposal.fields = conversation_fields(entry, proposal.fields, issue, context)
-            if context.awaiting_problem and proposal.topic_id == "domains":
-                # The catalog requires a value even when the user has no domain name to share.
-                proposal.fields.setdefault("domain_name", "Not provided")
             draft = tickets.create_draft(context.store, context.owner, proposal)
         else:
             entry = tickets.get_topic(draft["topic_id"], context.tenant_id)

@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 connected the streaming chat UI and chat approvals. Hybrid and single now ask for details on bare ticket requests.
-Guest sign-in preserves typed ticket text. Local tests passed 814 unit and 58 integration checks.
-Hybrid held at 58/60. Multi-turn v1.1 fell from 28/30 to 27/30 on the MT-12 intent check. [Evaluation](../evals/reports/m5-3d-report.md)
+M5.3 connected streaming chat and approvals. Hybrid and single now ask for missing ticket fields.
+Nimbus Cloud uses 512 answer tokens. Both public React suggestions passed live citation checks.
+Local tests passed 814 unit and 58 integration checks. MT-12 passed three isolated reruns. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

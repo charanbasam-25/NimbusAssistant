@@ -64,6 +64,15 @@ class DraftStore(RateStore):
     def get(self, key):
         return self.drafts.get(key)
 
+    def eval(self, script, *args):
+        if script != main.tickets.REPLACE_DRAFT:
+            return super().eval(script, *args)
+        _, key, expected, replacement = args
+        if self.drafts.get(key) != expected:
+            return 0
+        self.drafts[key] = replacement
+        return 1
+
 
 @pytest.fixture
 def chat_client(monkeypatch):
@@ -129,12 +138,17 @@ def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, mode):
     second = client.post(CHAT, headers=auth, json={
         "thread_id": first["thread_id"], "message": "My domain won't connect to my site.",
     }).json()
-    assert second["status"] == "pending_approval"
-    assert second["pending"]["kind"] == "approval"
-    assert second["pending"]["action"] == "submit_ticket"
-    assert second["pending"]["topic"] == "Domains"
-    assert second["pending"]["fields"]["description"] == "My domain won't connect to my site."
-    assert second["pending"]["fields"]["domain_name"] == "Not provided"
+    assert second["status"] == "needs_info"
+    assert second["answer"] == "What is the domain name?"
+    third = client.post(CHAT, headers=auth, json={
+        "thread_id": first["thread_id"], "message": "example-shop.com",
+    }).json()
+    assert third["status"] == "pending_approval"
+    assert third["pending"]["kind"] == "approval"
+    assert third["pending"]["action"] == "submit_ticket"
+    assert third["pending"]["topic"] == "Domains"
+    assert third["pending"]["fields"]["description"] == "My domain won't connect to my site."
+    assert third["pending"]["fields"]["domain_name"] == "example-shop.com"
 
 
 def test_chat_reply_exposes_only_submitted_ticket_id():

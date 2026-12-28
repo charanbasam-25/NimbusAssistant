@@ -704,7 +704,7 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
     assert "private-metric-canary" not in metrics.text
 
 
-@pytest.mark.parametrize(("tenant", "expected_cap"), [("wix", 768), ("nimbus-cloud", 240)])
+@pytest.mark.parametrize(("tenant", "expected_cap"), [("wix", 768), ("nimbus-cloud", 512)])
 @pytest.mark.parametrize("stream", [False, True])
 def test_tenant_budget_reaches_chat_transport_and_citation_repair(
     client, monkeypatch, tenant, expected_cap, stream

@@ -409,8 +409,7 @@ def _run_ticket_node(state, runtime, config, handler):
     if decline := _policy_result(original, history_message or mask_pii(message).text):
         return decline
     last_question = previous.get("last_question")
-    awaiting_problem = bool(last_question and last_question[0] is None)
-    if awaiting_problem:
+    if last_question and last_question[0] is None:
         history = []
     elif masked is not None and last_question:
         topic, field = last_question
@@ -419,7 +418,6 @@ def _run_ticket_node(state, runtime, config, handler):
         _tool_context(state, context, config),
         shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
         current_draft=previous.get("draft"),
-        awaiting_problem=awaiting_problem,
     )
     result = handler(
         context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),

@@ -17,6 +17,14 @@ from run_access import build_cases
 from validate_real_datasets import read_jsonl, validate_datasets
 
 ROOT = Path(__file__).resolve().parents[1]
+V1_ANSWER_MAX_TOKENS = 240
+
+
+def v1_checked_answer(llm, query, passages, persona, prompt, max_tokens):
+    """Keep the frozen serving evaluation independent of live tenant budgets."""
+    return api.checked_answer(
+        llm, query, passages, persona, prompt, max_tokens=V1_ANSWER_MAX_TOKENS
+    )
 
 
 def main():
@@ -71,6 +79,7 @@ def main():
             opener=lambda path, flags: os.open(path, flags, 0o600),
         ) as stream,
     ):
+        stack.enter_context(patch.object(api, "checked_answer", v1_checked_answer))
         if any(row["persona"] != "guest" for row in rows):
             private_key, public_key = generate_keypair()
             settings = TokenSettings(private_key_pem=private_key, public_key_pem=public_key)

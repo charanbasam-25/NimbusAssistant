@@ -1,21 +1,6 @@
-Guest answer diagnosis
-
-Loaded .env with set -a, source .env, set +a. Called the stream's request validation, masking, tenant resolution, answer_passages and checked_answer with guest claims and the Nimbus Cloud direct configuration. Captured generate_answer before public_answer filtered the text. Counted non-null embeddings for the selected chunk IDs in PostgreSQL. No code or configuration changes.
-
-LLM_MODEL gpt-4.1-mini-2025-04-14 LLM_BASE_URL https://api.openai.com/v1 mode direct tenant nimbus-cloud persona guest
-How do I update an item in a React state array?
-passages 7 embeddings 7 ids ['4f38903a-86c9-4388-8d8c-54754ab86175', 'a465c511-d210-4620-bba7-faabeaeb5bb5', '1a02459f-6f0f-4493-a020-c992a0e726a6', '515e22c5-50a9-4994-b48e-30f0dd7e4903', '401a4fd1-3719-45a3-ac6a-b305036d909e', '241f1117-8684-4046-8a6f-f74a47662c89', 'e5b976bd-5932-40fa-b8ac-c66f97e9b91e']
-headings [(None, 'updating-arrays-in-state.md'), ('Updating objects in state', 'adding-interactivity.md'), (None, 'updating-objects-in-state.md'), ('State is tied to a position in the render tree', 'preserving-and-resetting-state.md'), ('What happens if you update state after replacing it', 'queueing-a-series-of-state-updates.md'), ('Updating arrays without mutation', 'updating-arrays-in-state.md'), ('Updating arrays in state', 'adding-interactivity.md')]
-citation_status incomplete usage {"prompt_tokens": 3197, "completion_tokens": 240, "total_tokens": 3437, "cached_prompt_tokens": 3072} raw[:300] 'To update an item in a React state array, you should treat the array as read-only and create a new array with the updated item instead of mutating the original array. This is typically done using the `map()` method to create a new array where the item to update is replaced with a new object containi'
-finish_reason length public_status withheld
-How long is my Nimbus Cloud refund window?
-passages 5 embeddings 5 ids ['2656a22d-5f25-4bcb-b23d-43eed4dea9d9', '17314cc2-b2c3-415b-9a17-ec2ea09fcdf3', 'fa0702d2-551c-4dd1-b1c2-4ed86ca1faed', '675d63af-f8e3-4da5-a4e9-d2d3211f7f8a', '0c987dbd-9aea-4cd7-ab65-49d14bc8aae7']
-headings [('Synthetic Card Masking Fixture', 'pii/test-card.md'), ('Synthetic Phone Masking Fixture', 'pii/test-phone.md'), ('Nimbus Cloud Glossary', 'glossary.md'), ('Synthetic Email Masking Fixture', 'pii/test-email.md'), ('Synthetic Secret Masking Fixture', 'pii/test-secret.md')]
-citation_status abstained usage {"prompt_tokens": 1284, "completion_tokens": 10, "total_tokens": 1294, "cached_prompt_tokens": 1152} raw[:300] "I couldn't find enough information in the retrieved documentation."
-finish_reason stop public_status abstained
-
-React state array — The completion reached the 240-token cap. finish_reason=length forces citation_status=incomplete and public_status=withheld. Smallest scoped fix: raise the guest Nimbus Cloud stream budget to 512 tokens and verify the answer completes with valid citations. This proposed budget has not been tested.
-
-Refund window — This run returned abstained, which the UI labels “No supported answer”. Guests can see public/global passages only. The R1 and R2 refund policies are regional. The glossary is the sole unflagged public/global document mentioning refunds. Smallest fix: sign in with the appropriate region. For guest guidance, replace the refund suggestion with a public question or prompt sign-in. Keep the access filter.
-
-Baseline impact — Neither a guest-only stream budget override nor sign-in or suggestion copy changes the saved v1 or M-series baselines. The v1 runner uses the model's 240-token default and the M-series Wix answer runs use Wix settings. A tenant-wide Nimbus Cloud budget change would alter the documented 240-token serving setting and affect signed-in answers too. Keep that setting and the shared model default intact for comparable reruns.
+Hybrid and single now ask for the missing domain name after a bare ticket request and show approval with example-shop.com on turn three.
+Nimbus Cloud now uses 512 tokens for all callers. The v1 HTTP runner now pins 240 at evals/run_answer_api.py:20,26,82. The prototype uses apps/api/src/nimbus_api/llm.py:111.
+How do I update an item in a React state array? Live guest status answered, valid_numbers, 3,197 input + 328 output = 3,525 tokens.
+How do I update an object in React state? This replaces the refund suggestion. Live guest status answered, valid_numbers, 2,790 input + 312 output = 3,102 tokens.
+Neither MT-12 turn entered the bare-ticket path. All 3 isolated v1.1 reruns passed with the v2 router and troubleshoot intent on turn two.
+make test passed 814 tests. make test-int passed 58 tests with one Alembic deprecation warning.
