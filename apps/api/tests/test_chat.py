@@ -816,7 +816,6 @@ def test_stream_approval_and_resume(offline, monkeypatch):
     events = stream_events(response)
     assert events[:-2] == [
         step("gate", "start"), step("gate", "end"),
-        step("router", "start"), step("router", "end", intent="create_ticket"),
         step("ticket", "start"), step("ticket", "end"),
         step("approval", "start"), step("approval", "end"),
     ]

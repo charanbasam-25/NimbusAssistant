@@ -28,7 +28,7 @@ from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_qu
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import (
-    BARE_TICKET_REQUEST, CANCEL_TICKET, RESUME_TICKET, WITHHELD_REPLY, is_field_reply,
+    CANCEL_TICKET, RESUME_TICKET, TICKET_REQUEST_PREFIX, WITHHELD_REPLY, is_field_reply,
     run_hybrid_ticket, run_single_ticket, run_ticket_agent,
 )
 from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
@@ -651,7 +651,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
             return "ticket"
         if state.get("status") == "known_issue" and message.casefold().rstrip(".!") == "open a ticket anyway":
             return "ticket"
-        if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(message):
+        if not continuing and _verified_owner(runtime.context) and TICKET_REQUEST_PREFIX.match(message):
             if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
                 return "ticket"
         return "router"

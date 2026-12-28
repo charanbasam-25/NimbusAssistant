@@ -27,6 +27,12 @@ MAX_TOKENS = 16_000
 MAX_SECONDS = 45
 WITHHELD_REPLY = "I can't complete that right now. I can help with your own tickets or open a new one."
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/ticket.v1.md"
+TICKET_REQUEST_PREFIX = re.compile(
+    r"^(?:(?:(?:please|can you|could you|can i|i want to|i need to|i['’]d like to)\s+)?"
+    r"(?:open|create|file|submit|raise|log)\s+(?:(?:a|an|new|support)\s+)*(?:ticket|support case)"
+    r"|(?:i need|i want|i['’]d like|can i get|can i have)\s+a\s+(?:support\s+)?ticket)\b",
+    re.I,
+)
 BARE_TICKET_REQUEST = re.compile(
     r"(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*"
     r"(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*"

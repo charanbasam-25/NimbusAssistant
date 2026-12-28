@@ -363,6 +363,8 @@ def test_thread_history_excludes_verification_code():
     ("hybrid", "create_ticket", "Make my ticket P1.", "Make my ticket P1.", "priority_sla",
      "I can't change ticket priority or promise response times. "
      "I can add a comment to your ticket explaining the urgency."),
+    ("hybrid", "create_ticket", "Open a ticket to delete my account.", "Open a ticket.", "delete_data",
+     "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead."),
     ("agent", "ticket_status", "Show tickets for owner@shop-two.example.", "Show my tickets.", "other_data",
      "I can only show and manage your own tickets in this workspace."),
 ])
@@ -384,6 +386,42 @@ def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query,
     assert state["result"]["speculative"] == "skipped"
     assert state["result"]["topic_id"] is None
     assert state["result"]["answer"] == state["result"]["reply"] == reply
+
+
+@pytest.mark.parametrize("mode", ["single", "hybrid"])
+@pytest.mark.parametrize("message", [
+    "File a ticket about my store.",
+    "I need a ticket about an app on my site.",
+    "Open a ticket about an app on my site.",
+    "Please open a ticket, my domain won't connect to my site.",
+    "Could you log a new support case for my site?",
+    "I'd like a support ticket for my plan.",
+])
+def test_explicit_ticket_prefix_bypasses_router(monkeypatch, mode, message):
+    context, config = _thread_context()
+    settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
+    context = replace(context, raw_query=message, resolve_config=lambda tenant: settings)
+    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: pytest.fail("Unexpected router call"))
+    received = []
+
+    def ticket(llm, issue, *args):
+        received.append(issue)
+        return {"status": "needs_info", "answer": "Which site?"}
+
+    state = graph.build_agentic_graph(ticket_handler=ticket).invoke({}, config, context=context)
+    assert state["status"] == "needs_info"
+    assert received == [message]
+
+
+def test_how_to_file_ticket_reaches_router():
+    context, config = _thread_context()
+    message = "How do I file a ticket?"
+    router = _route(message)
+    context = replace(context, raw_query=message, router_llm=router,
+                      generate=lambda *args: {"status": "answered", "answer": "Open support."})
+    state = graph.build_agentic_graph().invoke({}, config, context=context)
+    assert router.payload["current_query"] == message
+    assert state["intent"] == "how_to"
 
 
 def test_known_issue_switch_can_resume_without_repeating_lookup(monkeypatch):

@@ -62,10 +62,12 @@ def run_case(case, client, db, store, settings):
                 state = data
         return state, nodes
 
-    setup, _ = turn(case["setup"])
+    setup, setup_nodes = turn(case["setup"])
     field = setup["ticket_conversation"]["last_question"] if "ticket_conversation" in setup else None
     row = {"id": case["id"], "split": case["split"], "expect": case["expect"],
-           "expected_intent": case.get("intent"), "setup_status": setup["status"], "field": field}
+           "expected_intent": case.get("intent"), "setup_status": setup["status"], "field": field,
+           "setup_intent": setup.get("intent") if "router" in setup_nodes else None,
+           "setup_reply": setup["result"].get("answer", "")[:200]}
     if not field or not field[0]:
         return {**row, "outcome": "setup_failed", "passed": None}
 
