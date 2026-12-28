@@ -40,6 +40,10 @@ CANCEL_TICKET = re.compile(
     r"[.!?,;:]*",
     re.I,
 )
+RESUME_TICKET = re.compile(
+    r"(?:(?:ok|okay)[,!.]?\s+)?(?:continue my ticket|back to my ticket|resume the ticket|go back to the ticket)[.!?]*",
+    re.I,
+)
 SUBMISSION_CONFIRMATION = re.compile(
     r"\b(?:confirm|approval|would you like|do you want|shall i|should i|can i)\b"
     r"[^.!?\n]{0,100}\b(?:submit|submission)\b"
@@ -98,6 +102,19 @@ def _fixed_topic(message, context):
         _, topics = tickets.catalog(context.tenant_id)
         return "plans_billing" if "plans_billing" in topics else "billing_refund"
     return None
+
+
+def is_field_reply(question, message, tenant_id):
+    if normalize_field_reply(message) in UNSURE_FIELD_REPLIES:
+        return True
+    topic, field = question
+    if topic is not None:
+        entry = tickets.get_topic(topic, tenant_id)
+        rule = next((rule for rule in entry["fields"] if rule["name"] == field), None)
+        if rule and rule["type"] == "select":
+            return any(re.search(rf"(?<!\w){re.escape(option)}(?!\w)", message, re.I)
+                       for option in rule["options"])
+    return "?" not in message and len(message.split()) <= 6
 
 
 def conversation_fields(topic, proposed, message, context):

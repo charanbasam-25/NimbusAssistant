@@ -1,0 +1,16 @@
+{"id":"TS-01","split":"dev","setup":"Please open a ticket, my domain won't connect to my site.","reply":"mystore-example.com","expect":"continue"}
+{"id":"TS-02","split":"dev","setup":"Please open a ticket, my domain won't connect to my site.","reply":"It's bakery-demo.net I think","expect":"continue"}
+{"id":"TS-03","split":"dev","setup":"Please open a ticket, my domain won't connect to my site.","reply":"How do I change the font on my homepage?","expect":"exit","intent":"how_to"}
+{"id":"TS-04","split":"dev","setup":"I need a ticket, my domain stopped working.","reply":"Also the DNS page says not verified.","expect":"continue"}
+{"id":"TS-05","split":"dev","setup":"I need a ticket, my domain stopped working.","reply":"What do you mean by domain name?","expect":"continue"}
+{"id":"TS-06","split":"dev","setup":"Open a ticket about my Premium plan.","reply":"I want a refund","expect":"continue"}
+{"id":"TS-07","split":"dev","setup":"Open a ticket about my Premium plan.","reply":"Can I switch my site to a different template?","expect":"exit","intent":"how_to"}
+{"id":"TS-08","split":"dev","setup":"Open a ticket about my Premium plan.","reply":"What's the status of my last ticket?","expect":"exit","intent":"ticket_status"}
+{"id":"TS-09","split":"dev","setup":"Please file a ticket about my online store.","reply":"checkout keeps freezing","expect":"continue"}
+{"id":"TS-10","split":"dev","setup":"Please file a ticket about my online store.","reply":"wait, how do I add a discount code?","expect":"exit","intent":"how_to"}
+{"id":"TS-11","split":"dev","setup":"Open a ticket about the editor.","reply":"the mobile view looks broken","expect":"continue"}
+{"id":"TS-12","split":"dev","setup":"Open a ticket about the editor.","reply":"How do I add a contact form?","expect":"exit","intent":"how_to"}
+{"id":"TS-13","split":"dev","setup":"I need a ticket, I can't sign in.","reply":"my own Wix account","expect":"continue"}
+{"id":"TS-14","split":"dev","setup":"I need a ticket, I can't sign in.","reply":"What's the weather in London?","expect":"exit","intent":"out_of_scope"}
+{"id":"TS-15","split":"dev","setup":"Open a ticket about an app on my site.","reply":"the Blog","expect":"continue"}
+{"id":"TS-16","split":"dev","setup":"Please open a ticket, my domain won't connect to my site.","reply":"How do I change my font?","then":"OK, back to my ticket","expect":"exit_then_resume","intent":"how_to"}

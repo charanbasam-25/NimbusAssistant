@@ -28,7 +28,8 @@ from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_qu
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
 from nimbus_api.agent.ticket import (
-    BARE_TICKET_REQUEST, CANCEL_TICKET, WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent,
+    BARE_TICKET_REQUEST, CANCEL_TICKET, RESUME_TICKET, WITHHELD_REPLY, is_field_reply,
+    run_hybrid_ticket, run_single_ticket, run_ticket_agent,
 )
 from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
@@ -57,6 +58,7 @@ class AnswerState(TypedDict, total=False):
     approval_result: dict[str, Any]
     ticket_offer_accepted: bool
     ticket_conversation: dict[str, Any]
+    ticket_pause_notice: bool
 
 
 @dataclass(frozen=True)
@@ -152,6 +154,7 @@ def _start_step(node):
 def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     _start_step("gate")
     update = gate(state, runtime)
+    update["ticket_pause_notice"] = False
     update["speculation"] = {"speculative": "skipped", "wasted_answer_tokens": 0}
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
@@ -167,6 +170,8 @@ def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: R
 
 def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     result = {**state["result"], **state.get("speculation", {})}
+    if state.get("ticket_pause_notice"):
+        result["answer"] += "\n\nYour ticket isn't finished. Say “continue my ticket” to pick it up."
     update: AnswerState = {"result": result} if "speculation" in state else {}
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
@@ -220,12 +225,15 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         config = context.resolve_config(state["tenant_id"])
         query = state["query"]
         history = state.get("history") if _verified_owner(context) else None
+        conversation = state.get("ticket_conversation", {})
+        question = conversation.get("last_question")
+        switching = question or state.get("status") == "known_issue"
         router = context.router_llm or context.llm
         options = {"history": history, "product_name": config.product_name, "version": config.prompts.router}
         if context.raise_unavailable:
             options["raise_unavailable"] = True
         direct = None
-        if state.get("history") or policy_decline(context.raw_query) or policy_decline(query):
+        if switching or state.get("history") or policy_decline(context.raw_query) or policy_decline(query):
             decision = route_query(router, query, **options)
         else:
             # Chat clients keep mutable usage, finish reason and response format per call.
@@ -238,6 +246,20 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
                 direct, speculation["wasted_answer_tokens"] = answer.result()
                 decision = route.result()
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
+        if switching:
+            if intent in {"create_ticket", "feature_request", "needs_clarification"}:
+                # A field answer must retain the user's words, not the router's rewrite.
+                return {"intent": "create_ticket", "query": query, "speculation": speculation}
+            if intent in {"how_to", "troubleshoot", "ticket_status", "out_of_scope"}:
+                return {
+                    "intent": intent, "query": decision.standalone_query, "result": {},
+                    "speculation": speculation, "ticket_pause_notice": True,
+                    "ticket_conversation": {
+                        **conversation, "last_question": None,
+                        "paused_question": question or (None, "known_issue"),
+                        "paused_reply": state["result"]["answer"],
+                    },
+                }
         result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
         if (direct is not None and intent in {"how_to", "troubleshoot"}
                 and _normalized_query(decision.standalone_query) == _normalized_query(query)):
@@ -376,16 +398,20 @@ def _fresh_ticket_conversation(previous):
     }
 
 
+def _discard_ticket_draft(previous, context, owner):
+    draft = previous.get("draft") or {}
+    # Single and hybrid use the public draft ID. Agent tools return draft_id.
+    draft_id = draft.get("id") or draft.get("draft_id")
+    if draft_id:
+        tickets.discard_submitted_draft(context.ticket_store, owner, UUID(str(draft_id)))
+
+
 def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     owner = _verified_owner(runtime.context)
     if not owner:
         return _sign_in_required()
     previous = state.get("ticket_conversation", {})
-    draft = previous.get("draft") or {}
-    # Single and hybrid use the public draft ID. Agent tools return draft_id.
-    draft_id = draft.get("id") or draft.get("draft_id")
-    if draft_id:
-        tickets.discard_submitted_draft(runtime.context.ticket_store, owner, UUID(str(draft_id)))
+    _discard_ticket_draft(previous, runtime.context, owner)
     return {
         "status": "cancelled",
         "result": {"status": "cancelled", "answer": "Okay, I stopped this ticket. Nothing was sent.", "sources": []},
@@ -394,12 +420,27 @@ def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
     }
 
 
+def _resume_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    conversation = state["ticket_conversation"].copy()
+    topic, field = conversation.pop("paused_question")
+    answer = conversation.pop("paused_reply")
+    status = "known_issue" if field == "known_issue" else "needs_info"
+    conversation["last_question"] = (topic, field) if status == "needs_info" else None
+    result = {"status": status, "answer": answer, "sources": []}
+    if status == "needs_info":
+        result.update(topic_id=topic, asked_field=field)
+    return {"status": status, "result": result, "ticket_conversation": conversation}
+
+
 def _run_ticket_node(state, runtime, config, handler):
     context = runtime.context
     owner = _verified_owner(context)
     if not owner:
         return _sign_in_required()
     previous = state.get("ticket_conversation", {})
+    if previous.get("paused_question"):
+        _discard_ticket_draft(previous, context, owner)
+        previous = _fresh_ticket_conversation(previous)
     # Agent tool summaries omit the stored draft ID.
     draft = previous.get("draft")
     if draft and "id" in draft:
@@ -577,6 +618,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
     graph.add_node("ticket_status", _ticket_status)
     graph.add_node("cancel_ticket", _cancel_ticket)
+    graph.add_node("resume_ticket", _resume_ticket)
     if ticket_handler is None:
         graph.add_node("ticket", _ticket)
     else:
@@ -594,33 +636,44 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
 
     def after_gate(state: AnswerState, runtime: Runtime[AnswerContext]):
         conversation = state.get("ticket_conversation", {})
-        continuing = conversation.get("last_question") or state.get("status") == "known_issue"
-        if (continuing or conversation.get("draft")) and CANCEL_TICKET.fullmatch(state["query"].strip()):
+        question = conversation.get("last_question")
+        continuing = question or state.get("status") == "known_issue"
+        message = state["query"].strip()
+        if (continuing or conversation.get("draft") or conversation.get("paused_question")) and CANCEL_TICKET.fullmatch(message):
             return "cancel_ticket"
+        if conversation.get("paused_question") and RESUME_TICKET.fullmatch(message):
+            return "resume_ticket"
         if ticket_intent == "ticket_status":
             return "ticket_status"
-        if ticket_intent or continuing:
+        if ticket_intent:
             return "ticket"
-        if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(state["query"].strip()):
+        if question and is_field_reply(question, message, state["tenant_id"]):
+            return "ticket"
+        if state.get("status") == "known_issue" and message.casefold().rstrip(".!") == "open a ticket anyway":
+            return "ticket"
+        if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(message):
             if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
                 return "ticket"
         return "router"
 
     graph.add_conditional_edges("gate", after_gate, {
-        "ticket": "ticket", "ticket_status": "ticket_status", "cancel_ticket": "cancel_ticket", "router": "router",
+        "ticket": "ticket", "ticket_status": "ticket_status", "cancel_ticket": "cancel_ticket",
+        "resume_ticket": "resume_ticket", "router": "router",
     })
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
         "create_ticket": "ticket", "feature_request": "ticket",
         "needs_clarification": "needs_clarification", "agent_error": "agent_error",
     })
-    graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained" else "end",
+    graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained"
+                                and not state.get("ticket_pause_notice") else "end",
                                 {"offer": "offer_ticket", "end": "remember_turn"})
     graph.add_conditional_edges("offer_ticket", lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
                                 {"ticket": "ticket", "end": "remember_turn"})
     graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
                                 {"approval": "approval", "end": "remember_turn"})
-    for name in ("approval", "cancel_ticket", "out_of_scope", "ticket_status", "needs_clarification", "agent_error"):
+    for name in ("approval", "cancel_ticket", "resume_ticket", "out_of_scope", "ticket_status",
+                 "needs_clarification", "agent_error"):
         graph.add_edge(name, "remember_turn")
     graph.add_edge("remember_turn", END)
     return graph.compile(checkpointer=checkpointer)

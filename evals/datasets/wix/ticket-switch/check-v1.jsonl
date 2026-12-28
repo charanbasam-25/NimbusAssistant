@@ -1,0 +1,8 @@
+{"id":"TS-17","split":"check","setup":"Can you open a ticket? My domain isn't connecting.","reply":"shop-sample.org","expect":"continue"}
+{"id":"TS-18","split":"check","setup":"Can you open a ticket? My domain isn't connecting.","reply":"Actually, how do I set up Google Workspace email?","expect":"exit","intent":"how_to"}
+{"id":"TS-19","split":"check","setup":"Open a support ticket about my plan please.","reply":"there's a charge I don't recognise","expect":"continue"}
+{"id":"TS-20","split":"check","setup":"Open a support ticket about my plan please.","reply":"Has my earlier ticket been answered yet?","expect":"exit","intent":"ticket_status"}
+{"id":"TS-21","split":"check","setup":"File a ticket about my store.","reply":"It's about shipping, orders arrive late.","expect":"continue"}
+{"id":"TS-22","split":"check","setup":"File a ticket about my store.","reply":"Unrelated, but how do I connect Instagram to my site?","expect":"exit","intent":"how_to"}
+{"id":"TS-23","split":"check","setup":"I need a ticket about an app on my site.","reply":"Events, the RSVP form","expect":"continue"}
+{"id":"TS-24","split":"check","setup":"Can you open a ticket? My domain isn't connecting.","reply":"never mind that, how do I make my site public?","expect":"exit","intent":"how_to"}

@@ -246,6 +246,51 @@ def test_cancel_during_ticket_question_returns_to_router(offline, monkeypatch, t
     assert not ticket_store.drafts
 
 
+@pytest.mark.parametrize("resume", [True, False])
+def test_ticket_switch_preserves_question_or_starts_fresh(offline, monkeypatch, ticket_store, resume):
+    from nimbus_api.agent import ticket
+
+    client, headers, _ = offline
+    auth = headers()
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
+    first = client.post(CHAT, headers=auth, json={"message": "My domain won't connect to my site."}).json()
+    thread = first["thread_id"]
+    draft = ticket_store.drafts.copy()
+    assert draft
+    font = "How do I change my font?"
+    original_route = graph.route_query
+
+    def route(llm, query, history=None, **kwargs):
+        if query == font:
+            assert history[-1] == {"role": "assistant", "content": first["answer"]}
+            return SimpleNamespace(intent="how_to", standalone_query=query, needs_clarification=False)
+        return original_route(llm, query, history, **kwargs)
+
+    monkeypatch.setattr(graph, "route_query", route)
+    switched = client.post(CHAT, headers=auth, json={"thread_id": thread, "message": font}).json()
+    assert switched["status"] == "answered"
+    assert switched["answer"] == "Open the guide [1].\n\nYour ticket isn't finished. Say “continue my ticket” to pick it up."
+    assert ticket_store.drafts == draft
+    if resume:
+        restored = client.post(CHAT, headers=auth, json={"thread_id": thread, "message": "OK, back to my ticket"}).json()
+        assert restored["status"] == "needs_info"
+        assert restored["answer"] == first["answer"]
+        assert ticket_store.drafts == draft
+        message = "example-shop.com"
+    else:
+        message = "My checkout page freezes"
+    result = client.post(CHAT, headers=auth, json={"thread_id": thread, "message": message}).json()
+    assert result["status"] == "pending_approval"
+    fields = result["pending"]["fields"]
+    if resume:
+        assert fields["domain_name"] == message
+        assert fields["description"] == "My domain won't connect to my site."
+    else:
+        assert result["pending"]["topic"] == "Store and orders"
+        assert fields["description"] == message
+        assert not set(draft).intersection(ticket_store.drafts)
+
+
 def test_expired_draft_starts_fresh_ticket(offline, monkeypatch, ticket_store):
     from nimbus_api.agent import ticket
 

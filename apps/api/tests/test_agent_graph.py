@@ -386,6 +386,32 @@ def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query,
     assert state["result"]["answer"] == state["result"]["reply"] == reply
 
 
+def test_known_issue_switch_can_resume_without_repeating_lookup(monkeypatch):
+    context, config = _thread_context()
+    compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
+    notice = "A known issue may help. You can still open a ticket."
+    calls = []
+
+    def ticket(*args):
+        calls.append("ticket")
+        return {"status": "known_issue", "answer": notice, "sources": [{"id": "incident"}]}
+
+    monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
+    first = "Please open a ticket about my site."
+    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, intent="create_ticket")))
+    question = "What's the weather today?"
+    router = _route(question, intent="out_of_scope")
+    exit_state = compiled.invoke({}, config, context=replace(context, raw_query=question, router_llm=router))
+    assert router.payload["recent_turns"][-1]["content"] == notice
+    assert exit_state["intent"] == "out_of_scope"
+    assert exit_state["result"]["answer"].endswith("Say “continue my ticket” to pick it up.")
+    resumed = compiled.invoke({}, config, context=replace(context, raw_query="resume the ticket"))
+    assert resumed["status"] == "known_issue"
+    assert resumed["result"]["answer"] == notice
+    assert resumed["ticket_conversation"]["shown_issues"] == ["incident"]
+    assert calls == ["ticket"]
+
+
 def test_ticket_followup_uses_standalone_query(monkeypatch):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
