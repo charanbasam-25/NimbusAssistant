@@ -7,8 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.2 added NDJSON streaming for stateful chat and reconnect status. The local suites passed: 793 unit tests and 58 integration tests.
-Next, connect the chat UI to the streaming endpoints and retire the separate confirmation path in M5.3.
+M5.3 connected the streaming chat UI and chat approvals. Hybrid and single now ask for details on bare ticket requests.
+Guest sign-in preserves typed ticket text. Local tests passed 814 unit and 58 integration checks.
+Hybrid held at 58/60. Multi-turn v1.1 fell from 28/30 to 27/30 on the MT-12 intent check. [Evaluation](../evals/reports/m5-3d-report.md)
+Next, continue M5 with Phoenix tracing.
 
 ## Done in v2
 

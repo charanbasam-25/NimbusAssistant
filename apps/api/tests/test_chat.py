@@ -53,6 +53,18 @@ class RateStore:
         return 0
 
 
+class DraftStore(RateStore):
+    def __init__(self):
+        self.drafts = {}
+
+    def set(self, key, value, **kwargs):
+        self.drafts[key] = value
+        return True
+
+    def get(self, key):
+        return self.drafts.get(key)
+
+
 @pytest.fixture
 def chat_client(monkeypatch):
     monkeypatch.delenv("MODE", raising=False)
@@ -87,6 +99,42 @@ def offline(chat_client, monkeypatch):
     monkeypatch.setattr(graph, "_unlock", lambda *args: None)
     monkeypatch.setattr(main, "database_url", lambda: "fixture")
     return chat_client
+
+
+@pytest.mark.parametrize("mode", ["hybrid", "single"])
+def test_bare_ticket_continues_to_domain_approval(offline, monkeypatch, mode):
+    from nimbus_api.agent import ticket
+
+    client, headers, _ = offline
+    config = main.load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
+    monkeypatch.setattr(main, "load_tenant_config", lambda tenant: config)
+    monkeypatch.setattr(ticket, "_known_issues", lambda *args: ({}, tools.ToolResult(True), []))
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
+    store = DraftStore()
+    monkeypatch.setattr(main, "get_rate_store", lambda: store)
+    original_chat = FixtureLLM.chat
+
+    def chat(self, messages, *, max_tokens=None):
+        if max_tokens is None:
+            assert messages[-1]["content"] == "My domain won't connect to my site."
+            return json.dumps({"topic_id": "domains", "fields": {"issue": "connect"}})
+        return original_chat(self, messages, max_tokens=max_tokens)
+
+    monkeypatch.setattr(FixtureLLM, "chat", chat)
+    auth = headers()
+    first = client.post(CHAT, headers=auth, json={"message": "I need to open a support ticket."}).json()
+    assert first["status"] == "needs_info"
+    assert first["answer"] == "Sure. What's going wrong? Tell me what you were trying to do and what happened."
+    assert not store.drafts
+    second = client.post(CHAT, headers=auth, json={
+        "thread_id": first["thread_id"], "message": "My domain won't connect to my site.",
+    }).json()
+    assert second["status"] == "pending_approval"
+    assert second["pending"]["kind"] == "approval"
+    assert second["pending"]["action"] == "submit_ticket"
+    assert second["pending"]["topic"] == "Domains"
+    assert second["pending"]["fields"]["description"] == "My domain won't connect to my site."
+    assert second["pending"]["fields"]["domain_name"] == "Not provided"
 
 
 def test_chat_reply_exposes_only_submitted_ticket_id():
@@ -260,7 +308,7 @@ def test_chat_unavailable_returns_503(offline, monkeypatch, failure):
             return original(self, messages, max_tokens=max_tokens)
 
         monkeypatch.setattr(FixtureLLM, "chat", chat)
-    message = "Please open a ticket" if failure == "ticket" else "Help"
+    message = "Please open a ticket. My site won't load." if failure == "ticket" else "Help"
     if failure == "ticket":
         monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
     response = client.post(CHAT, headers=headers(), json={"message": message})
@@ -400,17 +448,6 @@ def test_resume_offer_drafts_from_standalone_query(chat_client, monkeypatch, fol
     monkeypatch.setattr(main, "answer_passages", lambda db, query, *args: [HIT] if query == first else [])
     monkeypatch.setattr(tools, "search_known_issues", lambda *args: [])
 
-    class DraftStore(RateStore):
-        def __init__(self):
-            self.drafts = {}
-
-        def set(self, key, value, **kwargs):
-            self.drafts[key] = value
-            return True
-
-        def get(self, key):
-            return self.drafts.get(key)
-
     store = DraftStore()
     monkeypatch.setattr(main, "get_rate_store", lambda: store)
 
@@ -515,7 +552,9 @@ def test_stream_approval_and_resume(offline, monkeypatch):
         }
 
     monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
-    response = client.post(CHAT + "/stream", headers=headers(), json={"message": "Please open a ticket"})
+    response = client.post(
+        CHAT + "/stream", headers=headers(), json={"message": "Please open a ticket. My site won't load."}
+    )
     events = stream_events(response)
     assert events[:-2] == [
         step("gate", "start"), step("gate", "end"),

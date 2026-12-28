@@ -281,7 +281,7 @@ export function setupTickets(request, getCredential, signIn, expireSession) {
       message.textContent = "Please log in to open a ticket";
       show("Open a ticket", message, button("Sign in", () => {
         reset();
-        signIn();
+        signIn(issue);
       }, true));
       return;
     }

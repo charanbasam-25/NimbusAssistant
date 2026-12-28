@@ -25,7 +25,7 @@ let pendingActions = null;
 let pendingAnswer = null;
 let pendingLogin = null;
 let turnNumber = 0;
-let resumeTicket = false;
+let resumeTicket = null;
 
 async function request(path, { body, credential, signal, method, stream = false } = {}) {
   const headers = {};
@@ -124,19 +124,19 @@ function expireSession() {
   chatStatus.textContent = "Your session expired. Sign in again to continue.";
 }
 
-function openLogin(forTicket = false) {
-  resumeTicket = forTicket;
+function openLogin(ticketText = null) {
+  resumeTicket = ticketText;
   loginStatus.textContent = "";
   dialog.showModal();
 }
 
-const ticketFlow = setupTickets(request, () => token, () => openLogin(true), expireSession);
-function openTicket() {
-  if (usesChat()) submitQuestion("I need to open a support ticket.");
-  else ticketFlow.open();
+const ticketFlow = setupTickets(request, () => token, openLogin, expireSession);
+function openTicket(issue = "") {
+  if (usesChat()) submitQuestion(issue || "I need to open a support ticket.");
+  else ticketFlow.open(issue);
 }
 
-document.querySelector("#open-ticket").addEventListener("click", openTicket);
+document.querySelector("#open-ticket").addEventListener("click", () => openTicket());
 request("/v1/trace-review/settings").then(({ capture_enabled }) => {
   document.querySelector("#trace-consent").hidden = !capture_enabled;
 }).catch(() => {});
@@ -152,7 +152,7 @@ accountAction.addEventListener("click", () => {
 
 document.querySelector("#cancel-login").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
-  resumeTicket = false;
+  resumeTicket = null;
   pendingLogin?.abort();
   pendingLogin = null;
   loginForm.reset();
@@ -178,7 +178,7 @@ loginForm.addEventListener("submit", async (event) => {
     const resume = resumeTicket;
     updateAccount(credential, account);
     dialog.close();
-    if (resume) openTicket();
+    if (resume !== null) openTicket(resume);
     else question.focus();
   } catch (error) {
     if (pendingLogin !== controller || !dialog.open) return;

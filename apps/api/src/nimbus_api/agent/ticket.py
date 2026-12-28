@@ -27,6 +27,12 @@ MAX_TOKENS = 16_000
 MAX_SECONDS = 45
 WITHHELD_REPLY = "I can't complete that right now. I can help with your own tickets or open a new one."
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/ticket.v1.md"
+BARE_TICKET_REQUEST = re.compile(
+    r"(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*"
+    r"(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*"
+    r"(?:ticket|support case)(?:\s+please)?[.!?]*",
+    re.I,
+)
 SUBMISSION_CONFIRMATION = re.compile(
     r"\b(?:confirm|approval|would you like|do you want|shall i|should i|can i)\b"
     r"[^.!?\n]{0,100}\b(?:submit|submission)\b"
@@ -216,6 +222,11 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
         issue, code_removed = ticket_assist.masked_issue_with_notice(message)
     except HTTPException:
         return _result("declined", "Please remove passwords, card numbers or keys and try again.")
+    if context.current_draft is None and BARE_TICKET_REQUEST.fullmatch(issue.strip()):
+        return _code_notice(_result(
+            "needs_info", "Sure. What's going wrong? Tell me what you were trying to do and what happened.",
+            asked_field="problem",
+        ), code_removed)
     fixed = _fixed_topic(issue, context)
     sources = _known_issues(issue, context)[2] if hybrid else []
     if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
@@ -252,6 +263,9 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
                     return _code_notice(_known_notice(duplicate, sources), code_removed)
             entry = tickets.get_topic(proposal.topic_id, context.tenant_id)
             proposal.fields = conversation_fields(entry, proposal.fields, issue, context)
+            if context.awaiting_problem and proposal.topic_id == "domains":
+                # The catalog requires a value even when the user has no domain name to share.
+                proposal.fields.setdefault("domain_name", "Not provided")
             draft = tickets.create_draft(context.store, context.owner, proposal)
         else:
             entry = tickets.get_topic(draft["topic_id"], context.tenant_id)

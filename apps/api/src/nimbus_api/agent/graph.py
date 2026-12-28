@@ -27,7 +27,9 @@ from nimbus_api.agent.policy import REPLIES, policy_decline
 from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
 from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
-from nimbus_api.agent.ticket import WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent
+from nimbus_api.agent.ticket import (
+    BARE_TICKET_REQUEST, WITHHELD_REPLY, run_hybrid_ticket, run_single_ticket, run_ticket_agent,
+)
 from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
 from nimbus_api.llm import ChatServiceError
@@ -406,13 +408,18 @@ def _run_ticket_node(state, runtime, config, handler):
     original = masked or mask_pii(raw_query).text
     if decline := _policy_result(original, history_message or mask_pii(message).text):
         return decline
-    if masked is not None and (last_question := previous.get("last_question")):
+    last_question = previous.get("last_question")
+    awaiting_problem = bool(last_question and last_question[0] is None)
+    if awaiting_problem:
+        history = []
+    elif masked is not None and last_question:
         topic, field = last_question
         answers.setdefault(topic, {})[field] = masked
     tool_context = replace(
         _tool_context(state, context, config),
         shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
         current_draft=previous.get("draft"),
+        awaiting_problem=awaiting_problem,
     )
     result = handler(
         context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
@@ -422,7 +429,9 @@ def _run_ticket_node(state, runtime, config, handler):
         if not result.get("reason"):
             result["reason"] = "ticket unavailable"
     last_question = None
-    if result.get("asked_field") and result.get("topic_id"):
+    if result.get("asked_field") == "problem" and not result.get("topic_id"):
+        last_question = (None, "problem")
+    elif result.get("asked_field") and result.get("topic_id"):
         topic, field = result["topic_id"], result["asked_field"]
         last_question = (topic, field)
         topic_counts = counts.setdefault(topic, {})
@@ -523,10 +532,13 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
     graph.add_edge(START, "gate")
     if ticket_intent is None:
-        def after_gate(state: AnswerState):
+        def after_gate(state: AnswerState, runtime: Runtime[AnswerContext]):
             conversation = state.get("ticket_conversation", {})
             if conversation.get("last_question") or state.get("status") == "known_issue":
                 return "ticket"
+            if _verified_owner(runtime.context) and BARE_TICKET_REQUEST.fullmatch(state["query"].strip()):
+                if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
+                    return "ticket"
             return "router"
 
         graph.add_conditional_edges("gate", after_gate, {"ticket": "ticket", "router": "router"})

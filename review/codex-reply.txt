@@ -1,2 +1,5 @@
-Seed script adds wix-user@wix.test as a Wix R1 user using the shared SEED_PASSWORD.
-The existing three synthetic Nimbus users remain on the default tenant. make test passed.
+Hybrid and single ask for problem details on bare ticket requests and continue to approval on the next turn.
+Guest sign-in preserves typed ticket text in Wix chat and the Nimbus Cloud form, verified in Chrome.
+The latest hybrid and single traces contained the decline for WT-47, WT-52 and WT-53. Agent and multi-turn had no matches.
+Hybrid held at 58/60. Multi-turn v1.1 fell from 28/30 to 27/30 on the MT-12 intent check.
+make test passed 814 tests and make test-int passed 58.

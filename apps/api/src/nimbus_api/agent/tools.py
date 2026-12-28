@@ -86,6 +86,7 @@ class ToolContext:
     question_counts: dict[str, dict[str, int]] = field(default_factory=dict)
     current_draft: dict[str, Any] | None = None
     raise_unavailable: bool = False
+    awaiting_problem: bool = False
 
 
 @dataclass(frozen=True)

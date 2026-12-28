@@ -525,6 +525,21 @@ def test_hybrid_fixed_takeover_shows_issue_and_drafts(observations):
     assert ctx.store.values
 
 
+@pytest.mark.parametrize("handler", [ticket.run_single_ticket, ticket.run_hybrid_ticket])
+@pytest.mark.parametrize("message", ["open a ticket", "please file a ticket", "I need to open a support ticket."])
+def test_bare_ticket_request_asks_for_problem(handler, message):
+    result = handler(FakeLLM("invalid"), message, _context())
+    assert result["status"] == "needs_info"
+    assert result["reply"] == "Sure. What's going wrong? Tell me what you were trying to do and what happened."
+
+
+@pytest.mark.parametrize("handler", [ticket.run_single_ticket, ticket.run_hybrid_ticket])
+def test_undraftable_detailed_ticket_still_declines(handler, observations):
+    result = handler(FakeLLM("invalid"), "Please open a ticket. My site won't load.", _context())
+    assert result["status"] == "declined"
+    assert result["reply"] == "I couldn't prepare a ticket."
+
+
 def test_ticket_draft_restores_format_even_on_error(monkeypatch):
     client = FakeLLM("unused")
     client.response_format = {"type": "json_object"}
@@ -536,7 +551,7 @@ def test_ticket_draft_restores_format_even_on_error(monkeypatch):
 
     monkeypatch.setattr(ticket.ticket_assist, "propose_draft", fail)
     with pytest.raises(RuntimeError, match="failed"):
-        ticket.run_single_ticket(client, "Please open a ticket.", _context())
+        ticket.run_single_ticket(client, "Please open a ticket. My site won't load.", _context())
     assert client.response_format is previous
 
 
