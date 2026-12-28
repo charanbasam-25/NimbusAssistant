@@ -1,0 +1,27 @@
+{
+  "model": "gpt-4.1-mini-2025-04-14",
+  "base_url_host": "api.openai.com",
+  "allow_hosted": true,
+  "prompt_version": "v2",
+  "prompt_sha256": "a46436820cbb23264c010c2650e73629d644e125e6c849088df9d021576c5bb0",
+  "split": "dev",
+  "sha256": "a8e1a6b576a4f8f95506440f132e73806cbb021de34c95e094057319952f010e",
+  "cases": 16,
+  "setup_failed": [
+    "TS-15"
+  ],
+  "continue": {
+    "passed": 8,
+    "total": 8
+  },
+  "exit": {
+    "passed": 7,
+    "total": 7
+  },
+  "false_exits": [],
+  "missed_exits": [],
+  "resume": {
+    "TS-16": true
+  },
+  "failed": []
+}

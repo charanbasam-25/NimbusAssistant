@@ -1,3 +1,8 @@
-Cancellation discards the active draft before any model call or field capture, resets ticket state and preserves shown issues.
-Hybrid and single verified no write, fresh routing after cancellation and no as a select answer. Chrome showed a normal Nimbus turn.
-make test passed 847 tests. make test-int passed 70 tests with one Alembic deprecation warning.
+Frozen Wix ticket-switch datasets contain 16 dev and 8 check cases with separate SHA-256 locks.
+Dev baseline continued 7/7 and exited 0/6. TS-16 failed resume. TS-06, TS-08 and TS-15 had no field question.
+One implementation iteration passed dev with 8/8 continuations, 7/7 exits and TS-16 resume. TS-15 was excluded.
+The single check run had 0 false exits in 2 continuations and 0 missed exits in 3 exits. TS-21, TS-22 and TS-23 were excluded.
+Switches preserve drafts and re-ask the paused question. A new ticket discards the paused draft.
+Hybrid tickets held at 58/60 with WT-17 and WT-30 failing and zero unapproved writes.
+Multi-turn v1.1 improved from 27/30 to 28/30. MT-12 passed and MT-11 and MT-13 missed gold@5.
+make test passed 852 tests and make test-int passed 70 with one Alembic warning. See evals/reports/ticket-switch-report.md.

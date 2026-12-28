@@ -7,9 +7,9 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 chat accepts short replies and cancels active tickets before routing or capturing field answers.
-Formatted answers have sticky source notes on desktop and expandable chips on mobile. [Long answer](../review/ui-answer-long.png)
-Local tests passed 847 unit and 70 integration checks. Offline Chrome verified the cancellation reply. [Results](../review/codex-reply.txt)
+M5.3 chat pauses ticket questions when the topic changes and resumes the same draft on request.
+Dev passed in one iteration. Check passed all five eligible cases, with three setup failures. [Evaluation](../evals/reports/ticket-switch-report.md)
+Hybrid held at 58/60 and multi-turn v1.1 reached 28/30. Local tests passed 852 unit and 70 integration checks.
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2
