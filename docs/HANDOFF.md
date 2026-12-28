@@ -9,7 +9,7 @@ checkout. The published v1-capstone tag points to that commit.
 
 M5.3 connected streaming chat and approvals. Final ticket decisions reset the draft and preserve shown issues.
 Nimbus Cloud uses 512 answer tokens. Both public React suggestions passed live citation checks.
-Local tests passed 816 unit and 62 integration checks, including consecutive tickets in hybrid and single. [Results](../review/codex-reply.txt)
+Local tests passed 816 unit and 70 integration checks, including expiry and consecutive tickets in hybrid and single. [Results](../review/codex-reply.txt)
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

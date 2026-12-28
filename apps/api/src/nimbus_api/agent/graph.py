@@ -390,7 +390,10 @@ def _run_ticket_node(state, runtime, config, handler):
         except HTTPException as error:
             if error.status_code != 404:
                 raise
-            previous = _fresh_ticket_conversation(previous)
+            if previous.get("last_question"):
+                previous = {**previous, "draft": None}
+            else:
+                previous = _fresh_ticket_conversation(previous)
     shown = list(previous.get("shown_issues", []))
     answers = {topic: fields.copy() for topic, fields in previous.get("answers", {}).items()}
     counts = {topic: fields.copy() for topic, fields in previous.get("question_counts", {}).items()}
@@ -484,39 +487,56 @@ def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: R
             "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0}}
 
 
+def _approval_reply(action, decision):
+    if decision["status"] in {"approved", "already_approved"}:
+        return {
+            "submit_ticket": "Your ticket was submitted.",
+            "add_comment": "Your comment was added.",
+            "close_my_ticket": "Your ticket was closed.",
+        }[action]
+    if action == "submit_ticket":
+        reason = decision.get("reason")
+        if reason == "owner declined":
+            return "Okay, I didn't submit the ticket."
+        if reason in {"approval expired", "draft unavailable"}:
+            return "That ticket review expired, so nothing was sent. Ask again to start a new one."
+        if reason == "write failed":
+            return "The ticket couldn't be submitted. Nothing was sent. Try again."
+    return "The ticket action was not completed."
+
+
 def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     _start_step("approval")
     context = runtime.context
     owner = _verified_owner(context)
     thread = config.get("configurable", {}).get("thread_id", "")
     pending = state["pending_approval"]
-    if owner is None or not _owns_thread(owner, thread) or pending["thread_id"] != thread:
-        return {"approval_result": {"status": "rejected", "reason": "owner or tenant mismatch"}}
-    settings = context.resolve_config(owner.tenant_id)
-    if "ticket_catalog" not in settings.enabled_tools or (
-        pending["action"] == "submit_ticket" and "submit_ticket" not in settings.enabled_tools
-    ):
-        return {"approval_result": {"status": "rejected", "reason": "tool unavailable"}}
-    result = approval.approval_node(
-        state, Runtime(context=approval.ApprovalContext(
-            context.connection, context.ticket_store, owner, owner.tenant_id, thread,
-            clock=context.approval_clock,
-        )),
+    action = pending["action"]
+    owned = (
+        owner is not None and _owns_thread(owner, thread) and pending["thread_id"] == thread
+        and pending["owner_id"] == str(owner.user_id) and pending["tenant_id"] == owner.tenant_id
     )
-    outcome = result["approval_result"]["status"]
-    if pending["action"] == "submit_ticket" and outcome in {"approved", "already_approved", "rejected"}:
-        tickets.discard_submitted_draft(context.ticket_store, owner, UUID(str(pending["target_id"])))
-        result["ticket_conversation"] = _fresh_ticket_conversation(state.get("ticket_conversation", {}))
-    if outcome in {"approved", "already_approved"}:
-        answer = {
-            "submit_ticket": "Your ticket was submitted.",
-            "add_comment": "Your comment was added.",
-            "close_my_ticket": "Your ticket was closed.",
-        }[pending["action"]]
+    if not owned:
+        decision = {"status": "rejected", "reason": "owner or tenant mismatch"}
     else:
-        answer = "The ticket action was not completed."
+        enabled = context.resolve_config(owner.tenant_id).enabled_tools
+        if "ticket_catalog" not in enabled or (action == "submit_ticket" and "submit_ticket" not in enabled):
+            decision = {"status": "rejected", "reason": "tool unavailable"}
+        else:
+            result = approval.approval_node(
+                state, Runtime(context=approval.ApprovalContext(
+                    context.connection, context.ticket_store, owner, owner.tenant_id, thread,
+                    clock=context.approval_clock,
+                )),
+            )
+            decision = result["approval_result"]
+        if action == "submit_ticket":
+            tickets.discard_submitted_draft(context.ticket_store, owner, UUID(str(pending["target_id"])))
+    outcome = decision["status"]
     return {
-        **result, "status": outcome, "result": {"status": outcome, "answer": answer, "sources": []},
+        "approval_result": decision, "status": outcome,
+        "result": {"status": outcome, "answer": _approval_reply(action, decision), "sources": []},
+        "ticket_conversation": _fresh_ticket_conversation(state.get("ticket_conversation", {})),
         "pending_approval": None, "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0},
     }
 

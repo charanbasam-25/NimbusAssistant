@@ -105,11 +105,14 @@ def conversation_fields(topic, proposed, message, context):
         if name not in answers:
             continue
         answer = normalize_field_reply(answers[name])
-        if rule["type"] == "select" and answer in UNSURE_FIELD_REPLIES:
+        if rule["type"] != "select":
+            if answer not in UNSURE_FIELD_REPLIES:
+                fields[name] = re.sub(r"^(?:It's|It is) (.+)\.$", r"\1", answers[name])
+        elif answer in UNSURE_FIELD_REPLIES:
             fields.pop(name, None)
             if rule["required"] and "other" in rule.get("options", []):
                 fields[name] = "other"
-        elif rule["type"] == "select":
+        else:
             choice = answer.removeprefix("it's ").removeprefix("it is ")
             for option in rule["options"]:
                 if option.casefold() == choice:
@@ -266,12 +269,7 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
             draft = tickets.create_draft(context.store, context.owner, proposal)
         else:
             entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
-            fields = draft["fields"].copy()
-            for rule in entry["fields"]:
-                answer = context.field_answers.get(entry["id"], {}).get(rule["name"])
-                if answer and rule["type"] != "select" and normalize_field_reply(answer) not in UNSURE_FIELD_REPLIES:
-                    fields[rule["name"]] = re.sub(r"^(?:It's|It is) (.+)\.$", r"\1", answer)
-            fields = conversation_fields(entry, fields, issue, context)
+            fields = conversation_fields(entry, draft["fields"], issue, context)
             draft = tickets.edit_draft(context.store, context.owner, UUID(str(draft["id"])),
                                        tickets.DraftEdit(revision=UUID(str(draft["revision"])), fields=fields))
     except HTTPException:

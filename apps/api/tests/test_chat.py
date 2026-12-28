@@ -3,6 +3,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
+from datetime import timedelta
 from threading import Event
 from types import SimpleNamespace
 from uuid import uuid4
@@ -131,7 +132,10 @@ def ticket_store(monkeypatch, request):
         if max_tokens is None:
             if messages[-1]["content"] == "My checkout page freezes":
                 return json.dumps({"topic_id": "store_orders", "fields": {"issue": "checkout"}})
-            assert messages[-1]["content"] == "My domain won't connect to my site."
+            assert messages[-1]["content"] in {
+                "My domain won't connect to my site.",
+                "My domain won't connect to my site.\nexample-shop.com",
+            }
             return json.dumps({"topic_id": "domains", "fields": {"issue": "connect"}})
         return original_chat(self, messages, max_tokens=max_tokens)
 
@@ -174,11 +178,13 @@ def test_expired_draft_starts_fresh_ticket(offline, monkeypatch, ticket_store):
     assert first["status"] == "needs_info"
     ticket_store.drafts.clear()
     second = client.post(CHAT, headers=headers(), json={
-        "thread_id": first["thread_id"], "message": "My checkout page freezes",
+        "thread_id": first["thread_id"], "message": "example-shop.com",
     }).json()
     assert second["status"] == "pending_approval"
-    assert second["pending"]["topic"] == "Store and orders"
-    assert second["pending"]["fields"]["description"] == "My checkout page freezes"
+    assert second["pending"]["topic"] == "Domains"
+    assert second["pending"]["fields"]["domain_name"] == "example-shop.com"
+    assert second["pending"]["fields"]["description"] == "My domain won't connect to my site.\nexample-shop.com"
+    assert len(ticket_store.drafts) == 1
 
 
 def test_chat_reply_exposes_only_submitted_ticket_id():
@@ -480,8 +486,15 @@ def test_chat_postgres_history_busy_offer_and_exactly_once_approval(chat_client,
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("approve_first", [True, False])
-def test_second_ticket_after_decision(chat_client, ticket_store, approve_first):
+@pytest.mark.parametrize(("outcome", "reply"), [
+    ("approved", "Your ticket was submitted."),
+    ("declined", "Okay, I didn't submit the ticket."),
+    ("expired", "That ticket review expired, so nothing was sent. Ask again to start a new one."),
+    ("missing", "That ticket review expired, so nothing was sent. Ask again to start a new one."),
+    ("failed", "The ticket couldn't be submitted. Nothing was sent. Try again."),
+    ("stale", "The ticket action was not completed."),
+])
+def test_second_ticket_after_decision(chat_client, ticket_store, monkeypatch, outcome, reply):
     client, headers, uid = chat_client
     auth = headers()
     url = database_url()
@@ -495,17 +508,31 @@ def test_second_ticket_after_decision(chat_client, ticket_store, approve_first):
             first = client.post(CHAT, headers=auth, json={"message": "My domain won't connect to my site."}).json()
             thread = first["thread_id"]
             assert first["answer"] == "What is the domain name?"
-            domain = client.post(CHAT, headers=auth, json={
-                "thread_id": thread, "message": "example-shop.com",
-            }).json()["pending"]
+            with monkeypatch.context() as patch:
+                if outcome == "expired":
+                    patch.setattr(approval, "EXPIRY", timedelta(0))
+                domain = client.post(CHAT, headers=auth, json={
+                    "thread_id": thread, "message": "example-shop.com",
+                }).json()["pending"]
             assert domain["topic"] == "Domains"
             assert domain["fields"]["domain_name"] == "example-shop.com"
             path = f"{CHAT}/{thread}/resume"
-            decision = {"approved": approve_first}
-            if approve_first:
+            decision = {"approved": outcome != "declined"}
+            if decision["approved"]:
                 decision["revision"] = domain["revision"]
-            result = client.post(path, headers=auth, json={"decision": decision}).json()
-            assert result["status"] == ("approved" if approve_first else "rejected")
+            if outcome == "missing":
+                ticket_store.drafts.clear()
+            if outcome == "stale":
+                decision["revision"] = str(uuid4())
+            with monkeypatch.context() as patch:
+                if outcome == "failed":
+                    def fail_write(*args):
+                        raise RuntimeError("fixture write failure")
+
+                    patch.setattr(approval, "_perform_write", fail_write)
+                result = client.post(path, headers=auth, json={"decision": decision}).json()
+            assert result["status"] == ("approved" if outcome == "approved" else "rejected")
+            assert result["answer"] == reply
             assert not ticket_store.drafts
 
             message = "My checkout page freezes"
@@ -522,7 +549,7 @@ def test_second_ticket_after_decision(chat_client, ticket_store, approve_first):
             rows = db.execute(
                 "SELECT topic_id FROM tickets WHERE owner_user_id = %s ORDER BY topic_id", (uid,)
             ).fetchall()
-            assert rows == ([("domains",)] if approve_first else []) + [("store_orders",)]
+            assert rows == ([("domains",)] if outcome == "approved" else []) + [("store_orders",)]
         finally:
             if thread:
                 with graph.postgres_checkpointer(url) as saver:
