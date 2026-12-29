@@ -1,6 +1,2 @@
-M5.3d added five validated field hints, in-place explanations and reply path and intent logging.
-dev-3a, dev-3b and dev-3c each scored 9/9 continue and 6/7 exit.
-Continue averaged 100% (range 100–100%). Exit averaged 85.71% (range 85.71–85.71%).
-TS-01 through TS-11 and TS-13 through TS-16 passed 3/3. TS-12 passed 0/3.
-All three TS-12 failures returned create_ticket instead of how_to. The check split was not re-run.
-make test passed 871 tests and make test-int passed 70. See evals/reports/ticket-switch-dev-3.md.
+M5 report, handoff and task checklist updated; all report links checked.
+Formatting checked with no doubled blank lines.

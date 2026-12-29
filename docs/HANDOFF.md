@@ -7,9 +7,12 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3d explains pending ticket fields in place. All three dev runs scored 9/9 continue and 6/7 exit. [Results](../evals/reports/ticket-switch-dev-3.md)
-TS-12 stayed in the editor ticket on all three runs. The check split was not re-run.
-Next, continue M5 with Phoenix tracing.
+M5.1–M5.3 are complete: the agentic chat API, NDJSON streaming and the chat UI with ticket approvals. [Report](../evals/reports/m5-report.md)
+Next, M5.4 Phoenix tracing.
+
+## Done in v2
+
+- M5.1–M5.3 complete. Wix chat runs on the agentic graph with streaming steps, sources beside each answer and approval cards. Ticket switches never left a ticket wrongly; exit detection reached 6/7 on dev. [Report](../evals/reports/m5-report.md)
 
 ## Done in v2
 

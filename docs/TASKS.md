@@ -306,6 +306,9 @@ any session.
 - [x] M4.3 Decline intents and routing behavior for unsupported/account-specific requests. [Report](../evals/reports/m4-report.md)
 - [x] M4.4 Checkpointer memory, user facts with "forget me", the multi-turn set, tenant 2 isolation, and cross-tenant leak audit. [Report](../evals/reports/m4-report.md) Long-term user facts dropped; memory stays within one thread.
 ## Later (break down when reached)
-- M5: SSE event types, the step timeline UI, tool and approval cards, and Phoenix tracing.
+- [x] M5.1 Per-tenant answer flow, cascade inside the agentic graph, and the chat API. [Report](../evals/reports/m5-report.md)
+- [x] M5.2 NDJSON chat streaming and reconnect status. [Report](../evals/reports/m5-report.md)
+- [x] M5.3 Chat UI with step timeline, offer and approval cards, sources beside answers, and conversation edge cases. [Report](../evals/reports/m5-report.md)
+- [ ] M5.4 Phoenix tracing.
 - M6: the CI eval gate, a hosted demo, a recruiter-facing README section, and a 3-minute video.
 - Stretch: an ingestion queue with DLQ and delta sync, an MCP server and client, and an agent memory loop.
