@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from langgraph.config import get_stream_writer
 from pydantic import BaseModel, ConfigDict, Field
 
+from nimbus_api import tracing
 from nimbus_api.access import PERSONA_ACCESS, Persona
 from nimbus_api.config import TenantConfig
 from nimbus_api.dense import search_known_issues
@@ -420,6 +421,13 @@ _TICKET_TOOLS = {
 
 def run_tool(name: str, raw_args: str | dict[str, Any], context: ToolContext) -> ToolResult:
     registry = _TOOLS | _TICKET_TOOLS
+    with tracing.span("run_tool", "TOOL", **{"tool.name": name if name in registry else "unknown"}) as current:
+        result = _run_tool(name, raw_args, context, registry)
+        tracing.annotate(current, **{"tool.ok": result.ok})
+        return result
+
+
+def _run_tool(name, raw_args, context, registry):
     if name not in registry:
         return ToolResult(ok=False, error="unknown tool")
     result = _run_registered_tool(registry[name], raw_args, context)

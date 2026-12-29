@@ -2,6 +2,7 @@
 
 import re
 
+from nimbus_api import tracing
 from nimbus_api.config import RetrievalWeights
 from nimbus_api.dense import CANDIDATE_LIMIT, dense_candidates, select_answer_evidence
 from nimbus_api.retrieval import search_bm25, top_k_documents, search_chunks
@@ -57,6 +58,7 @@ def hybrid_inputs(
     return dense_hits, bm25_hits
 
 
+@tracing.search("hybrid", "depth")
 def hybrid_candidates(
     connection, query, persona, tenant_id, weights: RetrievalWeights, *, depth=CANDIDATE_LIMIT
 ):

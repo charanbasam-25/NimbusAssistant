@@ -5,12 +5,14 @@ from typing import Any, Literal
 
 import psycopg
 
+from nimbus_api import tracing
 from nimbus_api import bm25_postings
 from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS, Persona
 
 QueryMode = Literal["and", "or"]
 
 
+@tracing.search("keyword")
 def search_chunks(
     connection: psycopg.Connection[Any],
     query: str,
@@ -114,6 +116,7 @@ def top_k_documents(passages: list[dict[str, Any]], k: int) -> list[dict[str, An
     return documents
 
 
+@tracing.search("bm25")
 def search_bm25(
     connection, query, persona, limit=20, *, tenant_id=DEFAULT_TENANT, prefer_postings=False
 ):

@@ -105,6 +105,15 @@ M4: hybrid mode (rules and known issues in code + one model call) scored 56/60 a
 
 Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. For the Wix guest demo, set `NIMBUS_GUEST_TENANT=wix` in `.env`. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
 
+For local tracing, run `make up-tracing` and start the API with
+`PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006 make api API_PORT=8000`.
+The exporter sends OTLP HTTP spans to `/v1/traces`. Open Phoenix at
+`http://127.0.0.1:6006` and the Nimbus operations dashboard at
+`http://127.0.0.1:3000/d/nimbus-operations`. Prometheus scrapes port 8000.
+Tracing is off by default. Set `TRACE_HASH_KEY` to keep ID hashes stable across
+restarts. For local debugging, `TRACE_CONTENT=masked` adds up to 300 characters
+of masked input and output. The API rejects this setting in production.
+
 To reproduce the capstone checks, run the serving replay and access audit from the repository root after setup. The serving replay uses the configured answer model. [Evaluation commands](evals/README.md#evaluate-the-serving-pipeline) · [Browser walkthrough](docs/DEMO.md)
 
 [Final report and evidence](docs/FINAL_REPORT.md) · [Implementation status](docs/HANDOFF.md)

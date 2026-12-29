@@ -7,6 +7,7 @@ import os
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from contextlib import closing, contextmanager, nullcontext
 from copy import copy
 from dataclasses import dataclass, replace
@@ -22,6 +23,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
+from nimbus_api import tracing
 from nimbus_api import ticket_assist, tickets
 from nimbus_api.access import DEFAULT_TENANT, Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.policy import REPLIES, policy_decline
@@ -135,9 +137,9 @@ def respond(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
 
 def build_direct_graph(*, checkpointer=None):
     graph = StateGraph(AnswerState, context_schema=AnswerContext)
-    graph.add_node("gate", gate)
-    graph.add_node("retrieve", retrieve)
-    graph.add_node("respond", respond)
+    graph.add_node("gate", tracing.node("gate", gate))
+    graph.add_node("retrieve", tracing.node("retrieve", retrieve))
+    graph.add_node("respond", tracing.node("respond", respond))
     graph.add_edge(START, "gate")
     graph.add_edge("gate", "retrieve")
     graph.add_edge("retrieve", "respond")
@@ -244,8 +246,8 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
                 router = copy(router)
             speculation["speculative"] = "discarded"
             with ThreadPoolExecutor(max_workers=2) as pool:
-                route = pool.submit(route_query, router, query, **options)
-                answer = pool.submit(_speculative_direct, state, runtime)
+                route = pool.submit(copy_context().run, route_query, router, query, **options)
+                answer = pool.submit(copy_context().run, _speculative_direct, state, runtime)
                 direct, speculation["wasted_answer_tokens"] = answer.result()
                 decision = route.result()
         intent = "needs_clarification" if decision.needs_clarification else decision.intent
@@ -641,26 +643,26 @@ def _intent_target(state: AnswerState) -> str:
 
 def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler=None):
     graph = StateGraph(AnswerState, context_schema=AnswerContext)
-    graph.add_node("gate", _agentic_gate)
-    graph.add_node("remember_turn", _remember_turn)
-    graph.add_node("router", agentic_router)
-    graph.add_node("research", agentic_research)
-    graph.add_node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime))
-    graph.add_node("ticket_status", _ticket_status)
-    graph.add_node("cancel_ticket", _cancel_ticket)
-    graph.add_node("resume_ticket", _resume_ticket)
+    graph.add_node("gate", tracing.node("gate", _agentic_gate))
+    graph.add_node("remember_turn", tracing.node("remember_turn", _remember_turn))
+    graph.add_node("router", tracing.node("router", agentic_router))
+    graph.add_node("research", tracing.node("research", agentic_research))
+    graph.add_node("out_of_scope", tracing.node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime)))
+    graph.add_node("ticket_status", tracing.node("ticket_status", _ticket_status))
+    graph.add_node("cancel_ticket", tracing.node("cancel_ticket", _cancel_ticket))
+    graph.add_node("resume_ticket", tracing.node("resume_ticket", _resume_ticket))
     if ticket_handler is None:
-        graph.add_node("ticket", _ticket)
+        graph.add_node("ticket", tracing.node("ticket", _ticket))
     else:
         def ticket_node(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig):
             return _run_ticket_node(state, runtime, config, ticket_handler)
 
-        graph.add_node("ticket", ticket_node)
-    graph.add_node("field_help", _field_help)
-    graph.add_node("offer_ticket", _offer_ticket)
-    graph.add_node("approval", _approve_ticket)
-    graph.add_node("needs_clarification", _clarification)
-    graph.add_node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"})
+        graph.add_node("ticket", tracing.node("ticket", ticket_node))
+    graph.add_node("field_help", tracing.node("field_help", _field_help))
+    graph.add_node("offer_ticket", tracing.node("offer_ticket", _offer_ticket))
+    graph.add_node("approval", tracing.node("approval", _approve_ticket))
+    graph.add_node("needs_clarification", tracing.node("needs_clarification", _clarification))
+    graph.add_node("agent_error", tracing.node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"}))
     graph.add_edge(START, "gate")
     if ticket_intent not in {None, "create_ticket", "feature_request", "ticket_status"}:
         raise ValueError(f"Invalid direct ticket intent: {ticket_intent}")
@@ -735,10 +737,10 @@ def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> An
 
 def build_cascade_graph(*, checkpointer=None):
     graph = StateGraph(AnswerState, context_schema=AnswerContext)
-    graph.add_node("gate", gate)
-    graph.add_node("retrieve", retrieve)
-    graph.add_node("respond", respond)
-    graph.add_node("research", _cascade_research)
+    graph.add_node("gate", tracing.node("gate", gate))
+    graph.add_node("retrieve", tracing.node("retrieve", retrieve))
+    graph.add_node("respond", tracing.node("respond", respond))
+    graph.add_node("research", tracing.node("research", _cascade_research))
     graph.add_edge(START, "gate")
     graph.add_edge("gate", "retrieve")
     graph.add_edge("retrieve", "respond")

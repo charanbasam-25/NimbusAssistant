@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from nimbus_api import tracing
 from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS
 from nimbus_api.config import AnswerSelection
 from nimbus_api.retrieval import top_k_documents
@@ -62,6 +63,7 @@ def embed(inputs):
     return vectors
 
 
+@tracing.search("dense")
 def search_vector(connection, question, limit, spec, *, query_vector=None, article_type=None):
     audiences, regions = PERSONA_ACCESS[question["persona"]]
     if query_vector is None:
@@ -171,6 +173,7 @@ def select_answer_evidence(hits, top_k=ANSWER_PAGES, *, selection: AnswerSelecti
     return primary + siblings
 
 
+@tracing.search("dense", "top_k")
 def search_answer_evidence(
     connection,
     query,

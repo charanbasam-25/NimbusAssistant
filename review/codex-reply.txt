@@ -1,3 +1,6 @@
-M5.3h polish adds validated Wix topic descriptions, a full-screen scrim and accessible launcher states.
-Chrome screenshots refreshed: home 1280x800, expanded 1280x800, mobile page 390x844.
-make test passed 884 tests.
+M5.4 adds local Phoenix tracing and a Grafana operations dashboard with existing Prometheus metrics.
+Tracing defaults to off. Spans use allowlisted attributes, hashed IDs and no user text by default.
+The offline Wix ticket reached approval and was declined. The waterfall uses Phoenix span timestamps.
+The dashboard screenshot uses a temporary Grafana instance with the repository provisioning files.
+Updated the M5 report, ADR, README, tasks and handoff. Added topic spacing and mobile bottom padding.
+make test passed 889 tests. make test-int passed 70 with one Alembic deprecation warning.

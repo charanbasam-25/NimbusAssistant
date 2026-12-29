@@ -1325,3 +1325,9 @@ review in the report. No labels were changed.
 - Added the home page, tenant topics and a persistent chat panel with same-origin messaging.
 - Fixed the missing ready signal that prevented queued questions and sign-in requests from reaching chat.
 - Passed 883 tests and checked the Wix guest interface in Chrome with offline answers. [M5 report](../evals/reports/m5-report.md)
+
+### 2026-12-29 — M5.4 tracing and operations
+
+- Added local Phoenix tracing with allowlisted attributes and hashed IDs, plus a Grafana dashboard using existing metrics.
+- Fixed the streaming answer span reading a result outside its scope and bounded the dashboard share axis at 100%.
+- Passed 889 unit and 70 integration tests. Captured the offline ticket waterfall from Phoenix span times and the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)

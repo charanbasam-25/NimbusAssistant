@@ -9,6 +9,9 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+from nimbus_api import tracing
+
+
 class ChatServiceError(RuntimeError):
     """The configured chat service failed to return a usable completion."""
 
@@ -125,7 +128,19 @@ class ChatLLM:
             key,
         )
 
-    def _complete(
+    def _complete(self, messages, **options):
+        with tracing.span("ChatLLM", "LLM", **{"llm.model_name": self.model}) as current:
+            try:
+                return self._request_completion(messages, **options)
+            finally:
+                tracing.annotate(current, **{
+                    "llm.token_count.prompt": self.usage.get("prompt_tokens"),
+                    "llm.token_count.completion": self.usage.get("completion_tokens"),
+                    "llm.token_count.total": self.usage.get("total_tokens"),
+                    "llm.finish_reason": self.finish_reason,
+                })
+
+    def _request_completion(
         self,
         messages: list[dict[str, Any]],
         *,

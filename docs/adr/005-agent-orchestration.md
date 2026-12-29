@@ -28,6 +28,7 @@ and revision before executing the approved action with an idempotency key.
 
 Run Phoenix locally when tracing is introduced. Keep the existing Prometheus
 and Grafana metrics, and apply the privacy controls to trace payloads.
+Implemented in M5.4: off by default, allowlisted attributes, hashed ids, no user text by default.
 
 ## Verification planned
 

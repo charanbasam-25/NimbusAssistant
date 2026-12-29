@@ -7,8 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.1–M5.3 are complete. The help centre at / opens the assistant in a persistent panel with tenant-specific topics. [Report](../evals/reports/m5-report.md)
-Next, M5.4 Phoenix tracing.
+M5.4 is complete. Phoenix traces are opt-in and the Grafana operations dashboard uses existing metrics. [M5 report](../evals/reports/m5-report.md)
+Next, M5.5 retrieval and router evaluation.
 
 ## Done in v2
 

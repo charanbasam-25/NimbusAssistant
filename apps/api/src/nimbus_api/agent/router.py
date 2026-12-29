@@ -15,6 +15,7 @@ from langgraph.runtime import Runtime
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic import ValidationError
 
+from nimbus_api import tracing
 from nimbus_api.config import RouterVersion
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
 from nimbus_api.llm import ChatServiceError, temporary_response_format
@@ -240,7 +241,7 @@ def router_node(state: RouterState, runtime: Runtime[RouterContext]) -> RouterSt
 
 def build_router_graph():
     graph = StateGraph(RouterState, context_schema=RouterContext)
-    graph.add_node("router", router_node)
+    graph.add_node("router", tracing.node("router", router_node))
     graph.add_edge(START, "router")
     graph.add_edge("router", END)
     return graph.compile()

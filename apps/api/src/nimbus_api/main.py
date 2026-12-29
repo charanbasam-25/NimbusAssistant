@@ -6,7 +6,8 @@ import json
 import os
 from asyncio import gather
 from collections.abc import AsyncIterator, Iterator
-from contextlib import ExitStack, closing, contextmanager
+from contextlib import ExitStack, asynccontextmanager, closing, contextmanager
+from contextvars import copy_context
 from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +30,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from redis.exceptions import RedisError
 
+from nimbus_api import tracing
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
 from nimbus_api.access import Persona, guest_tenant, persona_from_claims, tenant_from_claims
 from nimbus_api.agent import approval, graph
@@ -80,7 +82,18 @@ def validate_guest_tenant() -> None:
         raise ValueError("NIMBUS_GUEST_TENANT must enable retrieval")
 
 
-app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0", on_startup=[validate_guest_tenant])
+@asynccontextmanager
+async def lifespan(app):
+    validate_guest_tenant()
+    provider = tracing.configure()
+    try:
+        yield
+    finally:
+        if provider:
+            provider.shutdown()
+
+
+app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0", lifespan=lifespan)
 CHAT_DIR = Path(__file__).with_name("web")
 app.mount("/chat/assets", StaticFiles(directory=CHAT_DIR), name="chat-assets")
 
@@ -440,7 +453,9 @@ def answer(
             generate=checked_answer,
             resolve_flow=answer_mode,
         )
-        result = CASCADE_GRAPH.invoke({}, context=context)["result"]
+        with tracing.turn("answers", claims, request.query) as current:
+            result = CASCADE_GRAPH.invoke({}, context=context)["result"]
+            tracing.outcome(current, result)
         return result
     finally:
         observe_answer("json", caller, result["status"] if result else "error", started, result)
@@ -552,7 +567,7 @@ async def stream_answer(
         with connection.transaction():
             return answer_passages(connection, query, persona, tenant_id, config)
 
-    async def events() -> AsyncIterator[str]:
+    async def events(current) -> AsyncIterator[str]:
         started = perf_counter()
         outcome = "interrupted"
         result = None
@@ -601,10 +616,16 @@ async def stream_answer(
             outcome = "error"
             yield stream_event("error")
         finally:
+            tracing.outcome(current, result)
             observe_answer("stream", caller, outcome, started, result)
 
+    async def traced_events():
+        with tracing.turn("answers", claims, request.query, config=config) as current:
+            async for event in events(current):
+                yield event
+
     return StreamingResponse(
-        events(),
+        traced_events(),
         media_type="application/x-ndjson",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
@@ -884,6 +905,23 @@ def _stream_state(events):
 
 
 def _chat_events(message, thread_id, decision, claims, caller, connection, llm, *, streaming):
+    # Each stream step may run on a different worker. Keep the turn's context
+    # with the generator, including cleanup after an interrupted response.
+    context = copy_context()
+    events = _traced_chat(message, thread_id, decision, claims, caller, connection, llm, streaming)
+    try:
+        while (event := context.run(next, events, None)) is not None:
+            yield event
+    finally:
+        context.run(events.close)
+
+
+def _traced_chat(message, thread_id, decision, claims, caller, connection, llm, streaming):
+    with tracing.turn("chat", claims, message, thread_id=thread_id) as current:
+        yield from _run_chat(message, thread_id, decision, claims, caller, connection, llm, streaming, current)
+
+
+def _run_chat(message, thread_id, decision, claims, caller, connection, llm, streaming, current):
     started = perf_counter()
     result = None
     outcome = "error"
@@ -897,6 +935,7 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
                 config = enabled_tenant_tool(tenant_id, "retrieve")
                 config = config.model_copy(update={"answer_flow": "agentic"})
             flow = _resolved_flow(config)
+            tracing.annotate(current, answer_flow=flow, ticket_mode=config.ticket_mode)
             owner = ticket_owner(claims, connection) if claims is not None else None
             if thread_id is not None and owner is None:
                 raise PermissionError("guest thread")
@@ -937,6 +976,7 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
                     state = graph.run_agentic_turn(database_url(), context, **options)
             result = state["result"]
             reply = _chat_reply(state)
+            tracing.outcome(current, result, intent=reply["intent"], thread_id=reply["thread_id"])
             outcome = reply["status"]
             yield {"type": "answer", **reply} if streaming else reply
     except GeneratorExit:

@@ -2,7 +2,7 @@
 API := uv run --locked --project apps/api
 API_PORT ?= 8001
 
-.PHONY: setup setup-rerank up up-all down keys migrate ingest-v1 api test test-int lint eval-m1-quick eval-m1-full
+.PHONY: setup setup-rerank up up-all up-tracing down keys migrate ingest-v1 api test test-int lint eval-m1-quick eval-m1-full
 
 setup:
 	uv sync --locked --project apps/api
@@ -15,6 +15,9 @@ up:
 
 up-all:
 	docker compose up -d
+
+up-tracing:
+	docker compose --profile tracing up -d --wait postgres redis prometheus grafana phoenix
 
 down:
 	docker compose down

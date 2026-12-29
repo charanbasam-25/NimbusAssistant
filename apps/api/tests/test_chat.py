@@ -972,3 +972,120 @@ def test_stream_kill_switch_and_errors(offline, monkeypatch):
     assert limited.status_code == 429
     assert stream_events(limited)[0]["status"] == 429
     assert limited.headers["retry-after"] == "3"
+
+
+@pytest.fixture
+def trace_exporter(offline, monkeypatch):
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    from nimbus_api import tracing
+
+    exporter = InMemorySpanExporter()
+    provider = tracing.configure(exporter)
+    yield exporter, provider
+    provider.shutdown()
+    monkeypatch.delenv("PHOENIX_COLLECTOR_ENDPOINT", raising=False)
+    tracing.configure()
+
+
+@pytest.mark.parametrize("suffix", ["", "/stream"])
+def test_chat_trace_parents_and_privacy(offline, monkeypatch, trace_exporter, suffix):
+    from io import BytesIO
+
+    from nimbus_api import llm, tracing
+
+    client, headers, uid = offline
+    exporter, provider = trace_exporter
+    canaries = ("trace-canary@example.test", "4111 1111 1111 1111", "sk-abcdef0123456789abcdef")
+
+    def completion(request, timeout):
+        payload = json.loads(request.data)
+        content = "Open the guide [1]."
+        if payload["max_tokens"] == 256:
+            content = json.dumps({"intent": "how_to", "standalone_query": "How do I publish?"})
+        return BytesIO(json.dumps({
+            "choices": [{"message": {"content": content}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 4, "total_tokens": 14},
+        }).encode())
+
+    @tracing.search("hybrid")
+    def search(limit):
+        return [HIT]
+
+    monkeypatch.setattr(llm, "urlopen", completion)
+    monkeypatch.setitem(main.app.dependency_overrides, ChatLLM.from_env,
+                        lambda: ChatLLM("fixture", "http://localhost", ""))
+    monkeypatch.setattr(main, "answer_passages", lambda *args: search(5))
+    response = client.post(CHAT + suffix, headers=headers(), json={"message": "How do I publish? " + " ".join(canaries)})
+    reply = stream_events(response)[-2] if suffix else response.json()
+    assert reply["status"] == "answered"
+    provider.force_flush()
+    spans = exporter.get_finished_spans()
+    root, = [s for s in spans if s.parent is None]
+    assert root.name == "chat"
+    assert root.resource.attributes["service.name"] == "nimbus-api"
+    assert len(root.attributes["user_id_hash"]) == len(root.attributes["thread_id_hash"]) == 64
+    nodes = {s.name: s for s in spans if s.parent == root.context}
+    assert {"gate", "router", "research", "remember_turn"} <= nodes.keys()
+    workers = [s for s in spans if s.parent == nodes["router"].context]
+    assert sorted(s.name for s in workers) == ["ChatLLM", "ChatLLM", "search"]
+    for s in workers:
+        if s.name == "ChatLLM":
+            assert s.attributes["llm.token_count.total"] == 14
+            assert s.attributes["llm.finish_reason"] == "stop"
+    for s in spans:
+        assert not s.events
+        assert all(value not in str(s.attributes) for value in (*canaries, str(uid), reply["thread_id"]))
+        assert "input.value" not in s.attributes and "output.value" not in s.attributes
+
+
+def test_trace_export_failure_and_allowlist(offline, monkeypatch, trace_exporter):
+    from nimbus_api import tracing
+
+    client, headers, _ = offline
+    exporter, provider = trace_exporter
+    with tracing.span("test", "CHAIN", status="ok", secret="discard", prompt="discard"):
+        pass
+    provider.force_flush()
+    assert dict(exporter.get_finished_spans()[0].attributes) == {"openinference.span.kind": "CHAIN", "status": "ok"}
+
+    def fail(spans):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(exporter, "export", fail)
+    assert client.post(CHAT, headers=headers(), json={"message": "How do I publish?"}).json()["status"] == "answered"
+    provider.force_flush()
+
+
+def test_trace_disabled_and_production_guard(monkeypatch):
+    from nimbus_api import tracing
+
+    monkeypatch.delenv("PHOENIX_COLLECTOR_ENDPOINT", raising=False)
+    monkeypatch.delenv("TRACE_CONTENT", raising=False)
+    assert tracing.configure() is None
+    with tracing.span("test", "CHAIN") as current:
+        assert not current.is_recording()
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("TRACE_CONTENT", "masked")
+    with pytest.raises(ValueError, match="production"):
+        tracing.configure()
+
+
+def test_masked_trace_and_error_events(monkeypatch, trace_exporter):
+    from nimbus_api import tracing
+
+    exporter, provider = trace_exporter
+    monkeypatch.setattr(tracing, "_masked", True)
+    monkeypatch.setenv("TRACE_HASH_KEY", "fixture")
+    query = "canary@example.test 4111 1111 1111 1111 sk-abcdef0123456789abcdef " + "x" * 400
+    with pytest.raises(RuntimeError):
+        with tracing.turn("chat", None, query, thread_id="private-thread"):
+            raise RuntimeError(query)
+    provider.force_flush()
+    recorded, = exporter.get_finished_spans()
+    masked = recorded.attributes["input.value"]
+    assert len(masked) == 300
+    assert "canary@" not in masked and "4111" not in masked and "sk-" not in masked
+    assert recorded.attributes["error.class"] == "RuntimeError"
+    assert not recorded.events
+    assert "private-thread" not in str(recorded.attributes)

@@ -65,6 +65,15 @@ services:
       - prometheus-data:/prometheus
     restart: unless-stopped
 
+  phoenix:
+    image: arizephoenix/phoenix:version-23.4.0
+    profiles: ["tracing"]
+    environment:
+      PHOENIX_ENABLE_AUTH: "false"
+    ports:
+      - "127.0.0.1:6006:6006"
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:12.4.0
     depends_on:
