@@ -8,8 +8,8 @@ checkout. The published v1-capstone tag points to that commit.
 ## Next step
 
 M5.3 chat pauses ticket questions when the topic changes and resumes the same draft on request.
-Dev passed in one iteration. Check passed all five eligible cases, with three setup failures. [Evaluation](../evals/reports/ticket-switch-report.md)
-Hybrid held at 58/60 and multi-turn v1.1 reached 28/30. Local tests passed 852 unit and 70 integration checks.
+Explicit ticket requests now reach the ticket node directly. All 24 setups asked a field question. [Evaluation](../evals/reports/ticket-switch-setup-routing.md)
+Dev missed TS-05 and TS-12. Check-2 missed the intent for TS-22. Multi-turn held at 28/30. Tests passed 866 unit and 70 integration checks.
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

@@ -1,8 +1,6 @@
-Frozen Wix ticket-switch datasets contain 16 dev and 8 check cases with separate SHA-256 locks.
-Dev baseline continued 7/7 and exited 0/6. TS-16 failed resume. TS-06, TS-08 and TS-15 had no field question.
-One implementation iteration passed dev with 8/8 continuations, 7/7 exits and TS-16 resume. TS-15 was excluded.
-The single check run had 0 false exits in 2 continuations and 0 missed exits in 3 exits. TS-21, TS-22 and TS-23 were excluded.
-Switches preserve drafts and re-ask the paused question. A new ticket discards the paused draft.
-Hybrid tickets held at 58/60 with WT-17 and WT-30 failing and zero unapproved writes.
-Multi-turn v1.1 improved from 27/30 to 28/30. MT-12 passed and MT-11 and MT-13 missed gold@5.
-make test passed 852 tests and make test-int passed 70 with one Alembic warning. See evals/reports/ticket-switch-report.md.
+Explicit ticket requests now bypass the router for verified single and hybrid users. Step 5 reply handling stayed unchanged.
+The runner records setup router intent and the first 200 reply characters. All 24 setups asked a field question, so no setup failures remain.
+Dev scored 8/9 continuations and 6/7 exits, below the previous thresholds. TS-05 and TS-12 failed. TS-16 resumed.
+The second check after the setup fix scored 4/4 continuations and 3/4 exits. TS-22 exited as out_of_scope instead of how_to.
+Multi-turn v1.1 held at 28/30. MT-11 and MT-13 missed gold@5 on turn two.
+make test passed 866 tests. make test-int passed 70 with one Alembic deprecation warning.
