@@ -103,7 +103,7 @@ M4: hybrid mode (rules and known issues in code + one model call) scored 56/60 a
 
 ## Run locally
 
-Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
+Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. For the Wix guest demo, set `NIMBUS_GUEST_TENANT=wix` in `.env`. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
 
 To reproduce the capstone checks, run the serving replay and access audit from the repository root after setup. The serving replay uses the configured answer model. [Evaluation commands](evals/README.md#evaluate-the-serving-pipeline) · [Browser walkthrough](docs/DEMO.md)
 

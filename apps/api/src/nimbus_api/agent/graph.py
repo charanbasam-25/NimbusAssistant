@@ -23,7 +23,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from nimbus_api import ticket_assist, tickets
-from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.access import DEFAULT_TENANT, Persona, persona_from_claims, tenant_from_claims
 from nimbus_api.agent.policy import REPLIES, policy_decline
 from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
 from nimbus_api.agent.research import run_research
@@ -83,7 +83,7 @@ class AnswerContext:
     continue_after_known_issue: bool = False
     approval_clock: Callable[[], datetime] = utc_now
     # A trusted caller can scope public guest retrieval to a specific product.
-    guest_tenant: str | None = None
+    guest_tenant: str | None = DEFAULT_TENANT
     resolve_flow: Callable[[TenantConfig], ExecutionMode] | None = None
     raise_unavailable: bool = False
 

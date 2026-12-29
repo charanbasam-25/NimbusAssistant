@@ -43,6 +43,17 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket", "submit_ticket")
 
 
+def test_invalid_guest_tenant_fails_at_startup(monkeypatch):
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "../wix")
+    with pytest.raises(ValueError, match="NIMBUS_GUEST_TENANT"):
+        main.validate_guest_tenant()
+
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "missing-tenant")
+    from nimbus_api.config import TenantConfigError
+    with pytest.raises(TenantConfigError):
+        main.validate_guest_tenant()
+
+
 def test_tenant_suggestions_accept_three_prompts_at_length_limits(tmp_path):
     content = load_tenant_config("nimbus-cloud").model_dump(mode="json")
     content.update(ticket_catalog=None, ticket_rule_topics=None, enabled_tools=["retrieve"])
@@ -111,6 +122,7 @@ def test_no_fallback_for_unknown_tenant(tmp_path, tenant_id):
 
 
 def test_signed_tenant_config_controls_search_answer_and_ticket_tools(monkeypatch):
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
     private, public = generate_keypair()
     keys = TokenSettings(private_key_pem=private, public_key_pem=public)
     monkeypatch.setattr(main, "get_token_settings", lambda: keys)

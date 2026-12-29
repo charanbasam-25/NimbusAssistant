@@ -28,6 +28,7 @@ def test_stream_capture_requires_server_enablement_and_per_request_consent(
 ):
     from nimbus_api.llm import ChatLLM, FakeLLM
 
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
     class Connection:
         transaction = staticmethod(nullcontext)
 

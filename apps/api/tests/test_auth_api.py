@@ -49,6 +49,7 @@ class AvailableRateStore:
 
 @pytest.fixture
 def client(monkeypatch):
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
     original_settings_loader = main.get_token_settings
     original_settings_loader.cache_clear()
     connection = FakeConnection()
@@ -110,6 +111,19 @@ def test_guest_search_uses_global_public_scope(client) -> None:
     assert response.status_code == 200
     assert response.json()["persona"] == "guest"
     assert connection.calls[0][1] == ("refund window", ["public"], ["global"], "nimbus-cloud", 5)
+
+
+def test_guest_search_uses_configured_wix_tenant(client, monkeypatch) -> None:
+    test_client, connection, _ = client
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "wix")
+    calls = []
+    monkeypatch.setattr(main, "hybrid_candidates", lambda *args, **kwargs:
+                        calls.append((args[2], args[3])) or [])
+
+    response = test_client.post("/v1/retrieval/search", json={"query": "domain setup"})
+
+    assert response.status_code == 200
+    assert calls == [("guest", "wix")]
 
 
 def test_r1_token_scopes_search_even_if_query_mentions_r2(client) -> None:
@@ -227,7 +241,9 @@ def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestio
     assert authenticated.json()["region"] == "R2"
     assert authenticated.json()["role"] == "user"
     assert authenticated.json()["expires_at"]
-    assert guest.json() == {"persona": "guest"}
+    assert guest.json() == {
+        "persona": "guest", "product_name": "Nimbus Cloud", "suggestions": None,
+    }
 
 
 def test_login_returns_bearer_token_and_rejects_unknown_user_consistently(
@@ -270,7 +286,8 @@ def test_guest_does_not_load_token_settings(client, monkeypatch) -> None:
     response = test_client.get("/me")
 
     assert response.status_code == 200
-    assert response.json() == {"persona": "guest"}
+    assert set(response.json()) == {"persona", "product_name", "suggestions"}
+    assert response.json()["persona"] == "guest"
 
 
 def test_invalid_authentication_raises_a_fresh_exception_each_time(monkeypatch) -> None:

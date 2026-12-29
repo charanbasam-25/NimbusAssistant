@@ -48,6 +48,7 @@ def test_token_requires_valid_tenant_even_with_valid_signature(keys, extra_claim
 
 @pytest.mark.integration
 def test_signed_scope_and_response_shape_for_every_ranker(keys, monkeypatch):
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
     term = f"nimbus{uuid4().hex}"
     spec = {"model": "fixture"}
     vector = str([1.0] + [0.0] * 1023)

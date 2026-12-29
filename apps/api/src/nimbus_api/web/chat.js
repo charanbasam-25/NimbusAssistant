@@ -20,6 +20,7 @@ const submitLogin = document.querySelector("#submit-login");
 let token = null;
 let answerFlow = null;
 let productName = null;
+let guestAccount = {};
 let threadId = null;
 let pendingActions = null;
 let pendingAnswer = null;
@@ -100,12 +101,14 @@ function updateAccount(credential, account = {}) {
   pendingAnswer = null;
   token = credential;
   answerFlow = account.answer_flow;
-  productName = account.product_name;
+  if (credential) guestAccount = {};
+  productName = account.product_name || guestAccount.product_name || null;
   threadId = null;
   pendingActions = null;
-  scope.textContent = token ? `${productName} workspace` : "Public docs only";
-  welcomeTitle.textContent = token && productName ? `Ask about your ${productName} site` : "How can we help?";
-  const prompts = account.suggestions?.length ? account.suggestions : defaultSuggestions;
+  scope.textContent = token ? `${productName} workspace` : "Public help articles";
+  welcomeTitle.textContent = productName ? `Ask about your ${productName} site` : "How can we help?";
+  const configuredSuggestions = account.suggestions || guestAccount.suggestions;
+  const prompts = configuredSuggestions?.length ? configuredSuggestions : defaultSuggestions;
   suggestions.replaceChildren(...prompts.map((prompt) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -133,6 +136,13 @@ function openLogin(ticketText = null) {
 }
 
 const ticketFlow = setupTickets(request, () => token, openLogin, expireSession);
+
+request("/me").then((account) => {
+  if (!token && account.persona === "guest") {
+    guestAccount = account;
+    updateAccount(null, account);
+  }
+}).catch(() => {});
 function openTicket(issue = "") {
   if (usesChat()) submitQuestion(issue || "I need to open a support ticket.");
   else ticketFlow.open(issue);

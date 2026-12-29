@@ -1,5 +1,6 @@
 """Single source of truth for Nimbus persona-to-document access rules."""
 
+import os
 import re
 from typing import Any, Literal
 
@@ -16,12 +17,19 @@ PERSONA_ACCESS: dict[Persona, tuple[list[str], list[str]]] = {
 
 
 def tenant_from_claims(claims: dict[str, Any] | None) -> str:
-    """Read tenant scope from verified claims, with a fixed public guest tenant."""
+    """Read verified tenant claims or the configured public guest tenant."""
     if claims is None:
-        return DEFAULT_TENANT
+        return guest_tenant()
     tenant = claims.get("tenant_id")
     if not isinstance(tenant, str) or not TENANT_ID.fullmatch(tenant):
         raise ValueError("token claims do not establish a supported tenant")
+    return tenant
+
+
+def guest_tenant() -> str:
+    tenant = os.getenv("NIMBUS_GUEST_TENANT", DEFAULT_TENANT)
+    if not TENANT_ID.fullmatch(tenant):
+        raise ValueError("NIMBUS_GUEST_TENANT must be a valid tenant ID")
     return tenant
 
 

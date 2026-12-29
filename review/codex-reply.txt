@@ -1,2 +1,3 @@
-M5 report, handoff and task checklist updated; all report links checked.
-Formatting checked with no doubled blank lines.
+M5.3g adds validated server-side guest tenant selection; guests now use that tenant's retrieval settings and public global chunks.
+Tests pass: make test (875) and make test-int (70); refreshed review/ui-empty.png with the Wix guest workspace.
+NIMBUS_GUEST_TENANT defaults to nimbus-cloud; the browser cannot choose the guest tenant.

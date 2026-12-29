@@ -80,6 +80,7 @@ class DraftStore(RateStore):
 
 @pytest.fixture
 def chat_client(monkeypatch):
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
     monkeypatch.delenv("MODE", raising=False)
     private, public = generate_keypair()
     settings = TokenSettings(private_key_pem=private, public_key_pem=public)
@@ -401,6 +402,33 @@ def test_guest_chat_has_no_thread_or_ticket_access(offline):
     assert ticket["thread_id"] is None and ticket["pending"] is None
     assert client.get(CHAT + "/any").status_code == 401
     assert client.post(CHAT + "/any/resume", json={"decision": True}).status_code == 401
+
+
+def test_guest_stream_uses_configured_tenant_and_public_global_scope(offline, monkeypatch):
+    client, _, _ = offline
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "wix")
+    scopes = []
+    monkeypatch.setattr(main, "answer_passages", lambda db, query, persona, tenant, config:
+                        scopes.append((persona, tenant, config.retrieval.search_mode)) or [
+                            {**HIT, "source_url": "synthetic://wix/help", "content": "Wix passage"},
+                        ])
+
+    result = client.post("/v1/answers/stream", json={"query": "domain help"})
+    events = [json.loads(line) for line in result.text.splitlines()]
+
+    assert events[-1]["status"] == "answered"
+    assert scopes == [("guest", "wix", "hybrid")]
+    assert events[-1]["sources"][0]["source_url"] == "synthetic://wix/help"
+
+
+def test_guest_stream_defaults_to_nimbus_cloud(offline, monkeypatch):
+    client, _, _ = offline
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    scopes = []
+    monkeypatch.setattr(main, "answer_passages", lambda db, query, persona, tenant, config:
+                        scopes.append((persona, tenant, config.retrieval.search_mode)) or [HIT])
+    client.post("/v1/answers/stream", json={"query": "help"})
+    assert scopes == [("guest", "nimbus-cloud", "keyword")]
 
 
 @pytest.mark.parametrize("mode,tenant", [("direct", "wix"), ("cascade", "wix"), (None, "nimbus-cloud")])

@@ -30,7 +30,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from redis.exceptions import RedisError
 
 from nimbus_api import readiness, ticket_assist, tickets, trace_review
-from nimbus_api.access import Persona, persona_from_claims, tenant_from_claims
+from nimbus_api.access import Persona, guest_tenant, persona_from_claims, tenant_from_claims
 from nimbus_api.agent import approval, graph
 from nimbus_api.agent.graph import CASCADE_GRAPH, AnswerContext, execution_mode, research_fallback
 from nimbus_api.agent.router import route_query
@@ -74,7 +74,13 @@ from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
 from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
 
-app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0")
+def validate_guest_tenant() -> None:
+    guest_config = load_tenant_config(guest_tenant())
+    if "retrieve" not in guest_config.enabled_tools:
+        raise ValueError("NIMBUS_GUEST_TENANT must enable retrieval")
+
+
+app = FastAPI(title="Nimbus Support Assistant API", version="0.1.0", on_startup=[validate_guest_tenant])
 CHAT_DIR = Path(__file__).with_name("web")
 app.mount("/chat/assets", StaticFiles(directory=CHAT_DIR), name="chat-assets")
 
@@ -289,7 +295,12 @@ def me(
 ) -> dict[str, Any]:
     """Describe the verified caller's persona without disclosing credentials."""
     if claims is None:
-        return {"persona": "guest"}
+        config = tenant_config(guest_tenant())
+        return {
+            "persona": "guest",
+            "product_name": config.product_name,
+            "suggestions": config.suggestions,
+        }
     persona: Persona = persona_from_claims(claims)
     config = tenant_config(tenant_from_claims(claims))
     return {
@@ -363,7 +374,7 @@ def retrieve(
     try:
         persona = persona_from_claims(claims)
         query = request.query
-        tenant_id = tenant_from_claims(claims)
+        tenant_id = tenant_from_claims(claims) if claims is not None else guest_tenant()
         settings = enabled_tenant_tool(tenant_id, "retrieve").retrieval
         mode = request.mode if "mode" in request.model_fields_set else settings.search_mode
         limit = request.limit if "limit" in request.model_fields_set else settings.top_k
@@ -522,7 +533,7 @@ async def stream_answer(
     query = mask_pii(request.query).text
     persona = persona_from_claims(claims)
     user_id = claims["sub"] if claims else None
-    tenant_id = tenant_from_claims(claims)
+    tenant_id = tenant_from_claims(claims) if claims is not None else guest_tenant()
     config = enabled_tenant_tool(tenant_id, "retrieve")
     mode = answer_mode(config)
 
@@ -869,8 +880,10 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
         with _chat_errors(), ExitStack() as resources:
             tenant_id = tenant_from_claims(claims)
             config = enabled_tenant_tool(tenant_id, "retrieve")
-            # A guest has no tenant preference and can use the stateless agent.
+            # Guests use the configured public workspace through stateless chat.
             if claims is None:
+                tenant_id = guest_tenant()
+                config = enabled_tenant_tool(tenant_id, "retrieve")
                 config = config.model_copy(update={"answer_flow": "agentic"})
             flow = _resolved_flow(config)
             owner = ticket_owner(claims, connection) if claims is not None else None
@@ -880,7 +893,8 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
                 raw_query=message, claims=claims, connection=connection, llm=llm,
                 validate_query=check_chat_message, resolve_config=lambda tenant: config,
                 retrieve=answer_passages, generate=checked_answer, ticket_owner=owner,
-                resolve_flow=lambda _: flow, raise_unavailable=True,
+                resolve_flow=lambda _: flow, guest_tenant=tenant_id if claims is None else None,
+                raise_unavailable=True,
             )
             if decision is None:
                 check_chat_message(message)
