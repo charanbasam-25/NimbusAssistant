@@ -12,7 +12,7 @@ All runs used gpt-4.1-mini-2025-04-14. Development sets were used for tuning; ch
 | M5.3a | One ticket write path per tenant | tests | Agentic tenants submit only through chat approval; the form confirm returns 409 for them |
 | M5.3b–f | Chat UI: streaming steps and receipts, offer and approval cards, sources beside each answer, formatted answers, loading shimmer, light and dark themes, Content-Security-Policy | review/ui-*.png | Text contrast at least 4.5:1; 360 px wide and up; DOM built with textContent only |
 | M5.3d | Live-check fixes and conversation edge cases | m5-3d-*, ticket-switch-* | See below |
-| M5.3g | Configurable guest workspace | review/ui-empty.png | The server selects the guest tenant and limits retrieval to public, global articles |
+| M5.3g | Configurable guest workspace (NIMBUS_GUEST_TENANT, default nimbus-cloud) | tests, review/ui-empty.png | With wix, signed-out visitors get Wix public articles only, never Nimbus Cloud passages; v1 guest evals unchanged by default |
 | M5.3h | Help-centre home page with announcement, topics and an assistant launcher; chat embedded in a panel | review/ui-home*.png | Panel reuses /chat in embed mode; same-origin messaging only; question text never in URLs |
 
 ## Conversation edge cases (M5.3d)
