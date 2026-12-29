@@ -1329,5 +1329,5 @@ review in the report. No labels were changed.
 ### 2026-12-29 — M5.4 tracing and operations
 
 - Added local Phoenix tracing with allowlisted attributes and hashed IDs, plus a Grafana dashboard using existing metrics.
-- Fixed the streaming answer span reading a result outside its scope and bounded the dashboard share axis at 100%.
-- Passed 889 unit and 70 integration tests. Captured the offline ticket waterfall from Phoenix span times and the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)
+- Fixed masked tracing for streamed answers and added explicit LLM durations in milliseconds.
+- Passed 890 unit and 70 integration tests. Captured the offline ticket waterfall from Phoenix span times and the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)

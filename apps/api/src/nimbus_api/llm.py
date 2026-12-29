@@ -4,6 +4,7 @@ import json
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from time import perf_counter
 from typing import Any, Literal
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -130,10 +131,12 @@ class ChatLLM:
 
     def _complete(self, messages, **options):
         with tracing.span("ChatLLM", "LLM", **{"llm.model_name": self.model}) as current:
+            started = perf_counter()
             try:
                 return self._request_completion(messages, **options)
             finally:
                 tracing.annotate(current, **{
+                    "llm.duration_ms": (perf_counter() - started) * 1000,
                     "llm.token_count.prompt": self.usage.get("prompt_tokens"),
                     "llm.token_count.completion": self.usage.get("completion_tokens"),
                     "llm.token_count.total": self.usage.get("total_tokens"),

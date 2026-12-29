@@ -20,7 +20,7 @@ _FIELDS = {
     "openinference.span.kind", "tenant_id", "persona", "intent", "status", "path",
     "answer_flow", "ticket_mode", "tool.name", "tool.ok", "llm.model_name",
     "llm.token_count.prompt", "llm.token_count.completion", "llm.token_count.total",
-    "llm.finish_reason", "error.class", "retrieval.mode", "retrieval.limit", "retrieval.hit_count",
+    "llm.finish_reason", "llm.duration_ms", "error.class", "retrieval.mode", "retrieval.limit", "retrieval.hit_count",
 }
 _PROCESS_KEY = secrets.token_bytes(32)
 _tracer = trace.NoOpTracer()

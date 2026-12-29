@@ -1031,12 +1031,31 @@ def test_chat_trace_parents_and_privacy(offline, monkeypatch, trace_exporter, su
     assert sorted(s.name for s in workers) == ["ChatLLM", "ChatLLM", "search"]
     for s in workers:
         if s.name == "ChatLLM":
+            assert s.attributes["llm.duration_ms"] > 0
             assert s.attributes["llm.token_count.total"] == 14
             assert s.attributes["llm.finish_reason"] == "stop"
     for s in spans:
         assert not s.events
         assert all(value not in str(s.attributes) for value in (*canaries, str(uid), reply["thread_id"]))
         assert "input.value" not in s.attributes and "output.value" not in s.attributes
+
+
+def test_masked_answer_stream_trace(offline, monkeypatch, trace_exporter):
+    from nimbus_api import tracing
+
+    client, _, _ = offline
+    exporter, provider = trace_exporter
+    monkeypatch.setattr(tracing, "_masked", True)
+    monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
+    response = client.post("/v1/answers/stream", json={"query": "Help user@example.test"})
+    events = [json.loads(line) for line in response.iter_lines()]
+    assert events[-1]["status"] == "answered"
+    assert "answer" not in events[-1]
+    provider.force_flush()
+    root, = [s for s in exporter.get_finished_spans() if s.parent is None]
+    assert root.name == "answers"
+    assert root.attributes["input.value"] == "Help [EMAIL]"
+    assert root.attributes["output.value"] == "Open the guide [1]."
 
 
 def test_trace_export_failure_and_allowlist(offline, monkeypatch, trace_exporter):

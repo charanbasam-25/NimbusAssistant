@@ -2,5 +2,5 @@ M5.4 adds local Phoenix tracing and a Grafana operations dashboard with existing
 Tracing defaults to off. Spans use allowlisted attributes, hashed IDs and no user text by default.
 The offline Wix ticket reached approval and was declined. The waterfall uses Phoenix span timestamps.
 The dashboard screenshot uses a temporary Grafana instance with the repository provisioning files.
-Updated the M5 report, ADR, README, tasks and handoff. Added topic spacing and mobile bottom padding.
-make test passed 889 tests. make test-int passed 70 with one Alembic deprecation warning.
+LLM spans include duration in milliseconds. Masked tracing captures streamed answers. Home spacing is updated.
+make test passed 890 tests. make test-int passed 70 with one Alembic deprecation warning.

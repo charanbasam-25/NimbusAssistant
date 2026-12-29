@@ -605,13 +605,14 @@ async def stream_answer(
                     # Optional review storage must never prevent a checked answer.
                     pass
             if result["status"] == "answered":
-                text = result.pop("answer")
+                text = result["answer"]
                 for start in range(0, len(text), 64):
                     yield stream_event("delta", text=text[start : start + 64])
             else:
                 result["sources"] = []
             outcome = result["status"]
-            yield stream_event("complete", answer_id=str(answer_id), **result)
+            final = {key: value for key, value in result.items() if key != "answer" or outcome != "answered"}
+            yield stream_event("complete", answer_id=str(answer_id), **final)
         except (HTTPException, psycopg.Error):
             outcome = "error"
             yield stream_event("error")
