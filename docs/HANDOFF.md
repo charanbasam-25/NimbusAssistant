@@ -7,9 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.3 chat pauses ticket questions when the topic changes and resumes the same draft on request.
-Explicit ticket requests now reach the ticket node directly. All 24 setups asked a field question. [Evaluation](../evals/reports/ticket-switch-setup-routing.md)
-Dev missed TS-05 and TS-12. Check-2 missed the intent for TS-22. Multi-turn held at 28/30. Tests passed 866 unit and 70 integration checks.
+M5.3d explains pending ticket fields in place. All three dev runs scored 9/9 continue and 6/7 exit. [Results](../evals/reports/ticket-switch-dev-3.md)
+TS-12 stayed in the editor ticket on all three runs. The check split was not re-run.
 Next, continue M5 with Phoenix tracing.
 
 ## Done in v2

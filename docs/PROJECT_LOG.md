@@ -1314,3 +1314,8 @@ review in the report. No labels were changed.
 
 - Exercised signed users and admins in both directions with local fixtures. Verified cleanup after a forced failure.
 - Passed 736 unit and 55 integration tests. The [audit](../evals/reports/m4-4-tenant-leak-audit/README.md) found zero leaks in 44 checks.
+
+### 2026-12-29 — M5.3d ticket field help
+
+- Added five validated hints, repeated the pending question locally and recorded reply paths and router intents.
+- All three dev runs passed 9/9 continuations and 6/7 exits. TS-12 returned `create_ticket` each time. Passed 871 unit and 70 integration tests. [Results](../evals/reports/ticket-switch-dev-3.md)

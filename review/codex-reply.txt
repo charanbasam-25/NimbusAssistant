@@ -1,6 +1,6 @@
-Explicit ticket requests now bypass the router for verified single and hybrid users. Step 5 reply handling stayed unchanged.
-The runner records setup router intent and the first 200 reply characters. All 24 setups asked a field question, so no setup failures remain.
-Dev scored 8/9 continuations and 6/7 exits, below the previous thresholds. TS-05 and TS-12 failed. TS-16 resumed.
-The second check after the setup fix scored 4/4 continuations and 3/4 exits. TS-22 exited as out_of_scope instead of how_to.
-Multi-turn v1.1 held at 28/30. MT-11 and MT-13 missed gold@5 on turn two.
-make test passed 866 tests. make test-int passed 70 with one Alembic deprecation warning.
+M5.3d added five validated field hints, in-place explanations and reply path and intent logging.
+dev-3a, dev-3b and dev-3c each scored 9/9 continue and 6/7 exit.
+Continue averaged 100% (range 100–100%). Exit averaged 85.71% (range 85.71–85.71%).
+TS-01 through TS-11 and TS-13 through TS-16 passed 3/3. TS-12 passed 0/3.
+All three TS-12 failures returned create_ticket instead of how_to. The check split was not re-run.
+make test passed 871 tests and make test-int passed 70. See evals/reports/ticket-switch-dev-3.md.
