@@ -8,6 +8,33 @@ from nimbus_api.config import TenantConfig, load_tenant_config
 from nimbus_api.main import app
 
 
+NIMBUS_SUGGESTIONS = [
+    "How do I update an item in a React state array?",
+    "How do I update an object in React state?",
+]
+WIX_SUGGESTIONS = ["How do I connect my domain?", "Why won't my site publish?"]
+
+
+def test_suggestions_are_only_supplied_by_tenant_config():
+    with TestClient(app) as client:
+        for path in ("/", "/chat", "/chat/assets/home.js", "/chat/assets/chat.js"):
+            response = client.get(path)
+            assert response.status_code == 200
+            assert not re.search(r"\b(React|Wix)\b", response.text, re.I)
+            for prompt in NIMBUS_SUGGESTIONS + WIX_SUGGESTIONS:
+                assert prompt not in response.text
+        for path, selector in [("/", 'id="suggestions"'), ("/chat", 'class="suggestions"')]:
+            assert re.search(rf'<div {selector}[^>]*\bhidden[^>]*>\s*</div>', client.get(path).text)
+
+
+def test_nimbus_guest_suggestions(monkeypatch):
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "nimbus-cloud")
+    with TestClient(app) as client:
+        guest = client.get("/me").json()
+    assert guest["persona"] == "guest"
+    assert guest["suggestions"] == NIMBUS_SUGGESTIONS
+
+
 def test_liveness() -> None:
     response = TestClient(app).get("/health/live")
 
@@ -56,6 +83,8 @@ def test_guest_home_config(monkeypatch):
     monkeypatch.setenv("NIMBUS_GUEST_TENANT", "wix")
     with TestClient(app) as client:
         guest = client.get("/me").json()
+    assert guest["persona"] == "guest"
+    assert guest["suggestions"] == WIX_SUGGESTIONS
     assert guest["home_topics"] == load_tenant_config("wix").model_dump(mode="json")["home_topics"]
     assert guest["home_topics"][0] == {
         "label": "Domains",

@@ -127,9 +127,6 @@ function promptButton(label, text) {
 }
 
 const suggestions = document.querySelector("#suggestions");
-for (const button of suggestions.children) {
-  button.addEventListener("click", () => openPanel({ type: "ask", text: button.textContent }));
-}
 
 async function loadWorkspace() {
   const response = await fetch("/me", { cache: "no-store" });
@@ -140,6 +137,7 @@ async function loadWorkspace() {
   }
   if (account.suggestions?.length) {
     suggestions.replaceChildren(...account.suggestions.map((text) => promptButton(text, text)));
+    suggestions.hidden = false;
   }
   if (account.home_topics?.length) {
     const topics = document.querySelector("#topics");

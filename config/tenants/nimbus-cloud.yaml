@@ -1,4 +1,7 @@
 product_name: Nimbus Cloud
+suggestions:
+  - "How do I update an item in a React state array?"
+  - "How do I update an object in React state?"
 answer_flow: direct
 retrieval:
   search_mode: keyword

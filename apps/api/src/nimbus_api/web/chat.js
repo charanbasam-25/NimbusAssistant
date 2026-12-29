@@ -11,7 +11,6 @@ const conversation = document.querySelector("#conversation");
 const welcome = document.querySelector("#welcome");
 const welcomeTitle = document.querySelector("#welcome-title");
 const suggestions = document.querySelector(".suggestions");
-const defaultSuggestions = Array.from(suggestions.children, (button) => button.textContent);
 const dialog = document.querySelector("#login-dialog");
 const loginForm = document.querySelector("#login-form");
 const loginStatus = document.querySelector("#login-status");
@@ -20,7 +19,7 @@ const submitLogin = document.querySelector("#submit-login");
 let token = null;
 let answerFlow = null;
 let productName = null;
-let guestAccount = {};
+let guestAccount = null;
 let threadId = null;
 let pendingActions = null;
 let pendingAnswer = null;
@@ -95,25 +94,29 @@ function usesChat() {
   return Boolean(token) && answerFlow === "agentic";
 }
 
-function updateAccount(credential, account = {}) {
-  ticketFlow.reset();
-  pendingAnswer?.abort();
-  pendingAnswer = null;
-  token = credential;
-  answerFlow = account.answer_flow;
+function showWorkspace(account) {
   productName = account.product_name || null;
-  threadId = null;
-  pendingActions = null;
-  scope.textContent = token ? `${productName} workspace` : "Public help articles";
   welcomeTitle.textContent = productName ? `Ask about your ${productName} site` : "How can we help?";
-  const configuredSuggestions = account.suggestions;
-  const prompts = configuredSuggestions?.length ? configuredSuggestions : defaultSuggestions;
+  const prompts = account.suggestions ?? [];
+  suggestions.hidden = prompts.length === 0;
   suggestions.replaceChildren(...prompts.map((prompt) => {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = prompt;
     return button;
   }));
+}
+
+function updateAccount(credential, account) {
+  ticketFlow.reset();
+  pendingAnswer?.abort();
+  pendingAnswer = null;
+  token = credential;
+  answerFlow = account?.answer_flow;
+  threadId = null;
+  pendingActions = null;
+  showWorkspace(account ?? {});
+  scope.textContent = token ? `${productName} workspace` : "Public help articles";
   accountAction.textContent = token ? "Sign out" : "Sign in";
   conversation.replaceChildren();
   question.value = "";
@@ -123,8 +126,20 @@ function updateAccount(credential, account = {}) {
   chatStatus.textContent = "";
 }
 
-function expireSession() {
+async function loadGuestAccount() {
+  const account = await request("/me");
+  if (account.persona !== "guest" || guestAccount) return;
+  guestAccount = account;
+  if (!token) showWorkspace(account);
+}
+
+function returnToGuest() {
   updateAccount(null, guestAccount);
+  if (!guestAccount) loadGuestAccount().catch(() => {});
+}
+
+function expireSession() {
+  returnToGuest();
   chatStatus.textContent = "Your session expired. Sign in again to continue.";
 }
 
@@ -151,12 +166,7 @@ if (embedded) {
   });
 }
 
-request("/me").then((account) => {
-  if (!token && account.persona === "guest") {
-    guestAccount = account;
-    updateAccount(null, account);
-  }
-}).catch(() => {}).finally(() => {
+loadGuestAccount().catch(() => {}).finally(() => {
   if (embedded) window.parent.postMessage({ type: "ready" }, location.origin);
 });
 
@@ -172,7 +182,7 @@ request("/v1/trace-review/settings").then(({ capture_enabled }) => {
 
 accountAction.addEventListener("click", () => {
   if (token) {
-    updateAccount(null, guestAccount);
+    returnToGuest();
     question.focus();
     return;
   }

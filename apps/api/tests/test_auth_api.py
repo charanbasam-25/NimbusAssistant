@@ -221,9 +221,15 @@ def test_expired_or_foreign_key_token_is_401(client, foreign_key) -> None:
     assert connection.calls == []
 
 
+NIMBUS_SUGGESTIONS = [
+    "How do I update an item in a React state array?",
+    "How do I update an object in React state?",
+]
+
+
 @pytest.mark.parametrize(("tenant", "flow", "product", "suggestions"), [
     ("wix", "agentic", "Wix", ["How do I connect my domain?", "Why won't my site publish?"]),
-    ("nimbus-cloud", "direct", "Nimbus Cloud", None),
+    ("nimbus-cloud", "direct", "Nimbus Cloud", NIMBUS_SUGGESTIONS),
 ])
 def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestions) -> None:
     test_client, _, settings = client
@@ -242,7 +248,7 @@ def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestio
     assert authenticated.json()["role"] == "user"
     assert authenticated.json()["expires_at"]
     assert guest.json() == {
-        "persona": "guest", "product_name": "Nimbus Cloud", "suggestions": None,
+        "persona": "guest", "product_name": "Nimbus Cloud", "suggestions": NIMBUS_SUGGESTIONS,
         "home_topics": None, "attribution": None,
     }
 
