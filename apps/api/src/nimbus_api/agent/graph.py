@@ -16,6 +16,7 @@ from typing import Any, Literal, TypedDict, cast
 from uuid import UUID
 
 from fastapi import HTTPException
+from opentelemetry import trace
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.config import get_stream_writer
@@ -203,6 +204,13 @@ def _answer_tokens(usage: dict[str, int]) -> int:
 
 
 def _speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext]):
+    router_span = trace.get_current_span()
+    parent_context = getattr(router_span, "parent", None)
+    with tracing.span("speculative_direct", "CHAIN", parent_context=parent_context):
+        return _run_speculative_direct(state, runtime)
+
+
+def _run_speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext]):
     context = runtime.context
     # Roll back a failed lookup before the routed path reuses the connection.
     transaction = getattr(context.connection, "transaction", nullcontext)

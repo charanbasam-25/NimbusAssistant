@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from nimbus_api import tracing
 from nimbus_api.config import RouterVersion
 from nimbus_api.guardrails import MAX_INPUT_CHARS, check_input
-from nimbus_api.llm import ChatServiceError, temporary_response_format
+from nimbus_api.llm import ChatServiceError, chat_with_span, temporary_response_format
 from nimbus_api.pii import mask_pii
 
 logger = logging.getLogger(__name__)
@@ -151,8 +151,8 @@ def route_query(
     ]
     try:
         try:
-            raw_decision = llm.chat(
-                messages,
+            raw_decision = chat_with_span(
+                llm, messages, "llm.router",
                 max_tokens=256,
                 response_format=ROUTER_RESPONSE_FORMAT,
                 temperature=0,
@@ -164,9 +164,9 @@ def route_query(
                 raise
             if hasattr(llm, "response_format"):
                 with temporary_response_format(llm, ROUTER_RESPONSE_FORMAT):
-                    raw_decision = llm.chat(messages, max_tokens=256)
+                    raw_decision = chat_with_span(llm, messages, "llm.router", max_tokens=256)
             else:
-                raw_decision = llm.chat(messages, max_tokens=256)
+                raw_decision = chat_with_span(llm, messages, "llm.router", max_tokens=256)
         raw_payload = json.loads(raw_decision)
         if isinstance(raw_payload, dict):
             raw_payload.setdefault("needs_clarification", False)

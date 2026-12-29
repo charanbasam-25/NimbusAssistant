@@ -1,6 +1,7 @@
 """One synchronous chat completion, with a local Ollama default."""
 
 import json
+import inspect
 import os
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -11,6 +12,22 @@ from urllib.request import Request, urlopen
 
 
 from nimbus_api import tracing
+
+
+def chat_with_span(llm, messages, span_name, **options):
+    """Name real client spans while keeping lightweight test clients compatible."""
+    parameters = inspect.signature(llm.chat).parameters
+    if "span_name" in parameters:
+        options["span_name"] = span_name
+    return llm.chat(messages, **options)
+
+
+def chat_with_tools_span(llm, messages, tools, span_name, **options):
+    """Name tool completion spans when supported by the supplied client."""
+    parameters = inspect.signature(llm.chat_with_tools).parameters
+    if "span_name" in parameters:
+        options["span_name"] = span_name
+    return llm.chat_with_tools(messages, tools, **options)
 
 
 class ChatServiceError(RuntimeError):
@@ -129,8 +146,8 @@ class ChatLLM:
             key,
         )
 
-    def _complete(self, messages, **options):
-        with tracing.span("ChatLLM", "LLM", **{"llm.model_name": self.model}) as current:
+    def _complete(self, messages, *, span_name="llm.answer", **options):
+        with tracing.span(span_name, "LLM", **{"llm.model_name": self.model}) as current:
             started = perf_counter()
             try:
                 return self._request_completion(messages, **options)
@@ -200,8 +217,9 @@ class ChatLLM:
             raise ChatServiceError("Chat service returned an invalid completion") from error
         return message
 
-    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None) -> str:
-        message = self._complete(messages, max_tokens=max_tokens)
+    def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None,
+             span_name="llm.answer") -> str:
+        message = self._complete(messages, span_name=span_name, max_tokens=max_tokens)
         answer = message.get("content")
         if not isinstance(answer, str) or not answer.strip():
             raise ChatServiceError("Chat service returned an empty answer")
@@ -214,11 +232,12 @@ class ChatLLM:
         *,
         max_tokens: int | None = None,
         tool_choice: Literal["auto", "none", "required"] = "auto",
+        span_name: str = "llm.research",
     ) -> ToolTurn:
         if not tools:
             raise ValueError("Tool definitions are required")
         message = self._complete(
-            messages, max_tokens=max_tokens, tools=tools, tool_choice=tool_choice
+            messages, max_tokens=max_tokens, tools=tools, tool_choice=tool_choice, span_name=span_name
         )
         try:
             return parse_tool_turn(message, self.finish_reason)

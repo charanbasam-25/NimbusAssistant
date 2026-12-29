@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from nimbus_api import tickets
 from nimbus_api.access import DEFAULT_TENANT
-from nimbus_api.llm import ChatServiceError, temporary_response_format
+from nimbus_api.llm import ChatServiceError, chat_with_span, temporary_response_format
 from nimbus_api.pii import EMAIL, mask_pii
 
 GENERIC_APP_NAMES = frozenset(
@@ -286,7 +286,7 @@ def retry_topic(llm, issue, tenant_id=DEFAULT_TENANT, *, raise_unavailable=False
     ]
     try:
         with temporary_response_format(llm, schema):
-            raw = llm.chat(messages, max_tokens=64)
+            raw = chat_with_span(llm, messages, "llm.ticket", max_tokens=64)
         if llm.finish_reason != "stop":
             return None
         return TopicProposal.model_validate_json(raw).topic_id
@@ -331,7 +331,7 @@ def propose_draft(llm, issue, tenant_id=DEFAULT_TENANT, *, raise_unavailable=Fal
         {"role": "user", "content": issue},
     ]
     try:
-        response = llm.chat(messages)
+        response = chat_with_span(llm, messages, "llm.ticket")
         finish = getattr(llm, "finish_reason", None)
         if finish not in (None, "stop", "length"):
             return None

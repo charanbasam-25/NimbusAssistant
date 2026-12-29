@@ -7,6 +7,7 @@ from functools import partial
 from nimbus_api.access import Persona
 from nimbus_api.config import AnswerPrompt
 from nimbus_api.pii import mask_pii
+from nimbus_api.llm import chat_with_span
 
 VERSION = "learn-react-v0.3"
 ABSTAIN = "I couldn't find enough information in the retrieved documentation."
@@ -141,7 +142,10 @@ def generate_answer(
                 ),
             },
         ]
-        complete = llm.chat if max_tokens is None else partial(llm.chat, max_tokens=max_tokens)
+        options = {}
+        if max_tokens is not None:
+            options["max_tokens"] = max_tokens
+        complete = partial(chat_with_span, llm, span_name="llm.answer", **options)
         answer = complete(messages)
         usage = dict(getattr(llm, "usage", {}))
         gap = uncited_method_examples(answer, sources)

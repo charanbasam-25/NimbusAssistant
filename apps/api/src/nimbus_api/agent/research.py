@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from nimbus_api.agent.tools import TOOL_SPECS, ToolContext, ToolResult, run_tool
-from nimbus_api.llm import ToolCall, tool_result_message
+from nimbus_api.llm import ToolCall, chat_with_tools_span, tool_result_message
 from nimbus_api.llm import ChatServiceError
 from nimbus_api.pii import mask_pii
 
@@ -111,16 +111,16 @@ def run_research(llm: Any, query: str, context: ToolContext) -> dict[str, Any]:
                 return output("withheld", reason="30 second wall time budget exceeded")
             steps += 1
             try:
+                kwargs = {"max_tokens": max_tokens, "tool_choice": "required"}
                 method = llm.chat_with_tools
                 parameters = inspect.signature(method).parameters
-                kwargs = {"max_tokens": max_tokens, "tool_choice": "required"}
                 if "temperature" in parameters:
                     kwargs["temperature"] = 0
                 if "timeout" in parameters:
                     kwargs["timeout"] = 15
                 elif hasattr(llm, "timeout"):
                     llm.timeout = 15
-                turn = method(messages, tools, **kwargs)
+                turn = chat_with_tools_span(llm, messages, tools, "llm.research", **kwargs)
                 truncated = turn.finish_reason == "length"
             except (ChatServiceError, TimeoutError, OSError) as error:
                 truncated = isinstance(error, ChatServiceError) and getattr(llm, "finish_reason", None) == "length"

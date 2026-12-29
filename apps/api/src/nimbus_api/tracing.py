@@ -94,9 +94,12 @@ def annotate(span, **fields):
 
 
 @contextmanager
-def span(name, kind, **fields):
+def span(name, kind, *, parent_context=None, **fields):
     # Exception events can contain the original request and stack trace.
-    with _tracer.start_as_current_span(name, record_exception=False, set_status_on_exception=False) as current:
+    context = trace.set_span_in_context(trace.NonRecordingSpan(parent_context)) if parent_context else None
+    with _tracer.start_as_current_span(
+        name, context=context, record_exception=False, set_status_on_exception=False
+    ) as current:
         annotate(current, **{"openinference.span.kind": kind}, **fields)
         try:
             yield current

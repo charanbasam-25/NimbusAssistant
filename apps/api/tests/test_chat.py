@@ -1027,10 +1027,15 @@ def test_chat_trace_parents_and_privacy(offline, monkeypatch, trace_exporter, su
     assert len(root.attributes["user_id_hash"]) == len(root.attributes["thread_id_hash"]) == 64
     nodes = {s.name: s for s in spans if s.parent == root.context}
     assert {"gate", "router", "research", "remember_turn"} <= nodes.keys()
-    workers = [s for s in spans if s.parent == nodes["router"].context]
-    assert sorted(s.name for s in workers) == ["ChatLLM", "ChatLLM", "search"]
-    for s in workers:
-        if s.name == "ChatLLM":
+    speculative = next(s for s in spans if s.name == "speculative_direct")
+    assert speculative.parent == root.context
+    assert nodes["router"].parent == speculative.parent
+    speculative_children = [s for s in spans if s.parent == speculative.context]
+    assert sorted(s.name for s in speculative_children) == ["llm.answer", "search"]
+    router_children = [s for s in spans if s.parent == nodes["router"].context]
+    assert [s.name for s in router_children] == ["llm.router"]
+    for s in [*speculative_children, *router_children]:
+        if s.name.startswith("llm."):
             assert s.attributes["llm.duration_ms"] > 0
             assert s.attributes["llm.token_count.total"] == 14
             assert s.attributes["llm.finish_reason"] == "stop"

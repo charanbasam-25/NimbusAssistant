@@ -19,7 +19,7 @@ from nimbus_api.agent.tools import (
     TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec, draft_question,
     UNSURE_FIELD_REPLIES, fill_catalog_options, normalize_field_reply, run_tool, tool_error,
 )
-from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, temporary_response_format, tool_result_message
+from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, chat_with_tools_span, temporary_response_format, tool_result_message
 from nimbus_api.pii import mask_pii
 
 MAX_STEPS = 8
@@ -395,7 +395,7 @@ def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args,
         if "timeout" in parameters:
             kwargs["timeout"] = min(15, remaining)
         try:
-            turn = method(messages.copy(), SPECS, **kwargs)
+            turn = chat_with_tools_span(client, messages.copy(), SPECS, "llm.ticket", **kwargs)
         except (ChatServiceError, TimeoutError, OSError):
             return _result("withheld", reason="model unavailable")
         usage = (getattr(client, "usage", None) or {}).get("total_tokens")
