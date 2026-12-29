@@ -75,6 +75,7 @@ class TicketRuleTopics(ConfigModel):
 class HomeTopic(ConfigModel):
     label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
     starter: Suggestion
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
 
 
 class TenantConfig(ConfigModel):

@@ -1,5 +1,3 @@
-M5.3h adds the help centre at / with a dismissible announcement, tenant topics and a Help launcher.
-The panel keeps /chat?embed=1 alive and queues same-origin messages until chat is ready.
-Wix guest /me supplies six topics and attribution. Both pages share the chat tokens and font.
-make test passed 883 tests. Chrome verified question delivery, sign-in, Escape and dismissal persistence.
-Saved five offline Wix screenshots and updated evals/reports/m5-report.md.
+M5.3h polish adds validated Wix topic descriptions, a full-screen scrim and accessible launcher states.
+Chrome screenshots refreshed: home 1280x800, expanded 1280x800, mobile page 390x844.
+make test passed 884 tests.

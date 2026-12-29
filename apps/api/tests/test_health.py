@@ -43,6 +43,7 @@ def test_home_serves_the_page_and_assets_without_authentication() -> None:
     ("home_topics", [{"label": "x" * 41, "starter": "Ask"}]),
     ("home_topics", [{"label": "OK", "starter": "ab"}]),
     ("home_topics", [{"label": "OK", "starter": "x" * 121}]),
+    ("home_topics", [{"label": "OK", "starter": "Ask", "description": "x" * 61}]),
     ("attribution", "x" * 161),
 ])
 def test_home_config_limits(field, value):
@@ -56,7 +57,11 @@ def test_guest_home_config(monkeypatch):
     with TestClient(app) as client:
         guest = client.get("/me").json()
     assert guest["home_topics"] == load_tenant_config("wix").model_dump(mode="json")["home_topics"]
-    assert guest["home_topics"][0] == {"label": "Domains", "starter": "I need help with my domain."}
+    assert guest["home_topics"][0] == {
+        "label": "Domains",
+        "starter": "I need help with my domain.",
+        "description": "Connect, transfer, DNS records, renewal",
+    }
     assert guest["attribution"] == "Demo using public Wix help articles (WixQA). Not affiliated with Wix."
 
 

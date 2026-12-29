@@ -1,6 +1,7 @@
 const panel = document.querySelector("#panel");
 const launcher = document.querySelector("#launcher");
 const expand = document.querySelector("#expand");
+const scrim = document.querySelector("#scrim");
 const announcement = document.querySelector("#announcement");
 const question = document.querySelector("#question");
 const queue = [];
@@ -20,10 +21,37 @@ window.addEventListener("message", (event) => {
 });
 
 function closePanel() {
+  panel.classList.remove("expanded");
+  expand.setAttribute("aria-pressed", "false");
+  expand.textContent = "Expand";
+  scrim.hidden = true;
   panel.inert = true;
   panel.classList.remove("open");
   launcher.setAttribute("aria-expanded", "false");
+  launcher.setAttribute("aria-label", "Help");
+  launcher.replaceChildren(launcherIcon("?"), launcherText("Help"));
   launcher.focus();
+}
+
+function syncLauncher() {
+  const opened = !panel.inert;
+  launcher.setAttribute("aria-expanded", String(opened));
+  launcher.setAttribute("aria-label", opened ? "Close help" : "Help");
+  launcher.replaceChildren(launcherIcon(opened ? "×" : "?"), launcherText("Help"));
+}
+
+function launcherIcon(text) {
+  const icon = document.createElement("span");
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = text;
+  return icon;
+}
+
+function launcherText(text) {
+  const label = document.createElement("span");
+  label.className = "launcher-label";
+  label.textContent = text;
+  return label;
 }
 
 function onEscape(event) {
@@ -40,7 +68,7 @@ function openPanel(message) {
   }
   panel.inert = false;
   panel.classList.add("open");
-  launcher.setAttribute("aria-expanded", "true");
+  syncLauncher();
   send({ type: "focus" });
   if (message) send(message);
 }
@@ -50,8 +78,17 @@ launcher.addEventListener("click", () => panel.inert ? openPanel() : closePanel(
 document.querySelector("#close").addEventListener("click", closePanel);
 expand.addEventListener("click", () => {
   const expanded = panel.classList.toggle("expanded");
+  scrim.hidden = !expanded;
+  launcher.hidden = expanded;
   expand.setAttribute("aria-pressed", String(expanded));
   expand.textContent = expanded ? "Restore" : "Expand";
+});
+scrim.addEventListener("click", () => {
+  panel.classList.remove("expanded");
+  scrim.hidden = true;
+  launcher.hidden = false;
+  expand.setAttribute("aria-pressed", "false");
+  expand.textContent = "Expand";
 });
 document.querySelector("#try").addEventListener("click", () => openPanel());
 document.querySelector("#sign-in").addEventListener("click", () => openPanel({ type: "open-login" }));
@@ -106,9 +143,16 @@ async function loadWorkspace() {
   }
   if (account.home_topics?.length) {
     const topics = document.querySelector("#topics");
-    for (const { label, starter } of account.home_topics) {
+    for (const { label, starter, description: descriptionText } of account.home_topics) {
       const item = document.createElement("li");
-      item.append(promptButton(label, starter));
+      const button = promptButton(label, starter);
+      const title = document.createElement("span");
+      title.textContent = label;
+      const description = document.createElement("span");
+      description.className = "topic-description";
+      description.textContent = descriptionText || "";
+      button.replaceChildren(title, description);
+      item.append(button);
       topics.append(item);
     }
     document.querySelector("#browse").hidden = false;

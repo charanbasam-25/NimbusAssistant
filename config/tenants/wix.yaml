@@ -2,16 +2,22 @@ product_name: Wix
 home_topics:
   - label: Domains
     starter: I need help with my domain.
+    description: Connect, transfer, DNS records, renewal
   - label: Plans and billing
     starter: I have a question about my plan or billing.
+    description: Upgrades, refunds, invoices, charges
   - label: Editor and publishing
     starter: I need help with the editor or publishing.
+    description: Publishing, layout, mobile view, restore
   - label: Store and orders
     starter: I need help with my online store.
+    description: Products, shipping, checkout, refunds
   - label: Bookings
     starter: I need help with bookings.
+    description: Services, staff, calendar sync
   - label: Business email
     starter: I need help with my business email.
+    description: Google Workspace setup and sign-in
 attribution: Demo using public Wix help articles (WixQA). Not affiliated with Wix.
 suggestions:
   - "How do I connect my domain?"
