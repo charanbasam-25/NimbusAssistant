@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nimbus Help Center</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/chat/assets/tokens.css">
+  <link rel="stylesheet" href="/chat/assets/home.css">
+  <script type="module" src="/chat/assets/home.js"></script>
+</head>
+<body>
+  <aside id="announcement" hidden>
+    <span>New: get instant answers from the Nimbus assistant.</span>
+    <button id="try" type="button">Try it</button>
+    <button id="dismiss" type="button" aria-label="Dismiss announcement">×</button>
+  </aside>
+  <header class="site-header">
+    <span class="wordmark">Nimbus Help Center</span>
+    <button id="sign-in" type="button">Sign in</button>
+  </header>
+  <main>
+    <h1>How can we help?</h1>
+    <form id="ask">
+      <input id="question" aria-label="Your question" placeholder="Ask a question…" required maxlength="1000">
+      <button type="submit" aria-label="Send question">↑</button>
+    </form>
+    <div id="suggestions" aria-label="Suggested questions">
+      <button type="button">How do I update an item in a React state array?</button>
+      <button type="button">How do I update an object in React state?</button>
+    </div>
+    <section id="browse" hidden>
+      <h2>Browse by topic</h2>
+      <ul id="topics"></ul>
+    </section>
+    <p class="ticket">Can't find it? <button id="ticket" type="button">Open a ticket</button></p>
+    <footer></footer>
+  </main>
+  <section id="panel" aria-labelledby="assistant-title" inert>
+    <header>
+      <h2 id="assistant-title">Nimbus assistant</h2>
+      <button id="expand" type="button" aria-pressed="false">Expand</button>
+      <button id="close" type="button">Close</button>
+    </header>
+  </section>
+  <button id="launcher" type="button" aria-expanded="false" aria-controls="panel">
+    <span aria-hidden="true">?</span> Help
+  </button>
+</body>
+</html>

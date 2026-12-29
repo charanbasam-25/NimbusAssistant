@@ -1,6 +1,10 @@
 import re
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
+
+from nimbus_api.config import TenantConfig, load_tenant_config
 from nimbus_api.main import app
 
 
@@ -11,18 +15,63 @@ def test_liveness() -> None:
     assert response.json() == {"status": "ok"}
 
 
+def test_home_serves_the_page_and_assets_without_authentication() -> None:
+    with TestClient(app) as client:
+        response = client.get("/")
+        assert response.status_code == 200
+        assert response.headers["Content-Security-Policy"] == (
+            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; frame-src 'self'; "
+            "frame-ancestors 'none'; base-uri 'none'"
+        )
+        assert 'aria-controls="panel"' in response.text
+        assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
+        for asset in ("home.js", "home.css", "tokens.css"):
+            path = f"/chat/assets/{asset}"
+            assert path in response.text
+            assert client.get(path).status_code == 200
+        script = client.get("/chat/assets/home.js").text
+        assert "event.origin !== location.origin" in script
+        assert "event.source !== frame.contentWindow" in script
+        for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+            assert unsafe not in script
+
+
+@pytest.mark.parametrize("field, value", [
+    ("home_topics", [{"label": "OK", "starter": "Ask"}] * 9),
+    ("home_topics", [{"label": "x", "starter": "Ask"}]),
+    ("home_topics", [{"label": "x" * 41, "starter": "Ask"}]),
+    ("home_topics", [{"label": "OK", "starter": "ab"}]),
+    ("home_topics", [{"label": "OK", "starter": "x" * 121}]),
+    ("attribution", "x" * 161),
+])
+def test_home_config_limits(field, value):
+    config = load_tenant_config("wix").model_dump()
+    with pytest.raises(ValidationError):
+        TenantConfig.model_validate({**config, field: value})
+
+
+def test_guest_home_config(monkeypatch):
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "wix")
+    with TestClient(app) as client:
+        guest = client.get("/me").json()
+    assert guest["home_topics"] == load_tenant_config("wix").model_dump(mode="json")["home_topics"]
+    assert guest["home_topics"][0] == {"label": "Domains", "starter": "I need help with my domain."}
+    assert guest["attribution"] == "Demo using public Wix help articles (WixQA). Not affiliated with Wix."
+
+
 def test_chat_serves_the_page_and_assets_without_authentication() -> None:
     with TestClient(app) as client:
         response = client.get("/chat")
         assert response.status_code == 200
         assert response.headers["Content-Security-Policy"] == (
             "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
-            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"
         )
         assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
         assert 'id="chat-form"' in response.text
         assert "minlength" not in response.text
-        for asset in ("chat.js", "chat.css"):
+        for asset in ("chat.js", "chat.css", "tokens.css"):
             path = f"/chat/assets/{asset}"
             assert path in response.text
             assert client.get(path).status_code == 200
@@ -34,6 +83,8 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
         assert "Sources for this answer" in script.text
         assert "Open article (opens in a new tab)" in script.text
         assert "Checking the answer" in script.text
+        assert "event.origin !== location.origin" in script.text
+        assert "event.source !== window.parent" in script.text
         for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
             assert unsafe not in script.text
         assert client.get("/chat/assets/tickets.js").status_code == 200

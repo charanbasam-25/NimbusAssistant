@@ -1,4 +1,18 @@
 product_name: Wix
+home_topics:
+  - label: Domains
+    starter: I need help with my domain.
+  - label: Plans and billing
+    starter: I have a question about my plan or billing.
+  - label: Editor and publishing
+    starter: I need help with the editor or publishing.
+  - label: Store and orders
+    starter: I need help with my online store.
+  - label: Bookings
+    starter: I need help with bookings.
+  - label: Business email
+    starter: I need help with my business email.
+attribution: Demo using public Wix help articles (WixQA). Not affiliated with Wix.
 suggestions:
   - "How do I connect my domain?"
   - "Why won't my site publish?"

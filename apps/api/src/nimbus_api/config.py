@@ -72,9 +72,16 @@ class TicketRuleTopics(ConfigModel):
     billing: str = Field(min_length=1, max_length=64)
 
 
+class HomeTopic(ConfigModel):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
+    starter: Suggestion
+
+
 class TenantConfig(ConfigModel):
     product_name: str
     suggestions: tuple[Suggestion, ...] | None = Field(default=None, max_length=3, strict=False)
+    home_topics: tuple[HomeTopic, ...] | None = Field(default=None, max_length=8, strict=False)
+    attribution: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
     answer_flow: Literal["direct", "cascade", "agentic"] = "direct"
     retrieval: RetrievalSettings
     prompts: PromptSettings

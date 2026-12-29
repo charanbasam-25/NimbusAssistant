@@ -1,3 +1,5 @@
-M5.3g adds validated server-side guest tenant selection; guests now use that tenant's retrieval settings and public global chunks.
-Tests pass: make test (875) and make test-int (70); refreshed review/ui-empty.png with the Wix guest workspace.
-NIMBUS_GUEST_TENANT defaults to nimbus-cloud; the browser cannot choose the guest tenant.
+M5.3h adds the help centre at / with a dismissible announcement, tenant topics and a Help launcher.
+The panel keeps /chat?embed=1 alive and queues same-origin messages until chat is ready.
+Wix guest /me supplies six topics and attribution. Both pages share the chat tokens and font.
+make test passed 883 tests. Chrome verified question delivery, sign-in, Escape and dismissal persistence.
+Saved five offline Wix screenshots and updated evals/reports/m5-report.md.

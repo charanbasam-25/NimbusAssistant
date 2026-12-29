@@ -101,13 +101,12 @@ function updateAccount(credential, account = {}) {
   pendingAnswer = null;
   token = credential;
   answerFlow = account.answer_flow;
-  if (credential) guestAccount = {};
-  productName = account.product_name || guestAccount.product_name || null;
+  productName = account.product_name || null;
   threadId = null;
   pendingActions = null;
   scope.textContent = token ? `${productName} workspace` : "Public help articles";
   welcomeTitle.textContent = productName ? `Ask about your ${productName} site` : "How can we help?";
-  const configuredSuggestions = account.suggestions || guestAccount.suggestions;
+  const configuredSuggestions = account.suggestions;
   const prompts = configuredSuggestions?.length ? configuredSuggestions : defaultSuggestions;
   suggestions.replaceChildren(...prompts.map((prompt) => {
     const button = document.createElement("button");
@@ -125,7 +124,7 @@ function updateAccount(credential, account = {}) {
 }
 
 function expireSession() {
-  updateAccount(null);
+  updateAccount(null, guestAccount);
   chatStatus.textContent = "Your session expired. Sign in again to continue.";
 }
 
@@ -137,12 +136,30 @@ function openLogin(ticketText = null) {
 
 const ticketFlow = setupTickets(request, () => token, openLogin, expireSession);
 
+const embedded = new URLSearchParams(location.search).get("embed") === "1" && window.parent !== window;
+if (embedded) {
+  document.body.classList.add("embed");
+  document.body.prepend(document.querySelector(".account"));
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || event.source !== window.parent) return;
+    const { type, text } = event.data ?? {};
+    if (type === "focus") question.focus();
+    if (type === "open-login" && !token && !dialog.open) openLogin();
+    if (type === "ask" && typeof text === "string" && text.length <= 1000 && text.trim()) {
+      submitQuestion(text.trim());
+    }
+  });
+}
+
 request("/me").then((account) => {
   if (!token && account.persona === "guest") {
     guestAccount = account;
     updateAccount(null, account);
   }
-}).catch(() => {});
+}).catch(() => {}).finally(() => {
+  if (embedded) window.parent.postMessage({ type: "ready" }, location.origin);
+});
+
 function openTicket(issue = "") {
   if (usesChat()) submitQuestion(issue || "I need to open a support ticket.");
   else ticketFlow.open(issue);
@@ -155,7 +172,7 @@ request("/v1/trace-review/settings").then(({ capture_enabled }) => {
 
 accountAction.addEventListener("click", () => {
   if (token) {
-    updateAccount(null);
+    updateAccount(null, guestAccount);
     question.focus();
     return;
   }

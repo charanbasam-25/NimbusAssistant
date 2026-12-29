@@ -1319,3 +1319,9 @@ review in the report. No labels were changed.
 
 - Added five validated hints, repeated the pending question locally and recorded reply paths and router intents.
 - All three dev runs passed 9/9 continuations and 6/7 exits. TS-12 returned `create_ticket` each time. Passed 871 unit and 70 integration tests. [Results](../evals/reports/ticket-switch-dev-3.md)
+
+### 2026-12-29 — M5.3h help centre
+
+- Added the home page, tenant topics and a persistent chat panel with same-origin messaging.
+- Fixed the missing ready signal that prevented queued questions and sign-in requests from reaching chat.
+- Passed 883 tests and checked the Wix guest interface in Chrome with offline answers. [M5 report](../evals/reports/m5-report.md)

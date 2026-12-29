@@ -85,12 +85,21 @@ CHAT_DIR = Path(__file__).with_name("web")
 app.mount("/chat/assets", StaticFiles(directory=CHAT_DIR), name="chat-assets")
 
 
+PAGE_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self' data:; connect-src 'self'; "
+)
+
+
+@app.get("/", include_in_schema=False)
+def home_page() -> FileResponse:
+    policy = PAGE_POLICY + "frame-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    return FileResponse(CHAT_DIR / "home.html", headers={"Content-Security-Policy": policy})
+
+
 @app.get("/chat", include_in_schema=False)
 def chat_page() -> FileResponse:
-    policy = (
-        "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
-        "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
-    )
+    policy = PAGE_POLICY + "frame-ancestors 'self'; base-uri 'none'"
     return FileResponse(CHAT_DIR / "index.html", headers={"Content-Security-Policy": policy})
 
 
@@ -300,6 +309,8 @@ def me(
             "persona": "guest",
             "product_name": config.product_name,
             "suggestions": config.suggestions,
+            "home_topics": config.home_topics,
+            "attribution": config.attribution,
         }
     persona: Persona = persona_from_claims(claims)
     config = tenant_config(tenant_from_claims(claims))

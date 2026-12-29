@@ -243,6 +243,7 @@ def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestio
     assert authenticated.json()["expires_at"]
     assert guest.json() == {
         "persona": "guest", "product_name": "Nimbus Cloud", "suggestions": None,
+        "home_topics": None, "attribution": None,
     }
 
 
@@ -286,7 +287,7 @@ def test_guest_does_not_load_token_settings(client, monkeypatch) -> None:
     response = test_client.get("/me")
 
     assert response.status_code == 200
-    assert set(response.json()) == {"persona", "product_name", "suggestions"}
+    assert set(response.json()) == {"persona", "product_name", "suggestions", "home_topics", "attribution"}
     assert response.json()["persona"] == "guest"
 
 
