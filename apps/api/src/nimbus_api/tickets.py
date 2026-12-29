@@ -104,6 +104,12 @@ def catalog(tenant_id=DEFAULT_TENANT):
     if reference is None:
         raise TenantConfigError("Ticket catalog is unavailable")
     data = yaml.safe_load(ticket_catalog_path(reference).read_text(encoding="utf-8"))
+    for group in (data["base_fields"], *(topic["fields"] for topic in data["topics"])):
+        for field in group:
+            if "hint" in field:
+                hint = field["hint"]
+                if field["type"] != "text" or not isinstance(hint, str) or not hint.strip() or len(hint) > 160:
+                    raise TenantConfigError("Ticket hints must be nonempty text of at most 160 characters on text fields")
     return data, {entry["id"]: entry for entry in data["topics"]}
 
 

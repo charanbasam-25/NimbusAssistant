@@ -15,14 +15,14 @@ topics:
   fields:
   - {name: plan_type, type: select, required: false, options: [Premium, Studio, Business, other]}
   - {name: request, type: select, required: true, options: [refund, unexpected charge, cancel, upgrade or downgrade, invoice, other]}
-  - {name: invoice_number, type: text, required: false, max_length: 40}
+  - {name: invoice_number, type: text, required: false, max_length: 40, hint: "The invoice number from your billing page."}
 - id: domains
   label: Domains
   description: Connecting, transferring, DNS records, subdomains, renewals
   category: domain
   queue: domains
   fields:
-  - {name: domain_name, type: text, required: true, max_length: 253}
+  - {name: domain_name, type: text, required: true, max_length: 253, hint: "Your site's web address, like mysite.com."}
   - {name: issue, type: select, required: true, options: [connect, transfer, DNS records, subdomain, renewal or expiry, other]}
 - id: business_email
   label: Business email (Google Workspace)
@@ -31,7 +31,7 @@ topics:
   queue: email
   notice: Don't paste passwords or verification codes.
   fields:
-  - {name: mailbox_domain, type: text, required: false, max_length: 253}
+  - {name: mailbox_domain, type: text, required: false, max_length: 253, hint: "The domain your business email uses, like mysite.com."}
   - {name: issue, type: select, required: true, options: [setup, sign-in, sending or receiving, users, renewal or cancellation, other]}
 - id: editor_publishing
   label: Editor and publishing
@@ -41,14 +41,14 @@ topics:
   fields:
   - {name: editor, type: select, required: false, options: [Wix Editor, Studio Editor, Editor X, ADI, not sure]}
   - {name: issue, type: select, required: true, options: [publishing, layout or design, mobile view, site history or restore, page settings, other]}
-  - {name: page_name, type: text, required: false, max_length: 120}
+  - {name: page_name, type: text, required: false, max_length: 120, hint: "The name of the page as it appears in your site menu."}
 - id: store_orders
   label: Store and orders
   description: Wix Stores products, inventory, shipping, checkout, orders
   category: commerce
   queue: commerce
   fields:
-  - {name: order_number, type: text, required: false, max_length: 40}
+  - {name: order_number, type: text, required: false, max_length: 40, hint: "The order number from your order confirmation email."}
   - {name: issue, type: select, required: true, options: [products or inventory, shipping or pickup, checkout, orders or refunds, notifications, other]}
 - id: payments_payouts
   label: Payments and payouts

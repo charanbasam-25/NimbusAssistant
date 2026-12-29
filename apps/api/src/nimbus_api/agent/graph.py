@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing, contextmanager, nullcontext
@@ -52,6 +53,7 @@ class AnswerState(TypedDict, total=False):
     result: dict[str, Any]
     speculation: dict[str, Any]
     intent: str
+    router_intent: str | None
     status: str
     research_summary: dict[str, Any]
     pending_approval: dict[str, Any] | None
@@ -154,6 +156,7 @@ def _start_step(node):
 def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
     _start_step("gate")
     update = gate(state, runtime)
+    update["router_intent"] = None
     update["ticket_pause_notice"] = False
     update["speculation"] = {"speculative": "skipped", "wasted_answer_tokens": 0}
     owner = _verified_owner(runtime.context)
@@ -249,10 +252,11 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         if switching:
             if intent in {"create_ticket", "feature_request", "needs_clarification"}:
                 # A field answer must retain the user's words, not the router's rewrite.
-                return {"intent": "create_ticket", "query": query, "speculation": speculation}
+                return {"intent": "create_ticket", "router_intent": intent, "query": query,
+                        "speculation": speculation}
             if intent in {"how_to", "troubleshoot", "ticket_status", "out_of_scope"}:
                 return {
-                    "intent": intent, "query": decision.standalone_query, "result": {},
+                    "intent": intent, "router_intent": intent, "query": decision.standalone_query, "result": {},
                     "speculation": speculation, "ticket_pause_notice": True,
                     "ticket_conversation": {
                         **conversation, "last_question": None,
@@ -265,7 +269,7 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
                 and _normalized_query(decision.standalone_query) == _normalized_query(query)):
             speculation = {"speculative": "used", "wasted_answer_tokens": 0}
             result = direct
-        return {"intent": intent, "query": decision.standalone_query, "result": result,
+        return {"intent": intent, "router_intent": intent, "query": decision.standalone_query, "result": result,
                 "speculation": speculation}
     except Exception as error:
         if runtime.context.raise_unavailable and isinstance(error, ChatServiceError):
@@ -417,6 +421,32 @@ def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         "result": {"status": "cancelled", "answer": "Okay, I stopped this ticket. Nothing was sent.", "sources": []},
         "ticket_conversation": _fresh_ticket_conversation(previous),
         "pending_approval": None,
+    }
+
+
+def _asks_about_field(message: str, field: str) -> bool:
+    label = re.escape(field.replace("_", " "))
+    normalized = _normalized_query(message).replace("’", "'").rstrip("?.! ")
+    return bool(re.fullmatch(
+        rf"(?:what do you mean(?: by)?|what is|what's|which) (?:(?:my|a|the) )?(?:{label}|that)",
+        normalized,
+    ))
+
+
+def _field_help(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
+    conversation = state["ticket_conversation"]
+    topic, field = conversation["last_question"]
+    label = field.replace("_", " ")
+    hint = None
+    if topic:
+        rules = tickets.get_topic(topic, state["tenant_id"])["fields"]
+        hint = next((rule.get("hint") for rule in rules if rule["name"] == field), None)
+    explanation = hint or f"It's the {label} for this ticket."
+    question = conversation.get("question_text", state["result"]["answer"])
+    answer = f"{explanation}\n\n{question}"
+    return {
+        "result": {**state["result"], "answer": answer, "reply": answer},
+        "ticket_conversation": {**conversation, "question_text": question},
     }
 
 
@@ -626,6 +656,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
             return _run_ticket_node(state, runtime, config, ticket_handler)
 
         graph.add_node("ticket", ticket_node)
+    graph.add_node("field_help", _field_help)
     graph.add_node("offer_ticket", _offer_ticket)
     graph.add_node("approval", _approve_ticket)
     graph.add_node("needs_clarification", _clarification)
@@ -645,6 +676,8 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
             return "resume_ticket"
         if ticket_intent == "ticket_status":
             return "ticket_status"
+        if question and _asks_about_field(message, question[1]):
+            return "field_help"
         if ticket_intent:
             return "ticket"
         if question and is_field_reply(question, message, state["tenant_id"]):
@@ -658,7 +691,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
 
     graph.add_conditional_edges("gate", after_gate, {
         "ticket": "ticket", "ticket_status": "ticket_status", "cancel_ticket": "cancel_ticket",
-        "resume_ticket": "resume_ticket", "router": "router",
+        "resume_ticket": "resume_ticket", "router": "router", "field_help": "field_help",
     })
     graph.add_conditional_edges("router", _intent_target, {
         "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
@@ -672,7 +705,7 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
                                 {"ticket": "ticket", "end": "remember_turn"})
     graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
                                 {"approval": "approval", "end": "remember_turn"})
-    for name in ("approval", "cancel_ticket", "resume_ticket", "out_of_scope", "ticket_status",
+    for name in ("approval", "cancel_ticket", "resume_ticket", "field_help", "out_of_scope", "ticket_status",
                  "needs_clarification", "agent_error"):
         graph.add_edge(name, "remember_turn")
     graph.add_edge("remember_turn", END)

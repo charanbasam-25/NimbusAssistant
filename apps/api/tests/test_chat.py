@@ -246,6 +246,34 @@ def test_cancel_during_ticket_question_returns_to_router(offline, monkeypatch, t
     assert not ticket_store.drafts
 
 
+def test_ticket_field_help_repeats_question_and_routes_unrelated_question(offline, monkeypatch, ticket_store):
+    from nimbus_api.agent import ticket
+
+    client, headers, _ = offline
+    auth = headers()
+    monkeypatch.setattr(ticket, "_duplicates", lambda *args: None)
+    first = client.post(CHAT, headers=auth, json={"message": "My domain won't connect to my site."}).json()
+    assert first["answer"] == "What is the domain name?"
+    draft = ticket_store.drafts.copy()
+    routed = []
+
+    def route(llm, query, *args, **kwargs):
+        routed.append(query)
+        return SimpleNamespace(intent="out_of_scope", standalone_query=query, needs_clarification=False)
+
+    monkeypatch.setattr(graph, "route_query", route)
+    monkeypatch.setattr(FixtureLLM, "chat", lambda *args, **kwargs: pytest.fail("Unexpected model call"))
+    for message in ("What do you mean by domain name?", "what's that?"):
+        result = client.post(CHAT, headers=auth, json={"thread_id": first["thread_id"], "message": message}).json()
+        assert result["status"] == "needs_info"
+        assert result["answer"] == "Your site's web address, like mysite.com.\n\nWhat is the domain name?"
+        assert ticket_store.drafts == draft
+    assert not routed
+    weather = "What is the weather?"
+    client.post(CHAT, headers=auth, json={"thread_id": first["thread_id"], "message": weather})
+    assert routed == [weather]
+
+
 @pytest.mark.parametrize("resume", [True, False])
 def test_ticket_switch_preserves_question_or_starts_fresh(offline, monkeypatch, ticket_store, resume):
     from nimbus_api.agent import ticket

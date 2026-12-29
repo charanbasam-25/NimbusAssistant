@@ -72,16 +72,17 @@ def run_case(case, client, db, store, settings):
         return {**row, "outcome": "setup_failed", "passed": None}
 
     reply, nodes = turn(case["reply"])
-    if "ticket" in nodes and reply["status"] in {"needs_info", "pending_approval"}:
+    if ("ticket" in nodes or "field_help" in nodes) and reply["status"] in {"needs_info", "pending_approval"}:
         outcome = "continue"
     elif any(node in nodes for node in ("research", "ticket_status", "out_of_scope")):
         outcome = "exit"
     else:
         outcome = "other"
-    intent = reply.get("intent") if outcome == "exit" else None
+    path = "field_help" if "field_help" in nodes else "router" if "router" in nodes else "deterministic"
+    intent = reply.get("router_intent")
     passed = (outcome == "continue" if case["expect"] == "continue"
               else outcome == "exit" and intent == case["intent"])
-    row.update(outcome=outcome, status=reply["status"], intent=intent, nodes=nodes)
+    row.update(outcome=outcome, status=reply["status"], intent=intent, path=path, nodes=nodes)
     if "then" in case:
         resumed = False
         if outcome == "exit":
