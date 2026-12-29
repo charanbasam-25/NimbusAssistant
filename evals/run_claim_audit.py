@@ -96,10 +96,11 @@ def audit_case(case, judge_factory):
     judge = None
     try:
         judge = judge_factory()
+        options = {"span_name": "llm.judge"} if isinstance(judge, ChatLLM) else {}
         raw = judge.chat([
             {"role": "system", "content": QUOTED_MEANING_AUDIT},
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-        ])
+        ], **options)
     except Exception:
         result["error"] = "judge call failed"
     else:

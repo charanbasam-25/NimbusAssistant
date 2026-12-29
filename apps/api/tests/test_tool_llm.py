@@ -84,6 +84,29 @@ def test_openai_tool_call_and_followup_messages(monkeypatch):
     assert model.usage == {"prompt_tokens": 12, "completion_tokens": 7, "cached_prompt_tokens": 2}
 
 
+def test_chat_default_span_name_is_neutral(monkeypatch):
+    from opentelemetry.sdk.trace import TracerProvider
+    from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+
+    exporter = InMemorySpanExporter()
+    provider = TracerProvider()
+    provider.add_span_processor(SimpleSpanProcessor(exporter))
+    monkeypatch.setattr(transport.tracing, "_tracer", provider.get_tracer("test"))
+    monkeypatch.setattr(
+        transport,
+        "urlopen",
+        lambda request, timeout: BytesIO(json.dumps({
+            "choices": [{"message": {"content": "Hello."}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+        }).encode()),
+    )
+
+    model = transport.ChatLLM("fixture", "http://localhost", "")
+    assert model.chat(MESSAGES) == "Hello."
+    assert [span.name for span in exporter.get_finished_spans()] == ["llm"]
+
+
 def test_ollama_compatible_object_arguments_and_missing_call_id(monkeypatch):
     requests = provider(
         monkeypatch,

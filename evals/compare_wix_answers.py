@@ -204,7 +204,8 @@ def assess(row, base_url=LOCAL_URL, timeout=120):
                 [
                     {"role": "system", "content": QUALITY_PROMPT},
                     {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
-                ]
+                ],
+                span_name="llm.judge",
             )
         )
     except (RuntimeError, ValueError):

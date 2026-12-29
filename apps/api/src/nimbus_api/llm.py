@@ -146,7 +146,7 @@ class ChatLLM:
             key,
         )
 
-    def _complete(self, messages, *, span_name="llm.answer", **options):
+    def _complete(self, messages, *, span_name="llm", **options):
         with tracing.span(span_name, "LLM", **{"llm.model_name": self.model}) as current:
             started = perf_counter()
             try:
@@ -218,7 +218,7 @@ class ChatLLM:
         return message
 
     def chat(self, messages: list[dict[str, str]], *, max_tokens: int | None = None,
-             span_name="llm.answer") -> str:
+             span_name="llm") -> str:
         message = self._complete(messages, span_name=span_name, max_tokens=max_tokens)
         answer = message.get("content")
         if not isinstance(answer, str) or not answer.strip():
@@ -232,7 +232,7 @@ class ChatLLM:
         *,
         max_tokens: int | None = None,
         tool_choice: Literal["auto", "none", "required"] = "auto",
-        span_name: str = "llm.research",
+        span_name: str = "llm",
     ) -> ToolTurn:
         if not tools:
             raise ValueError("Tool definitions are required")

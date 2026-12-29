@@ -391,7 +391,8 @@ def judge(llm, payload, *, rubric=RUBRIC_VERSION):
             [
                 {"role": "system", "content": system},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ]
+            ],
+            **({"span_name": "llm.judge"} if isinstance(llm, ChatLLM) else {}),
         )
     )
     if claim_audit:

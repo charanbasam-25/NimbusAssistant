@@ -1,2 +1,3 @@
-Sign-out and session expiry restore the guest heading and suggestions from /me. Both pages start with empty, hidden suggestions.
-make test passed 892 tests. Chrome verified Wix sign-out in both views, session expiry and recovery after an initial /me failure.
+LLM spans now default to `llm`; judge calls use `llm.judge`.
+Updated M5.4 trace provenance and local Phoenix exposure guidance.
+`make test`: 893 passed, 70 deselected.

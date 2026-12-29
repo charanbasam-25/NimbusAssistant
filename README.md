@@ -110,6 +110,7 @@ For local tracing, run `make up-tracing` and start the API with
 The exporter sends OTLP HTTP spans to `/v1/traces`. Open Phoenix at
 `http://127.0.0.1:6006` and the Nimbus operations dashboard at
 `http://127.0.0.1:3000/d/nimbus-operations`. Prometheus scrapes port 8000.
+Phoenix runs without authentication on 127.0.0.1 only; never expose port 6006.
 Tracing is off by default. Set `TRACE_HASH_KEY` to keep ID hashes stable across
 restarts. For local debugging, `TRACE_CONTENT=masked` adds up to 300 characters
 of masked input and output. The API rejects this setting in production.
