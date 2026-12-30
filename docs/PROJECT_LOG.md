@@ -1330,4 +1330,4 @@ review in the report. No labels were changed.
 
 - Added local Phoenix tracing with allowlisted attributes and hashed IDs, plus a Grafana dashboard using existing metrics.
 - Fixed masked tracing for streamed answers and added explicit LLM durations in milliseconds.
-- Passed 890 unit and 70 integration tests. The earlier trace image was a drawn chart and was removed; spans are now named by purpose, and a real Phoenix screenshot follows. Captured the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)
+- Passed 890 unit and 70 integration tests. The earlier trace image was a drawn chart and was removed; spans are now named by purpose, and a real Phoenix screenshot from a live Wix ticket conversation was added. Captured the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)
