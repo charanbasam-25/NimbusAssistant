@@ -7,7 +7,7 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.5a ended in NO WIN for both [chunking](../evals/reports/m5-5a-chunking.md) and [reranking](../evals/reports/m5-5a-rerank.md). Keep the serving Wix configuration.
+M5.5a ended in NO WIN for [chunking](../evals/reports/m5-5a-chunking.md), [reranking](../evals/reports/m5-5a-rerank.md) and [query rewriting](../evals/reports/m5-5a-rewrite.md). Keep the serving Wix configuration.
 Next, continue M5.5 retrieval and router evaluation.
 
 ## Done in v2

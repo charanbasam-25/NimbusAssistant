@@ -1342,3 +1342,8 @@ review in the report. No labels were changed.
 
 - Added local BGE and MiniLM reranking with a default of none. The 901 unit tests and the Postgres access test passed.
 - NO WIN. BGE on ten articles gained 2.67 points on dev and 0.50 on verify. Peak total p95 was 1,160.5 ms. [Results](../evals/reports/m5-5a-rerank.md)
+
+### 2026-12-30 — M5.5a query rewriting
+
+- Added optional rewrite, fusion and HyDE strategies. Passed 911 tests and three scoped Postgres checks.
+- NO WIN. HyDE gained 8.17 points on dev and 4.50 on verify but reached 3,596 ms p95 against a 2,000 ms limit. [Results](../evals/reports/m5-5a-rewrite.md)

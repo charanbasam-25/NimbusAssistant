@@ -1,5 +1,5 @@
-NO WIN · M5.5a dev selected r2 · BGE 10.
-Dev Recall@5 58.83% → 61.50% (+2.67 points).
-Verify Recall@5 69.00% → 69.50% (+0.50 points).
-Expert 66.67% → 67.42% and holdout v2 87.50% → 92.50%. Peak total p95 1160.5 ms.
-Reranking stays off. make test passed 901 tests and the Postgres access test passed.
+NO WIN · M5.5a dev selected q3 · HyDE.
+Dev Recall@5 58.83% → 67.00% (+8.17 points).
+Verify Recall@5 69.00% → 73.50% (+4.50 points).
+Expert 66.67% → 76.08% and holdout v2 87.50% → 93.75%. Peak p95 3596.0 ms.
+Rewrite stays off. Hosted cost $0.071418. Passed 911 tests and 3 Postgres access checks.
