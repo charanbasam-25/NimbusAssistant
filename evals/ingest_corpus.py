@@ -570,6 +570,10 @@ def split_long_text(text: str, max_tokens: int) -> list[str]:
 
 
 def make_chunks(markdown: str) -> list[dict[str, str | int | None]]:
+    return pack_sections(markdown_sections(markdown))
+
+
+def pack_sections(sections: list[tuple[str, str]]) -> list[dict[str, str | int | None]]:
     chunks: list[dict[str, str | int | None]] = []
     current_heading: str | None = None
     current_parts: list[str] = []
@@ -589,7 +593,7 @@ def make_chunks(markdown: str) -> list[dict[str, str | int | None]]:
         current_parts = []
         current_tokens = 0
 
-    for heading, paragraph in markdown_sections(markdown):
+    for heading, paragraph in sections:
         if heading != current_heading:
             flush()
             current_heading = heading or None

@@ -86,6 +86,10 @@ def pinned_articles(root=REPOSITORY_ROOT):
 
 def import_article(db, revision, article):
     chunks = make_synthetic_chunks(article.title, article.contents)
+    write_article(db, revision, article, chunks)
+
+
+def write_article(db, revision, article, chunks, *, parser_version="wixqa-published-text-v1"):
     if not chunks:
         raise ValueError(f"No content passages for Wix article {article.id}")
     metadata = Jsonb(
@@ -122,7 +126,7 @@ def import_article(db, revision, article):
     )
     processing = Jsonb(
         {
-            "parser_version": "wixqa-published-text-v1",
+            "parser_version": parser_version,
             "chunker_version": CHUNKER_VERSION,
             "pii_masker": PII_VERSION,
             "injection_detector": GUARDRAILS_VERSION,
