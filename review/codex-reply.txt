@@ -1,5 +1,5 @@
-NO WIN · M5.5a selected variant b on dev.
-Dev Recall@5 58.83% → 55.17% (-3.67 points).
-Verify Recall@5 69.00% → 68.00% (-1.00 points).
-Expert 66.67% → 68.42% and holdout v2 87.50% → 95.00%. Peak variant p95 431.9 ms.
-Temporary copy removed. make test passed 897 tests. See evals/reports/m5-5a-chunking.md.
+NO WIN · M5.5a dev selected r2 · BGE 10.
+Dev Recall@5 58.83% → 61.50% (+2.67 points).
+Verify Recall@5 69.00% → 69.50% (+0.50 points).
+Expert 66.67% → 67.42% and holdout v2 87.50% → 92.50%. Peak total p95 1160.5 ms.
+Reranking stays off. make test passed 901 tests and the Postgres access test passed.

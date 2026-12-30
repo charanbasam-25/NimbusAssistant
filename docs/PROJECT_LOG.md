@@ -1337,3 +1337,8 @@ review in the report. No labels were changed.
 - Compared HTML section headings and passage selection on a temporary Wix copy.
 - Fixed SQLite URI handling and reused cached embeddings after the initial process loaded an incomplete runner.
 - NO WIN. Recall@5 fell 3.67 points on dev and 1 point on verify. Removed the copy. [Results](../evals/reports/m5-5a-chunking.md)
+
+### 2026-12-30 — M5.5a optional reranker
+
+- Added local BGE and MiniLM reranking with a default of none. The 901 unit tests and the Postgres access test passed.
+- NO WIN. BGE on ten articles gained 2.67 points on dev and 0.50 on verify. Peak total p95 was 1,160.5 ms. [Results](../evals/reports/m5-5a-rerank.md)
