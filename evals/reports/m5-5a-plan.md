@@ -35,3 +35,17 @@ Use the pinned BGE revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e` and the M
 Pick on dev only by highest Recall@5, then highest MRR@20, then lowest total p95. Run verify, expert and holdout v2 once each for that arm only.
 
 A win requires at least +3 percentage points in Recall@5 on both dev and verify, an expert drop of at most 1 point and total retrieval p95 including reranking at or below 1,500 ms on the Mac GPU with the model already loaded. Otherwise keep no rerank.
+
+## Part 3: query rewrite
+
+Use the same locked dev and verify splits (100 each), M1 expert set (200) and answerable holdout v2 cases (40). Measure article Recall@5, MRR@20 and total p95 latency, with separate rewrite and retrieval p95. The serving baseline uses hybrid article scoring, 768 tokens, 5+siblings and no rewrite or rerank. Recall@5 was 58.83% on dev and 69.00% on verify.
+
+Manual inspection of dev questions informed the hypothesis, so dev is optimistic. Verify is decisive. Use the router's hosted chat model at temperature zero with masked questions.
+
+- q1 searches with the rewrite only.
+- q2 searches the original and the same rewrite, merging candidates with the existing article-score fusion.
+- q3 uses a short hypothetical Wix help passage (HyDE) as the dense query and the original question for BM25.
+
+Keep the same access filters. Pick on dev by highest Recall@5, then highest MRR@20, then lowest total p95. Run verify, expert and holdout v2 once each for that arm only.
+
+A win requires at least +3 percentage points in Recall@5 on both dev and verify, an expert drop of at most 1 point and total p95 including rewrite and retrieval at or below 2,000 ms. Otherwise keep no rewrite.
