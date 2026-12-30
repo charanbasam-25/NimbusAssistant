@@ -5,6 +5,8 @@ import re
 from nimbus_api import tracing
 from nimbus_api.config import RetrievalWeights
 from nimbus_api.dense import CANDIDATE_LIMIT, dense_candidates
+from nimbus_api.pii import mask_pii
+from nimbus_api.query_rewrite import rewrite_query
 from nimbus_api.reranker import rerank_articles
 from nimbus_api.retrieval import search_bm25, search_chunks, top_k_documents
 
@@ -44,9 +46,10 @@ def hybrid_inputs(
     *,
     depth=CANDIDATE_LIMIT,
     prefer_postings=False,
+    dense_query=None,
 ):
     dense_hits = (
-        dense_candidates(connection, query, persona, tenant_id, limit=depth)
+        dense_candidates(connection, dense_query or query, persona, tenant_id, limit=depth)
         if weights.dense
         else []
     )
@@ -109,6 +112,50 @@ def rank_answer_articles(query, dense, lexical, weights, *, mode):
     return sorted(scores, key=priority), fused
 
 
+def merge_article_scores(original, rewritten, weights):
+    """Give the two scoped searches equal weight after per-search score normalization."""
+    scores = {}
+    passages = []
+    seen = set()
+    for dense, lexical in (original, rewritten):
+        for path, score in article_scores(dense, lexical, dense_weight=0.6).items():
+            scores[path] = scores.get(path, 0.0) + score / 2
+        for hit in weighted_rrf(dense, lexical, weights):
+            if hit["chunk_id"] not in seen:
+                passages.append(hit)
+                seen.add(hit["chunk_id"])
+    return sorted(scores, key=lambda path: (-scores[path], path)), passages
+
+
+def rewritten_articles(connection, query, persona, tenant_id, settings, depth, *, generator=None):
+    """Run the selected query strategy with the caller's unchanged retrieval scope."""
+    original = mask_pii(query).text
+    rewritten = rewrite_query(original, settings.query_rewrite, generator=generator)
+
+    def search(text, dense_query=None):
+        return hybrid_inputs(
+            connection, text, persona, tenant_id, settings.weights,
+            depth=depth, prefer_postings=True, dense_query=dense_query,
+        )
+
+    return rank_queries(original, rewritten, settings, search)
+
+
+def rank_queries(original, rewritten, settings, search):
+    mode = settings.query_rewrite
+    if rewritten == original:
+        inputs = search(original)
+    elif mode == "fuse":
+        return merge_article_scores(search(original), search(rewritten), settings.weights)
+    elif mode == "hyde":
+        inputs = search(original, dense_query=rewritten)
+    else:
+        inputs = search(rewritten)
+    return rank_answer_articles(
+        original, *inputs, settings.weights, mode=settings.answer_mode
+    )
+
+
 def promote_article_heads(fused, article_order, top_k):
     representatives = {h["source_path"]: h for h in top_k_documents(fused, len(fused))}
     heads = [representatives[path] for path in article_order[:top_k]]
@@ -131,6 +178,11 @@ def answer_order(query, order, fused, settings):
 def rank_answer_candidates(connection, query, persona, tenant_id, settings, depth):
     """Return ranked answer passages using the tenant's configured answer mode."""
     mode = settings.answer_mode
+    if settings.query_rewrite != "none" and mode.startswith("hybrid"):
+        order, fused = rewritten_articles(connection, query, persona, tenant_id, settings, depth)
+        return answer_order(query, order, fused, settings)
+    if settings.query_rewrite == "rewrite" or settings.query_rewrite == "hyde" and mode == "dense":
+        query = rewrite_query(query, settings.query_rewrite)
     if mode == "dense":
         hits = dense_candidates(connection, query, persona, tenant_id, limit=depth)
         return rerank_articles(query, hits, settings)

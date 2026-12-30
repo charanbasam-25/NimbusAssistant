@@ -252,3 +252,23 @@ def test_reranker_only_receives_visible_chunks(scoped_database, monkeypatch):
         monkeypatch.setattr(reranker, "score_passages", scores)
         hits = rank_answer_candidates(db, "orchard", "guest", "wix", settings, 20)
         assert [h["source_path"] for h in hits] == ["b", "a"]
+
+
+@pytest.mark.parametrize("mode", ["rewrite", "fuse", "hyde"])
+def test_query_rewrite_preserves_guest_scope(scoped_database, monkeypatch, mode):
+    from nimbus_api import hybrid
+    from nimbus_api.config import load_tenant_config
+
+    settings = load_tenant_config("wix").retrieval.model_copy(update={"query_rewrite": mode})
+    monkeypatch.setattr(hybrid, "dense_candidates", lambda *args, **kwargs: [])
+    with psycopg.connect(scoped_database) as db:
+        add_document(db, "public", "orchard apples")
+        add_document(db, "other", "orchard apples", tenant="nimbus-cloud")
+        add_document(db, "internal", "orchard apples", audience="internal")
+        add_document(db, "regional", "orchard apples", region="R1")
+        add_document(db, "flagged", "orchard apples", flagged=True)
+        order, hits = hybrid.rewritten_articles(
+            db, "orchard", "guest", "wix", settings, 40, generator=lambda *_: "apples"
+        )
+        assert order == ["public"]
+        assert [hit["source_path"] for hit in hits] == ["public"]

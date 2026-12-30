@@ -70,9 +70,11 @@ from nimbus_api.hybrid import (
     hybrid_inputs,
     rank_answer_articles,
     rank_answer_candidates,
+    rewritten_articles,
 )
 from nimbus_api.llm import ChatLLM, ChatServiceError, temporary_response_format
 from nimbus_api.pii import mask_pii
+from nimbus_api.query_rewrite import rewrite_query
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
 from nimbus_api.reranker import rerank_articles
 from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
@@ -407,8 +409,18 @@ def retrieve(
         if mode in ("dense", "hybrid"):
             query = mask_pii(query).text
         depth = max(limit, settings.rerank_depth) if settings.rerank != "none" else limit
-        if mode == "dense":
-            hits = search_dense_pages(connection, query, persona, depth, tenant_id=tenant_id)
+        search_query = query
+        if settings.query_rewrite == "rewrite" and mode != "hybrid":
+            search_query = rewrite_query(query, settings.query_rewrite)
+        if settings.query_rewrite != "none" and mode == "hybrid":
+            order, fused = rewritten_articles(
+                connection, query, persona, tenant_id, settings, settings.hybrid_candidate_depth
+            )
+            hits = top_k_documents(answer_order(query, order, fused, settings), limit)
+        elif mode == "dense":
+            if settings.query_rewrite == "hyde":
+                search_query = rewrite_query(query, settings.query_rewrite)
+            hits = search_dense_pages(connection, search_query, persona, depth, tenant_id=tenant_id)
         elif mode == "hybrid":
             hits = top_k_documents(
                 hybrid_candidates(
@@ -422,10 +434,10 @@ def retrieve(
                 depth,
             )
         elif mode == "bm25":
-            hits = search_bm25(connection, query, persona, depth, tenant_id=tenant_id)
+            hits = search_bm25(connection, search_query, persona, depth, tenant_id=tenant_id)
         else:
-            hits = search_chunks(connection, query, persona, min(20, depth), tenant_id=tenant_id)
-        if settings.rerank != "none":
+            hits = search_chunks(connection, search_query, persona, min(20, depth), tenant_id=tenant_id)
+        if settings.rerank != "none" and not (settings.query_rewrite != "none" and mode == "hybrid"):
             hits = top_k_documents(rerank_articles(query, hits, settings), limit)
         results = [retrieval_hit(hit) for hit in hits]
     except DenseUnavailable as error:
@@ -482,11 +494,13 @@ def answer_passages(connection, query, persona, tenant_id, config):
     settings = config.retrieval
     try:
         mode = settings.answer_mode
-        if settings.rerank != "none" and mode in {"dense", "hybrid", "bm25", "keyword"}:
+        if settings.query_rewrite != "none" or (
+            settings.rerank != "none" and mode in {"dense", "hybrid", "bm25", "keyword"}
+        ):
             hits = rank_answer_candidates(
                 connection, query, persona, tenant_id, settings, settings.hybrid_candidate_depth
             )
-            if mode in {"dense", "hybrid"}:
+            if mode.startswith("hybrid") or mode == "dense":
                 return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
             return top_k_documents(hits, settings.top_k)
         if mode == "dense":
