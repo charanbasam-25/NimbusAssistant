@@ -1,0 +1,21 @@
+# M5.5a chunking preregistration
+
+## Sets
+
+Use the seed-55 dev set of 100 simulated Wix questions and the disjoint verify set of 100 in `evals/datasets/wix/chunking/`. Also use the 200-question M1 expert set. The locked holdout v2 at `evals/fixtures/wix-holdout-v2.jsonl` has 40 answerable cases and is a final check, run once for the winning variant only.
+
+## Measures and baseline
+
+Measure article Recall@5, MRR@20, and p95 retrieval latency. The baseline is the current serving configuration: hybrid article-score, 768 tokens, and 5+siblings.
+
+## Variants
+
+Test variants later on a temporary tenant copy. Never change or use the serving Wix chunks for these tests. Keep the same token caps and masking rules for every variant.
+
+1. Split on h2–h4 headings and use the heading path as the chunk heading; where headings are absent, keep current paragraph packing.
+2. Variant 1 plus existing 5+siblings selection.
+3. Variant 1 plus the previous and next chunk of the same article for the top answer passages.
+
+## Procedure and gate
+
+Tune and choose a variant using dev only. Then run verify, the M1 expert set, and holdout v2 once each for the best dev variant. A variant wins only if Recall@5 improves by at least 3 percentage points on both dev and verify, expert Recall@5 drops by no more than 1 percentage point, and p95 retrieval latency is within 1.5 seconds. Otherwise keep the serving configuration.
