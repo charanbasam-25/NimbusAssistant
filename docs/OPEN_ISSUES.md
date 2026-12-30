@@ -23,7 +23,7 @@ The React capstone review has no open checklist items.
 - [ ] Ticket subjects keep the "Please open a ticket:" prefix; invoice_number can capture a month name (M4.0c).
 - [ ] Policy rules miss some phrasings by design ("every trace of my support conversations removed", "tickets the workspace northwind has open", "support cases for my teammate's account"). Tools stay owner-scoped and there is no delete tool.
 - [ ] Known-issue threshold was calibrated on synthetic positives; recheck with real issues.
-- [ ] Wix contents have no Markdown headings, so chunk headings are article titles and sibling expansion adds nothing; test HTML headings or neighbour passages in M5.5.
+- [x] Tested Wix HTML headings and neighbouring passages in M5.5a. Both simulated splits missed the recall gate. [Results](../evals/reports/m5-5a-chunking.md)
 - [ ] Forget me deletes Redis drafts inside the database transaction; Redis cannot roll back if the database step fails.
 Resolved
 - [x] V2 M4. Memory, router v2, known-issue gate, policy declines, claim audit, forget me and the tenant leak audit. [M4 report](../evals/reports/m4-report.md)

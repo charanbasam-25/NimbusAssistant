@@ -1331,3 +1331,9 @@ review in the report. No labels were changed.
 - Added local Phoenix tracing with allowlisted attributes and hashed IDs, plus a Grafana dashboard using existing metrics.
 - Fixed masked tracing for streamed answers and added explicit LLM durations in milliseconds.
 - Passed 890 unit and 70 integration tests. The earlier trace image was a drawn chart and was removed; spans are now named by purpose, and a real Phoenix screenshot from a live Wix ticket conversation was added. Captured the Grafana dashboard. [M5 report](../evals/reports/m5-report.md)
+
+### 2026-12-30 — M5.5a Wix chunking
+
+- Compared HTML section headings and passage selection on a temporary Wix copy.
+- Fixed SQLite URI handling and reused cached embeddings after the initial process loaded an incomplete runner.
+- NO WIN. Recall@5 fell 3.67 points on dev and 1 point on verify. Removed the copy. [Results](../evals/reports/m5-5a-chunking.md)

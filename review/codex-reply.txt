@@ -1,3 +1,5 @@
-LLM spans now default to `llm`; judge calls use `llm.judge`.
-Updated M5.4 trace provenance and local Phoenix exposure guidance.
-`make test`: 893 passed, 70 deselected.
+NO WIN · M5.5a selected variant b on dev.
+Dev Recall@5 58.83% → 55.17% (-3.67 points).
+Verify Recall@5 69.00% → 68.00% (-1.00 points).
+Expert 66.67% → 68.42% and holdout v2 87.50% → 95.00%. Peak variant p95 431.9 ms.
+Temporary copy removed. make test passed 897 tests. See evals/reports/m5-5a-chunking.md.

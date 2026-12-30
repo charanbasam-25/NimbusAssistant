@@ -7,8 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.4 is complete. Phoenix traces are opt-in and the Grafana operations dashboard uses existing metrics. [M5 report](../evals/reports/m5-report.md)
-Next, M5.5 retrieval and router evaluation.
+M5.5a ended in NO WIN. Keep serving Wix chunking. [Chunking results](../evals/reports/m5-5a-chunking.md)
+Next, continue M5.5 retrieval and router evaluation.
 
 ## Done in v2
 
