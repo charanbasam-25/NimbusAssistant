@@ -19,3 +19,19 @@ Test variants later on a temporary tenant copy. Never change or use the serving 
 ## Procedure and gate
 
 Tune and choose a variant using dev only. Then run verify, the M1 expert set, and holdout v2 once each for the best dev variant. A variant wins only if Recall@5 improves by at least 3 percentage points on both dev and verify, expert Recall@5 drops by no more than 1 percentage point, and p95 retrieval latency is within 1.5 seconds. Otherwise keep the serving configuration.
+
+## Part 2: reranker
+
+Use the same locked dev and verify IDs in `evals/datasets/wix/chunking/` (100 each), the 200 M1 expert questions and the 40 answerable holdout v2 cases. Measure article Recall@5, MRR@20 and retrieval p95. The serving baseline uses hybrid article scoring, 768 tokens, 5+siblings and no rerank. Its measured Recall@5 was 58.83% on dev and 69.00% on verify.
+
+Reorder only the articles returned by access-filtered retrieval. Score one passage per article, trimmed to 256 model tokens, and preserve the remaining order.
+
+- r1 uses BGE v2-m3 on the top 15 articles.
+- r2 uses the same BGE on the top 10.
+- r3 uses MiniLM on the top 15.
+
+Use the pinned BGE revision `953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e` and the MiniLM revision `233902d25c440f23af6f7d6e94d2946bac0bee0a` from [the earlier comparison](rerank-comparison.md). The [December 19 benchmark](wix-reranker-2026-12-19.md) already scored all 200 simulated questions with BGE without tuning on them.
+
+Pick on dev only by highest Recall@5, then highest MRR@20, then lowest total p95. Run verify, expert and holdout v2 once each for that arm only.
+
+A win requires at least +3 percentage points in Recall@5 on both dev and verify, an expert drop of at most 1 point and total retrieval p95 including reranking at or below 1,500 ms on the Mac GPU with the model already loaded. Otherwise keep no rerank.
