@@ -227,3 +227,28 @@ def test_article_score_answers_obey_signed_scopes(scoped_database, monkeypatch):
             writer.commit()
             assert results(client, "wix", "R1") == {"wix-public"}
             assert results(client, "wix", "R2") == {"wix-r1", "wix-public"}
+
+
+def test_reranker_only_receives_visible_chunks(scoped_database, monkeypatch):
+    from nimbus_api import reranker
+    from nimbus_api.config import load_tenant_config
+    from nimbus_api.hybrid import rank_answer_candidates
+
+    settings = load_tenant_config("wix").retrieval.model_copy(
+        update={"answer_mode": "bm25", "rerank": "bge-v2-m3"}
+    )
+    with psycopg.connect(scoped_database) as db:
+        for path in ("a", "b"):
+            add_document(db, path, "orchard")
+        add_document(db, "other", "orchard", tenant="nimbus-cloud")
+        add_document(db, "internal", "orchard", audience="internal")
+        add_document(db, "regional", "orchard", region="R1")
+        add_document(db, "flagged", "orchard", flagged=True)
+
+        def scores(name, query, passages, cap):
+            assert [h["source_path"] for h in passages] == ["a", "b"]
+            return [0, 1]
+
+        monkeypatch.setattr(reranker, "score_passages", scores)
+        hits = rank_answer_candidates(db, "orchard", "guest", "wix", settings, 20)
+        assert [h["source_path"] for h in hits] == ["b", "a"]

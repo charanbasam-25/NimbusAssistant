@@ -57,6 +57,9 @@ class RetrievalSettings(ConfigModel):
     top_k: int = Field(ge=1, le=20)
     answer_max_tokens: int = Field(default=240, ge=1)
     hybrid_candidate_depth: int = Field(default=20, ge=1, le=40)
+    rerank: Literal["none", "bge-v2-m3", "minilm"] = "none"
+    rerank_depth: int = Field(default=15, ge=1, le=40)
+    rerank_token_cap: int = Field(default=256, ge=1, le=512)
     answer_selection: AnswerSelection = "5+siblings"
     weights: RetrievalWeights
 

@@ -30,8 +30,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StringConstraints
 from redis.exceptions import RedisError
 
-from nimbus_api import tracing
-from nimbus_api import readiness, ticket_assist, tickets, trace_review
+from nimbus_api import readiness, ticket_assist, tickets, trace_review, tracing
 from nimbus_api.access import Persona, guest_tenant, persona_from_claims, tenant_from_claims
 from nimbus_api.agent import approval, graph
 from nimbus_api.agent.graph import CASCADE_GRAPH, AnswerContext, execution_mode, research_fallback
@@ -66,15 +65,18 @@ from nimbus_api.feedback import record_vote, register_answer
 from nimbus_api.forget import forget_user
 from nimbus_api.guardrails import check_input
 from nimbus_api.hybrid import (
+    answer_order,
     hybrid_candidates,
     hybrid_inputs,
-    promote_article_heads,
     rank_answer_articles,
+    rank_answer_candidates,
 )
 from nimbus_api.llm import ChatLLM, ChatServiceError, temporary_response_format
 from nimbus_api.pii import mask_pii
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
+from nimbus_api.reranker import rerank_articles
 from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
+
 
 def validate_guest_tenant() -> None:
     guest_config = load_tenant_config(guest_tenant())
@@ -404,8 +406,9 @@ def retrieve(
         limit = request.limit if "limit" in request.model_fields_set else settings.top_k
         if mode in ("dense", "hybrid"):
             query = mask_pii(query).text
+        depth = max(limit, settings.rerank_depth) if settings.rerank != "none" else limit
         if mode == "dense":
-            hits = search_dense_pages(connection, query, persona, limit, tenant_id=tenant_id)
+            hits = search_dense_pages(connection, query, persona, depth, tenant_id=tenant_id)
         elif mode == "hybrid":
             hits = top_k_documents(
                 hybrid_candidates(
@@ -416,12 +419,14 @@ def retrieve(
                     settings.weights,
                     depth=settings.hybrid_candidate_depth,
                 ),
-                limit,
+                depth,
             )
         elif mode == "bm25":
-            hits = search_bm25(connection, query, persona, limit, tenant_id=tenant_id)
+            hits = search_bm25(connection, query, persona, depth, tenant_id=tenant_id)
         else:
-            hits = search_chunks(connection, query, persona, limit, tenant_id=tenant_id)
+            hits = search_chunks(connection, query, persona, min(20, depth), tenant_id=tenant_id)
+        if settings.rerank != "none":
+            hits = top_k_documents(rerank_articles(query, hits, settings), limit)
         results = [retrieval_hit(hit) for hit in hits]
     except DenseUnavailable as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
@@ -477,6 +482,13 @@ def answer_passages(connection, query, persona, tenant_id, config):
     settings = config.retrieval
     try:
         mode = settings.answer_mode
+        if settings.rerank != "none" and mode in {"dense", "hybrid", "bm25", "keyword"}:
+            hits = rank_answer_candidates(
+                connection, query, persona, tenant_id, settings, settings.hybrid_candidate_depth
+            )
+            if mode in {"dense", "hybrid"}:
+                return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
+            return top_k_documents(hits, settings.top_k)
         if mode == "dense":
             return search_answer_evidence(
                 connection,
@@ -513,10 +525,7 @@ def answer_passages(connection, query, persona, tenant_id, config):
                 settings.weights,
                 mode=mode,
             )
-            heads = (
-                settings.top_k + 2 if settings.answer_selection == "7-distinct" else settings.top_k
-            )
-            hits = promote_article_heads(fused, order, heads)
+            hits = answer_order(query, order, fused, settings)
             return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         else:
             ranker = search_bm25 if mode == "bm25" else search_chunks
