@@ -1,0 +1,193 @@
+{
+  "model": "gpt-5.4-2026-03-05",
+  "answered": 7,
+  "judged": 7,
+  "invalid_verdicts": 0,
+  "total_claims": 62,
+  "unsupported_claims": 24,
+  "claim_support_rate": 0.6129032258064516,
+  "answers_all_supported": 0,
+  "answers_with_unsupported": 7,
+  "by_split": {
+    "development": {
+      "answered": 6,
+      "judged": 6,
+      "invalid_verdicts": 0,
+      "total_claims": 51,
+      "unsupported_claims": 21,
+      "claim_support_rate": 0.5882352941176471,
+      "answers_all_supported": 0,
+      "answers_with_unsupported": 6
+    },
+    "test": {
+      "answered": 1,
+      "judged": 1,
+      "invalid_verdicts": 0,
+      "total_claims": 11,
+      "unsupported_claims": 3,
+      "claim_support_rate": 0.7272727272727273,
+      "answers_all_supported": 0,
+      "answers_with_unsupported": 1
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 12634,
+    "cached_prompt_tokens": 1536,
+    "completion_tokens": 6716,
+    "total_tokens": 19350,
+    "cost_usd": 0.128869,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 0.25,
+      "output": 15.0
+    }
+  },
+  "invalid_cases": [],
+  "unsupported": [
+    {
+      "id": "expert:108",
+      "claim": "The DNS_PROBE_FINISHED_NXDOMAIN error indicates a DNS resolution issue, meaning your domain name is not resolving to your Wix site.",
+      "status": "unsupported",
+      "reason": "Passages 1 and 3 discuss inability to view a Wix site on a domain, propagation delays, and checking A/CNAME records and DNSSEC. They do not define the browser error string \"DNS_PROBE_FINISHED_NXDOMAIN\" or state that it means the domain is not resolving to the Wix site. The answer adds that interpretation without a cited passage establishing it."
+    },
+    {
+      "id": "expert:108",
+      "claim": "Since you haven't made changes, possible causes include domain suspension or DNS misconfiguration.",
+      "status": "unsupported",
+      "reason": "Passage 2 says a .co.uk domain in Suspended status may need verification or updated contact information. Passage 1 says correct A/CNAME records and unsigned DNSSEC are needed. But none of the passages tie those causes to the user's stated condition that they \"haven't made changes,\" nor do they present suspension or misconfiguration as the causes of the reported NXDOMAIN error in that circumstance."
+    },
+    {
+      "id": "expert:108",
+      "claim": "Incorrect DNS records can cause NXDOMAIN errors.",
+      "status": "unsupported",
+      "reason": "Passage 1 says to make sure the correct A and CNAME records are present to properly connect the domain to the Wix site, but it does not say that incorrect records cause the specific error NXDOMAIN. The answer makes a more specific causal connection than the passage provides."
+    },
+    {
+      "id": "expert:108",
+      "claim": "The error with ID 7809 and opcode QUERY suggests a DNS query failure, consistent with NXDOMAIN, but no specific fix is given in the passages.",
+      "status": "unsupported",
+      "reason": "None of the passages mention error ID 7809, the phrase \"opcode QUERY,\" or explain what either signifies. The passages therefore do not establish that those terms indicate a DNS query failure or that they are consistent with NXDOMAIN."
+    },
+    {
+      "id": "expert:108",
+      "claim": "The error ID and opcode indicate DNS query failure but require Wix support for detailed diagnosis.",
+      "status": "unsupported",
+      "reason": "The passages do recommend contacting Wix support if issues persist, but they do not mention the error ID or opcode at all, nor do they say those items indicate DNS query failure. The first part of the claim is unsupported by the cited text."
+    },
+    {
+      "id": "expert:116",
+      "claim": "To require an account for placing orders on your website, you need to define in your website's Terms and Conditions who is entitled and permitted to use the website and services, including the requirements for opening an account.",
+      "status": "unsupported",
+      "reason": "The cited passages say Terms should define who is entitled and permitted to use the website and services and, when relevant, the requirements for opening an account. Passage 6 also says that if the website sells products or services, the Terms should include key commercial terms for purchasing. However, the source does not say that defining these Terms is what makes an account required for placing orders, nor does it connect account-creation requirements specifically to order placement."
+    },
+    {
+      "id": "expert:116",
+      "claim": "This ensures that only registered users can place orders.",
+      "status": "unsupported",
+      "reason": "The passages say Terms can define who may use the website and what the requirements are for opening an account. They also separately discuss commercial terms for purchases. But they do not state that these Terms ensure only registered users can place orders, or that account registration is a prerequisite to ordering."
+    },
+    {
+      "id": "expert:116",
+      "claim": "For detailed implementation, you may need to configure your website's settings to enforce account creation before order placement.",
+      "status": "unsupported",
+      "reason": "The passages discuss legal Terms, account eligibility language, and commercial terms for purchases. They do not mention website settings, technical configuration, or any implementation step to enforce account creation before checkout."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Since it occurs on multiple platforms and with other users, it is unlikely to be a browser cache issue.",
+      "status": "unsupported",
+      "reason": "Passage 2 says only that if the error occurs in one browser, clear the browser cache, and suggests using another supported browser. That establishes cache as a possible issue when the problem is limited to one browser. It does not state that occurrence across multiple platforms and users makes cache unlikely, so the answer's inference is not directly supported by the cited passages."
+    },
+    {
+      "id": "expert:148",
+      "claim": "If the page URL was changed or the page deleted, set up a 301 redirect to the correct page.",
+      "status": "unsupported",
+      "reason": "Passage 3 says that if a page URL was changed or a page was deleted, \"you can set up a 301 redirect.\" Passage 4 says you can create a 301 redirect \"to your home page or to another page on the site.\" These passages support using a 301 redirect after deletion or URL change, but they do not specifically say to redirect \"to the correct page.\" The cited text leaves the redirect target broader than the answer claims."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Because the error occurs on multiple platforms and users, check if the page exists and is published, and verify domain connection.",
+      "status": "unsupported",
+      "reason": "Passage 2 does say common reasons include an unpublished site and an improperly connected domain, so checking publication status and domain connection is supported in general. However, the answer ties that recommendation specifically to the condition that the error occurs on multiple platforms and users. The cited passages do not make that conditional connection."
+    },
+    {
+      "id": "expert:148",
+      "claim": "If the page was deleted or URL changed, set up redirects or restore the page.",
+      "status": "unsupported",
+      "reason": "Passages 3 and 4 support setting up a 301 redirect when a page was deleted or its URL changed. But none of the cited passages mention restoring the page as a remedy. Because the answer adds \"restore the page\" without support in the provided sources, this combined claim is unsupported."
+    },
+    {
+      "id": "expert:153",
+      "claim": "To change the preview picture that shows when using your URL, you need to update the og:image meta tag on your page.",
+      "status": "unsupported",
+      "reason": "The passage says Telegram uses a page's og:image, og:title, and og:description for the link preview it displays when the URL is shared. It also explains how to ask Telegram's Webpage Bot to update a preview that is showing incorrect or old information. It does not state that changing the preview picture requires updating the og:image meta tag, nor does it describe how to change that tag on the page itself."
+    },
+    {
+      "id": "expert:153",
+      "claim": "Typically this is done by editing your page's SEO settings or page code to specify the desired image in the og:image meta tag.",
+      "status": "unsupported",
+      "reason": "The passage does not discuss SEO settings, page code, or typical methods for changing og:image. It only states that Telegram uses og:image and that Webpage Bot can update Telegram's preview. The claimed implementation details are not established by the cited source."
+    },
+    {
+      "id": "expert:153",
+      "claim": "Therefore, to change the preview picture, update your page's og:image meta tag to the desired image, then use Telegram's Webpage Bot to refresh the preview if needed.",
+      "status": "unsupported",
+      "reason": "The passage establishes two separate points: Telegram uses og:image for previews, and Webpage Bot can update Telegram's preview when it shows incorrect or old information. It does not say that changing the preview picture requires updating the page's og:image meta tag, nor does it present that as the prescribed procedure. The second part about using Webpage Bot if Telegram still shows old information is supported, but the full combined instruction goes beyond what the passage states."
+    },
+    {
+      "id": "expert:198",
+      "claim": "If the text on your menu item is not updating after changing the page name, ensure you have followed these steps correctly.",
+      "status": "unsupported",
+      "reason": "The passages explain how to rename menu items and page names, and passage 1 says the text changes instantly when the page name changes. They do not give troubleshooting advice that failure to update means the steps were not followed correctly."
+    },
+    {
+      "id": "expert:198",
+      "claim": "There is no mention of a known glitch preventing updates.",
+      "status": "unsupported",
+      "reason": "The cited passages describe menu text behavior and editing steps. They do not discuss whether Wix has or does not have any known glitch. Absence of mention in these passages does not establish that no such glitch exists."
+    },
+    {
+      "id": "expert:198",
+      "claim": "This method is the standard way to update menu item text.",
+      "status": "unsupported",
+      "reason": "The passages provide methods for changing menu text in the Editor and ADI, but they do not characterize any method as the \"standard way\" or make a comparative claim about standard practice."
+    },
+    {
+      "id": "expert:26",
+      "claim": "You can proceed with purchasing a new Premium plan for your site since you couldn't find the subscription under your account after missing the renewal notice.",
+      "status": "unsupported",
+      "reason": "The cited passages explain when a new plan can be purchased: passage 1 says if a subscription has already ended, you can purchase a new plan; passage 2 says if a plan was canceled due to payment issues, you can purchase a new plan; passage 4 says one reason you may be asked to upgrade again is that you are signed in to the wrong account. None of these passages say that merely not finding the subscription under your account after missing a renewal notice means you can proceed to buy a new plan. The source gives multiple possible explanations for not seeing a subscription, so this conclusion is not established."
+    },
+    {
+      "id": "expert:26",
+      "claim": "If your plan was canceled due to payment issues or other reasons, you can purchase a new plan by upgrading the site again.",
+      "status": "unsupported",
+      "reason": "Passage 2 says that if the site plan 'was already canceled due to payment issues, you can simply purchase a new plan by upgrading the site again.' The source ties this instruction specifically to cancellation due to payment issues. It does not generalize this statement to 'other reasons' in the cited text, so that broader wording is not established by the passage."
+    },
+    {
+      "id": "expert:26",
+      "claim": "Plans are set to renew automatically, but since you missed the renewal, buying a new plan will ensure your site remains live without downtime.",
+      "status": "unsupported",
+      "reason": "Passages 4 and 5 say that plans are set to renew automatically 'to ensure that your site remains live at all times' and 'so that your site never experiences downtime.' However, the source attributes avoiding downtime to automatic renewal itself, not to buying a new plan after missing renewal. The passages do not state that missing renewal and then purchasing a new plan will ensure no downtime."
+    },
+    {
+      "id": "expert:26",
+      "claim": "Since your subscription is not visible and presumably ended, you should upgrade your site by purchasing a new Premium plan through your Wix account's Upgrade page.",
+      "status": "unsupported",
+      "reason": "The passages say that if a subscription has already ended, you can purchase a new plan (passage 1), and they explain how to buy a yearly plan from the Upgrade page (passage 5). But passage 4 also says that not seeing a plan may mean you are signed in to the wrong account or have multiple sites. The source does not support inferring from 'subscription is not visible' that it 'presumably ended,' so the recommendation as framed is not fully grounded in the cited text."
+    },
+    {
+      "id": "expert:44",
+      "claim": "To add or mark a certain item as low in stock in your Wix shoe store, first make sure you are tracking inventory for the product by going to Products, selecting the product, and in Inventory and shipping enabling inventory tracking and entering the stock quantity [1].",
+      "status": "unsupported",
+      "reason": "Passage 1 does discuss the Inventory and shipping section and says low stock indications are relevant for products for which you track specific inventory amounts. It also mentions updating inventory levels in that section for pre-ordered products. However, the cited text shown here does not state instructions to 'enable inventory tracking' or 'enter the stock quantity' as part of setting up low stock; instead, it begins with 'Click the Track Inventory toggle to disable it' and separately discusses updating inventory. So while tracking specific amounts is a prerequisite, the exact setup steps claimed are not established by the cited passage."
+    },
+    {
+      "id": "expert:44",
+      "claim": "You can customize the low stock message on the Product Page by editing the text options under the Text tab in the Product Page settings [4].",
+      "status": "unsupported",
+      "reason": "Passage 4 says the Text tab lets you 'edit any of the text options that can appear on the Product Page buttons' and then lists button texts such as Add to Cart, Buy Now, Subscribe Now, Out of Stock, and Back in Stock. It also separately gives a tip that you can add a low stock message when inventory is less than 10, but it does not say the low stock message text itself is editable in the Text tab. So the source mentions low stock messaging and text editing, but not the asserted connection between them."
+    }
+  ],
+  "reasoning_effort": "none"
+}

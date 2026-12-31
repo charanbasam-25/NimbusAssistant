@@ -1,0 +1,195 @@
+{
+  "model": "gpt-5.4-2026-03-05",
+  "answered": 42,
+  "judged": 42,
+  "invalid_verdicts": 0,
+  "total_claims": 235,
+  "unsupported_claims": 13,
+  "claim_support_rate": 0.9446808510638298,
+  "answers_all_supported": 31,
+  "answers_with_unsupported": 11,
+  "by_split": {
+    "development": {
+      "answered": 22,
+      "judged": 22,
+      "invalid_verdicts": 0,
+      "total_claims": 124,
+      "unsupported_claims": 5,
+      "claim_support_rate": 0.9596774193548387,
+      "answers_all_supported": 18,
+      "answers_with_unsupported": 4
+    },
+    "test": {
+      "answered": 20,
+      "judged": 20,
+      "invalid_verdicts": 0,
+      "total_claims": 111,
+      "unsupported_claims": 8,
+      "claim_support_rate": 0.9279279279279279,
+      "answers_all_supported": 13,
+      "answers_with_unsupported": 7
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 63390,
+    "cached_prompt_tokens": 0,
+    "completion_tokens": 26350,
+    "total_tokens": 89740,
+    "cost_usd": 0.553725,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 0.25,
+      "output": 15.0
+    }
+  },
+  "invalid_cases": [],
+  "unsupported": [
+    {
+      "id": "WXR-12",
+      "claim": "These are the two changes needed to restrict a new page to the Teacher role and then give a specific member access.",
+      "status": "unsupported",
+      "reason": "The cited passages do establish two relevant actions: restricting the page by role and assigning the role to members. However, Passage 1 says 'Before you begin: Make sure that you have created Member Roles,' and Passage 4 likewise says 'Before you begin: Create member roles and assign them to different members.' Passage 2 also includes creating a new role as Step 1 when the role does not yet exist. The question says 'I have a Teacher role,' so the omitted role-creation step may not be needed here, but the source does not explicitly frame the answer's two actions as the only required changes in all cases. Therefore the exact 'two changes do I need' summary is not fully established by the cited text alone."
+    },
+    {
+      "id": "WXR-14",
+      "claim": "Wix will send you an email when your subdomain connection is live and visible worldwide.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, 'We’ll send you an email when your subdomain connection is live.' It also separately says, 'It may take up to 48 hours for your subdomain to be visible worldwide.' The source does establish an email about the connection becoming live, but it does not say the email is specifically sent when the subdomain is 'visible worldwide.' The answer merges two distinct statements without support for that exact timing connection."
+    },
+    {
+      "id": "WXR-19",
+      "claim": "You cannot reuse a single element across all Wix Editor pages without making copies.",
+      "status": "unsupported",
+      "reason": "Passages 1, 3, and 5 describe ways to duplicate or reuse designs: copying and pasting elements between pages/sites, and saving designs to 'My Designs' to add them again. They establish that copies can be made or saved designs can be re-added. However, none of these passages explicitly state that Wix Editor lacks any way to reuse one single element instance across all pages, so the broad impossibility claim is not directly established by the cited text."
+    },
+    {
+      "id": "WXR-19",
+      "claim": "Wix Editor does not support creating style classes or linked elements that automatically update across pages.",
+      "status": "unsupported",
+      "reason": "The cited passages discuss copying/pasting elements and saving designs to 'My Designs.' They do not mention 'style classes,' 'linked elements,' or automatic updating across pages at all. Because the sources never connect those features to Wix Editor or say they are unsupported, this claim is unsupported by the provided citations."
+    },
+    {
+      "id": "WXR-22",
+      "claim": "Booking forms are only filled out when clients book on desktop.",
+      "status": "unsupported",
+      "reason": "The passage does say, \"When clients book a service on desktop, they fill out their details in your booking form,\" and it says clients who book through a member app on mobile do not fill out the booking form. However, the source only establishes those two cases: desktop bookings and member-app mobile bookings. It does not say that desktop is the only circumstance in which booking forms are filled out, so the answer's exclusive \"only\" goes beyond what the passage states."
+    },
+    {
+      "id": "WXR-23",
+      "claim": "This ensures that appointments and classes remain available and properly staffed.",
+      "status": "unsupported",
+      "reason": "The passage says deleting a staff member affects appointments: if only one staff member is assigned to an appointment, \"it will no longer be available,\" but if multiple staff members are assigned, it remains available. For classes/courses, it says remaining available sessions continue to have the deleted staff member assigned and are bookable, and it only recommends replacing the assigned staff member. The source does not state that canceling or reassigning services ensures both appointments and classes remain available, nor does it say this makes them \"properly staffed.\""
+    },
+    {
+      "id": "WXR-24",
+      "claim": "If you bought your mailbox through Wix and forgot your Workspace admin password, you can reset it by going to Business Email in your Wix account and clicking \"Reset Admin Password\" next to the relevant account.",
+      "status": "unsupported",
+      "reason": "Passage [1] says that to reset your admin password, you go to Business Email in your Wix account and click \"Reset Admin Password\" next to the relevant account. It establishes the reset path inside Wix, but it does not state the condition \"if you bought your mailbox through Wix\" or connect that purchase circumstance to this procedure."
+    },
+    {
+      "id": "WXR-25",
+      "claim": "Users can send and receive emails from both domains.",
+      "status": "unsupported",
+      "reason": "Passage 1 establishes that users on the primary domain automatically receive a second email address with the alias domain, and gives an example of setting up business emails for both domains. However, it does not explicitly state that users can send and receive emails from both domains. The answer adds that operational email behavior without passage support."
+    },
+    {
+      "id": "WXR-25",
+      "claim": "Using a secondary domain as a domain alias lets you provide business email addresses for each domain without creating separate user accounts.",
+      "status": "unsupported",
+      "reason": "Passage 1 says all users on the primary domain automatically receive a second email address with the alias domain, and gives an example where business emails can be set up for both owned domains. But it never states that this happens \"without creating separate user accounts.\" That may be inferred, but the passage does not expressly make that account-creation comparison."
+    },
+    {
+      "id": "WXR-28",
+      "claim": "Wix app collections do not allow visitors to create, update, or delete content via user input elements.",
+      "status": "unsupported",
+      "reason": "Passage 4 says Wix app collections have fixed permissions and gives examples where visitors cannot update content using user input elements; for the Products collection, \"no one can create, update, or delete content\" and \"You cannot have visitors update the content... using user input elements.\" For PrivateMembersData, it likewise says no one can create, update, or delete and visitors cannot update via user input elements. However, the passage does not establish this as a blanket rule for all Wix app collections or explicitly connect user input elements to create/delete across all app collections. The answer generalizes beyond what the cited examples establish."
+    },
+    {
+      "id": "WXR-29",
+      "claim": "By checking datasets, dynamic URLs, connected page elements, SEO settings, references in other collections, and translations, you can ensure a smooth removal process and prevent problems or disruptions on your site.",
+      "status": "unsupported",
+      "reason": "Passages 1 and 2 do recommend checking certain dependencies before deletion and use language about avoiding breaking connections or preventing problems. Passage 3 explains translation consequences. However, no cited passage presents this exact combined checklist for field removal, especially including translations and references in other collections together as a stated way to 'ensure a smooth removal process.' The individual parts are mostly established, but the source does not itself make this full synthesized conclusion for field deletion."
+    },
+    {
+      "id": "WXR-37",
+      "claim": "This indicates that the Registration Form Page uses the same general fields for ticketed and unticketed events, with payment fields added for ticketed events.",
+      "status": "unsupported",
+      "reason": "Passage 1 establishes that both ticketed and unticketed flows reach the Registration Form Page, that guests fill in names and email addresses there, and that ticketed events also include payment. However, the passages do not say that the forms use 'the same general fields' across the two event types. In fact, Passage 2 says you can customize registration form fields for RSVP events and for ticketed events, which shows separate customization paths but does not establish that the default or actual fields are the same."
+    },
+    {
+      "id": "WXR-44",
+      "claim": "This limitation applies to classes (not courses).",
+      "status": "unsupported",
+      "reason": "The cited passages discuss classes and class sessions throughout, including full classes and class waitlists. However, none of the cited passages states that the limitation is specifically 'not courses' or contrasts classes with courses for this waitlist limitation. The source establishes the rule for classes, but it does not make the additional exclusion the answer asserts."
+    }
+  ],
+  "agreement": {
+    "compared": 42,
+    "matches": 30,
+    "missing_labels": [],
+    "rate": 0.7142857142857143,
+    "disagreements": [
+      {
+        "id": "WXR-12",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-14",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-19",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-22",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-23",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-24",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-25",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-27",
+        "owner": "FAIL",
+        "judge": "PASS"
+      },
+      {
+        "id": "WXR-28",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-29",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-37",
+        "owner": "PASS",
+        "judge": "FAIL"
+      },
+      {
+        "id": "WXR-44",
+        "owner": "PASS",
+        "judge": "FAIL"
+      }
+    ]
+  },
+  "reasoning_effort": "low"
+}

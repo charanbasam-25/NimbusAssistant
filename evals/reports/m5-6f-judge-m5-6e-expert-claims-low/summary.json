@@ -1,0 +1,412 @@
+{
+  "model": "gpt-5.4-2026-03-05",
+  "answered": 195,
+  "judged": 184,
+  "invalid_verdicts": 11,
+  "total_claims": 1277,
+  "unsupported_claims": 53,
+  "claim_support_rate": 0.9584964761158966,
+  "answers_all_supported": 144,
+  "answers_with_unsupported": 40,
+  "by_split": {
+    "development": {
+      "answered": 101,
+      "judged": 96,
+      "invalid_verdicts": 5,
+      "total_claims": 667,
+      "unsupported_claims": 33,
+      "claim_support_rate": 0.9505247376311844,
+      "answers_all_supported": 71,
+      "answers_with_unsupported": 25
+    },
+    "test": {
+      "answered": 94,
+      "judged": 88,
+      "invalid_verdicts": 6,
+      "total_claims": 610,
+      "unsupported_claims": 20,
+      "claim_support_rate": 0.9672131147540983,
+      "answers_all_supported": 73,
+      "answers_with_unsupported": 15
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 362325,
+    "cached_prompt_tokens": 22912,
+    "completion_tokens": 154525,
+    "total_tokens": 516850,
+    "cost_usd": 3.1721355,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 0.25,
+      "output": 15.0
+    }
+  },
+  "invalid_cases": [
+    {
+      "id": "expert:108",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:109",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:112",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:113",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:121",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:125",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:135",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:170",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:195",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:198",
+      "error": "judge call failed"
+    },
+    {
+      "id": "expert:199",
+      "error": "judge call failed"
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "expert:10",
+      "claim": "What still needs verification is whether PayPal is actually available in your region, since the option appears only if PayPal is available there.",
+      "status": "unsupported",
+      "reason": "Passage 2 does say, 'If PayPal is available in your region and you choose to connect it,' which establishes regional availability as a prerequisite for connecting. However, the passage does not say that 'the option appears only if PayPal is available there,' nor does it frame regional availability as the remaining item that 'still needs verification' in this user's situation. That conclusion goes beyond what the cited text explicitly establishes."
+    },
+    {
+      "id": "expert:10",
+      "claim": "If this issue is specifically with Wix Hotels, the documented next step is to contact Customer Care for a manual fix.",
+      "status": "unsupported",
+      "reason": "Passage 4 says only, '[passage omitted]' This establishes that for the issue discussed in that passage, Customer Care can provide a manual fix. But the excerpt provided does not mention Wix Hotels or identify the issue as a Wix Hotels-specific problem, so the answer's conditional connection to Wix Hotels is not supported by the cited passage."
+    },
+    {
+      "id": "expert:101",
+      "claim": "If your Google Workspace email says it was “suspended by reseller,” this can mean either your email subscription expired or there is a payment issue [1].",
+      "status": "unsupported",
+      "reason": "Passage 1 says that if you see 'the below error message' while trying to access a Google Workspace business email purchased from Wix, then either the email subscription has expired or there is a payment issue. However, the passage text provided does not identify that error message as 'suspended by reseller.' Since the source does not connect that specific phrase to expiration or payment issues, the claim about what 'suspended by reseller' means is not established by passage 1."
+    },
+    {
+      "id": "expert:103",
+      "claim": "The documentation confirms possible causes of spam marking, rejection, or delay, but it does not confirm the exact cause for your specific clients without checking factors like sender address, content, recipient list quality, and whether messages are landing in spam or being rejected.",
+      "status": "unsupported",
+      "reason": "The cited passages do establish general possible causes: spam filtering by receiving providers, delivery delays from non-compliance or small-batch providers, DMARC-related rejection, recipient-consent and list-quality guidance, and content-related spam or decline risks. However, none of the passages state that determining the exact cause for a specific case requires checking the particular set of factors the answer lists, especially 'whether messages are landing in spam or being rejected' as a diagnostic requirement. This conclusion is a reasonable inference, but the specific 'without checking factors like...' formulation is not directly established by the cited text."
+    },
+    {
+      "id": "expert:104",
+      "claim": "Search engines can take time to recognize that old URLs changed or were removed, even after you update SEO, remove URLs, or submit a sitemap [1].",
+      "status": "unsupported",
+      "reason": "Passage 1 says search engines take time to recognize that a website or old URLs have changed or are no longer available, and that this can happen when you deleted a page/file or edited a page URL. It also separately says submitting a sitemap can help speed removal. However, it does not say this delay persists specifically after you 'update SEO,' nor does it tie 'remove URLs' or sitemap submission as the conditions under which the delay occurs. The old-URL delay is supported, but the added linkage to updating SEO and the listed actions is not established by passage 1."
+    },
+    {
+      "id": "expert:104",
+      "claim": "Submitting your sitemap to Google can help speed up indexing of the new site and removal of old site URLs from search results, but it does not guarantee immediate removal [1].",
+      "status": "unsupported",
+      "reason": "Passage 1 says that if old-site URLs are still appearing, you should submit your sitemap to Google and other search engines, and that this can help speed up both indexing of the new site and removal of old URLs. But passage 1 does not state that this action 'does not guarantee immediate removal.' The source establishes possible acceleration, not an explicit no-guarantee/immediacy limitation for sitemap submission."
+    },
+    {
+      "id": "expert:104",
+      "claim": "Updating SEO does not guarantee a particular Google outcome, such as immediate disappearance of old pages or top placement in results [4].",
+      "status": "unsupported",
+      "reason": "Passage 4 says following the SEO Setup Checklist can improve SEO so the site can be crawled and indexed, but it does not automatically guarantee first-page placement on Google for your keywords. It does not discuss old pages immediately disappearing from results. So the 'top placement' part is supported in substance, but the claim adds a different outcome—immediate disappearance of old pages—that passage 4 does not establish."
+    },
+    {
+      "id": "expert:104",
+      "claim": "If you changed page URLs, search engines treat the new URL as a new page, and the old page’s SEO rankings are lost unless you use redirects [5].",
+      "status": "unsupported",
+      "reason": "Passage 5 says that if you change your page URL, the new URL is treated as a new page, the old page will no longer work, and existing page SEO rankings will be lost. It then says you can choose automatic or manual redirects. However, it does not say that using redirects preserves the old page's SEO rankings or that rankings are lost 'unless' redirects are used. The source supports the new-page treatment and ranking loss, but not the conditional exception stated in the claim."
+    },
+    {
+      "id": "expert:11",
+      "claim": "Sign in to your Google Workspace admin account.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, after clicking Manage at Google, \"Sign in to your Google Workspace account,\" then lists email/password sign-in steps. It does not explicitly say \"admin account\" at this step, even though the surrounding procedure is for an admin resetting a user password. The source establishes signing into a Google Workspace account, not specifically naming it as the admin account here."
+    },
+    {
+      "id": "expert:115",
+      "claim": "The passage confirms showing/hiding the menu and renaming items, but it does not explicitly confirm adding more header menu titles beyond the existing page/section-based items [1].",
+      "status": "unsupported",
+      "reason": "Passage [1] does not only discuss showing/hiding and renaming. Before the renaming section, it lists item types such as \"None: Creates an unlinked item on your header,\" \"Page,\" \"Web Address,\" \"Document,\" \"Email,\" \"Phone,\" and \"PayPal Donations,\" followed by \"Type the title for your item. This title is displayed on your menu.\" That source text establishes creation of menu items on the header and assigning titles to them, not merely existing page/section-based items. Therefore the answer's statement that [1] does not explicitly confirm adding more header menu titles beyond existing page/section-based items is not faithful to what the cited passage actually says."
+    },
+    {
+      "id": "expert:119",
+      "claim": "Wix lists the available verification methods as the Wix app, SMS, phone call, an authenticator app, and email.",
+      "status": "unsupported",
+      "reason": "Passage 1 says you can verify using the Wix app, by SMS or phone call, an authenticator app, or by email. Passage 2 says you can enable methods using the Wix app, SMS, an authenticator app, or email. Passage 5 says if you don't receive an SMS, you can click 'Call me' to get the code by phone call instead. So the sources establish phone call as an alternative way to receive an SMS verification code, and passage 1 groups 'SMS or phone call' together, but they do not clearly establish 'phone call' as a separately listed available verification method in the same sense as the other methods. The answer's framing overstates that connection."
+    },
+    {
+      "id": "expert:12",
+      "claim": "So if the page itself is published, the remaining issue may be with how it is accessed or displayed in the menu rather than the page being unpublished.",
+      "status": "unsupported",
+      "reason": "Passage 3 only says pages cannot be hidden from the published site and lists workaround options; passage 5 explains how menu visibility works. Neither passage says that, once published, the 'remaining issue' is menu display or page access rather than publication state. That is an inference by the answer, not an explicit connection established by the cited text."
+    },
+    {
+      "id": "expert:122",
+      "claim": "Pausing the campaign does not make the original payment refundable.",
+      "status": "unsupported",
+      "reason": "The passage establishes two separate points: first, payments for ad credits made by monthly subscription or one-time payment 'are non-refundable'; second, when a campaign is paused, remaining ad credits stay in the account and may later be used. However, the source does not explicitly state that pausing a campaign has any effect or no effect on refund eligibility. The claim draws a connection between pausing and the non-refundability of the original payment that the passage does not expressly make."
+    },
+    {
+      "id": "expert:144",
+      "claim": "Wix sites built in the Wix Editor are not fully responsive by default.",
+      "status": "unsupported",
+      "reason": "Passage 2 says that 'Wix sites built in the Wix Editor are becoming more and more responsive' and describes some responsive full-width elements and some non-responsive elements. It does not state that Wix Editor sites are 'not fully responsive by default,' so that default-status conclusion is stronger and more categorical than the passage."
+    },
+    {
+      "id": "expert:145",
+      "claim": "If your gallery page includes a Wix Pro Gallery, that would explain why the paste option appears but the images do not transfer: that gallery type cannot be copied between sites.",
+      "status": "unsupported",
+      "reason": "Passage 2 says Wix Pro Gallery is one of the elements that cannot be copied. It does not say that a paste option will still appear for such a gallery, nor that the observed symptom will specifically be that 'images do not transfer.' The passage supports only the narrower point that Wix Pro Gallery cannot be copied, not the answer's explanation of the exact behavior described."
+    },
+    {
+      "id": "expert:145",
+      "claim": "The documentation does not confirm another way in the Wix Editor to transfer those gallery images as part of the copy/paste process.",
+      "status": "unsupported",
+      "reason": "Passage 2 explains the copy/paste workflow for elements and pages and says Wix Pro Gallery cannot be copied. It does not discuss any alternative transfer method for gallery images within the Wix Editor. Because the passage neither confirms nor denies another method, the answer's statement about what the documentation does not confirm is not established by the cited text alone."
+    },
+    {
+      "id": "expert:146",
+      "claim": "Wix says to clear Wix cookies from your browser only if you previously connected an Instagram account, including if you previously connected a personal account and are now connecting a business account [1][3][4].",
+      "status": "unsupported",
+      "reason": "Passage 1 says: \"If you previously connected an Instagram account, you may need to clear Wix cookies from your browser before connecting.\" Passage 3 says: \"If you previously connected an Instagram personal account to the Instagram Feed app, you may need to clear Wix cookies from your browser before connecting.\" Passage 4 says: \"If you previously connected an Instagram personal account, you may need to clear Wix cookies from your browser before connecting.\" These passages establish that clearing cookies may be needed after a prior Instagram connection, especially a prior personal-account connection. They do not say this is the only situation ('only if')."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Because you’re seeing it on multiple platforms and with other users, the passages confirm browser-specific cache is less likely to be the only cause.",
+      "status": "unsupported",
+      "reason": "Passage 2 says only that if the error occurs in one browser, clear that browser's cache. That establishes a troubleshooting step tied to a one-browser-only condition. The passages do not say that seeing the issue on multiple platforms or for other users makes browser cache less likely, nor do they compare likelihood across scenarios. The claim adds an inference not stated in the sources."
+    },
+    {
+      "id": "expert:149",
+      "claim": "The original remains separate.",
+      "status": "unsupported",
+      "reason": "Passage 5 says you can create a copy of an existing site as 'a backup version to experiment with' and notes that 'The duplicate copy does not include some business-related content.' This establishes that a duplicate site is a copy used for experimentation, but it does not explicitly state that the original remains separate or otherwise describe the ongoing relationship between the original and the duplicate in those terms. The claim may be a reasonable inference, but the cited text does not directly make that connection."
+    },
+    {
+      "id": "expert:151",
+      "claim": "If the 403 is appearing in Google Search Console, this can happen when a page is password-protected or member-only.",
+      "status": "unsupported",
+      "reason": "Passage 5 says, \"If you have password protected a page on your site, or set a page as member-only, Google will get a 403 response (forbidden) and log it under Crawl Errors.\" This supports the password-protected/member-only cause, but it does not explicitly say \"Google Search Console.\" The answer adds that specific product/context, which is not stated in the cited passage."
+    },
+    {
+      "id": "expert:166",
+      "claim": "Step 1: Build and finish your site.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, 'After taking the time to build your site and adding the essential elements, it’s time to publish' and 'Once you’re happy, go ahead and click that Publish button.' This establishes that building the site happens before publishing, but it does not present 'Build and finish your site' as a stated step in the cited instructions. The claim turns background context into an explicit procedural step not directly given in the source."
+    },
+    {
+      "id": "expert:171",
+      "claim": "If the Wix Editor still won’t open in Chrome even in incognito mode, Wix says that when the issue persists in incognito/private mode, you should contact Wix Customer Care.",
+      "status": "unsupported",
+      "reason": "Passage 1 says that if issues with your live site continue in incognito/private mode, you should contact Wix Customer Care. Passage 4 says that for an editor that is not loading, you should first go through the Wix Technical Assistant, and if you are still unable to open your editor, then contact Wix Customer Care. The answer applies the incognito-persistence rule from passage 1 to the Wix Editor specifically, but passage 1 is about live-site issues, not editor-opening issues."
+    },
+    {
+      "id": "expert:175",
+      "claim": "Your stated setup—over 100 selections with 3 options each—fits within Wix’s documented limits of up to 6 product options per product, 100 option choices per option, and 1000 total variants per product.",
+      "status": "unsupported",
+      "reason": "Passages 1 and 3 do establish the limits: up to 6 product options per product, up to 100 option choices per product option, and 1000 total variants. But they do not map the user’s phrase “over 100 selections with 3 options each” to those limits, and the answer does not establish whether “selections” means option choices within one option, total choices across options, or resulting variants. Because the connection between the user’s setup and those specific limits is not shown by the cited text, the conclusion that it 'fits' is not supported by the passages alone."
+    },
+    {
+      "id": "expert:175",
+      "claim": "If any inventory update involves orders of 300 items or more, those need to be updated manually.",
+      "status": "unsupported",
+      "reason": "Passage 4 says, 'Inventory for orders of 300 items or more need to be updated manually.' The source ties the manual-update rule to inventory for orders of 300+ items. The answer broadens this into 'any inventory update' involving such orders, which is a different condition and could include updates not described by the passage. The cited text does not establish that every inventory update involving those orders must be manual in the broad sense claimed."
+    },
+    {
+      "id": "expert:178",
+      "claim": "Different mobile devices/browsers rendering content differently can cause elements to expand, overlap, shift, or appear in the wrong place.",
+      "status": "unsupported",
+      "reason": "Passage 1 says different rendering engines can make text elements \"expand, overlap or become misaligned\" on certain mobile screens. Passage 5 separately says elements from desktop may be placed differently on mobile because of Wix's mobile optimization. The cited sources do not tie device/browser rendering differences to all of \"shift\" or \"appear in the wrong place,\" and passage 1 discusses text elements rather than all elements generally."
+    },
+    {
+      "id": "expert:180",
+      "claim": "To prevent a CMS collection item from appearing on your live site before it’s complete in the Wix Editor, set that item’s Status to Hidden in the collection.",
+      "status": "unsupported",
+      "reason": "The passage explicitly says that items with status set to Hidden 'do not appear in preview mode or in the editor.' It also says visibility changes 'take effect immediately on your live site' and you do not need to publish the site for visibility changes to go live. However, the passage does not directly state that setting an individual item's status to Hidden prevents it from appearing on the live site; the live-site statement is made generally about visibility changes, and the Hidden status is only explicitly tied to preview mode and the editor."
+    },
+    {
+      "id": "expert:196",
+      "claim": "The retrieved documentation does not specify a special permission set for integrating the Beam payment method.",
+      "status": "unsupported",
+      "reason": "Passages 1, 4, and 5 discuss general payment setup, provider availability by location, and Wix Studio billing/payment-method permissions for premium subscriptions. None of them mention Beam at all, and none directly address permissions required to integrate a specific payment method called Beam. Because the cited sources never connect Beam integration to any permission set, the claim about what the documentation does or does not specify for Beam is not established by these passages."
+    },
+    {
+      "id": "expert:196",
+      "claim": "The exact site role or permissions a developer needs to integrate Beam specifically still needs verification.",
+      "status": "unsupported",
+      "reason": "The passages do not discuss Beam, a developer role for Beam integration, or any exact site role required for integrating a specific payment provider. While the absence of Beam-specific guidance may motivate further verification, the cited text itself does not establish this Beam-specific uncertainty as a documented conclusion."
+    },
+    {
+      "id": "expert:196",
+      "claim": "Beam availability may depend on your region/site [1][4].",
+      "status": "unsupported",
+      "reason": "Passage 1 says Wix offers different payment methods and providers depending on location, and passage 4 says Wix automatically connects you to the most suitable provider available in your region. However, neither passage mentions Beam or ties Beam specifically to regional or site availability. The sources only establish a general rule about provider availability, not Beam's availability."
+    },
+    {
+      "id": "expert:196",
+      "claim": "Beam may require access beyond the standard Accept Payments area [1][4].",
+      "status": "unsupported",
+      "reason": "Passages 1 and 4 establish that accepting payments is set up through the site's Accept Payments page and that available providers depend on region. They do not say that any specific provider, including Beam, requires additional access beyond that area. The claim introduces a Beam-specific access requirement that the cited sources never make."
+    },
+    {
+      "id": "expert:24",
+      "claim": "Yes, more information is required for Wix payment verification status for an individual account.",
+      "status": "unsupported",
+      "reason": "The cited passages establish that Wix may request further information during verification, and that account status can depend on whether relevant information is filled in and whether verification is required. However, they do not establish that more information is definitively required for the user's specific current verification status. The source supports possibility or conditional requirement, not a certain 'Yes' about this particular account situation."
+    },
+    {
+      "id": "expert:26",
+      "claim": "If you can’t find the subscription under your account, one possible reason is that the plan is assigned to a different site, since plans can be assigned to one site at a time.",
+      "status": "unsupported",
+      "reason": "Passage 4 says that if you are asked to upgrade again after already purchasing a plan, one possible reason is, \"You have more than one site: Plans can be assigned to one site at a time.\" That source explains why another site in the account may not have premium features; it does not specifically say that a missing subscription under the account means the plan is assigned to a different site. The answer makes a stronger connection than the passage explicitly establishes."
+    },
+    {
+      "id": "expert:30",
+      "claim": "You do not necessarily need to switch your business type just to “use an EIN.”",
+      "status": "unsupported",
+      "reason": "Passage 2 says that an EIN is required only in the United States and that, when completing Wix Payments setup as a Partnership / LLC / Corporation / NGO, Wix asks for the company's EIN and an EIN confirmation notice. It does not address whether a sole proprietor can 'use an EIN' without switching business type, nor does it say switching is unnecessary. The answer's broader conclusion is therefore not established by the cited text."
+    },
+    {
+      "id": "expert:30",
+      "claim": "In the United States an EIN is required only there for those business-type setups.",
+      "status": "unsupported",
+      "reason": "Passage 2 says, 'An EIN is required only in the United States,' and then says that during setup as a Partnership / LLC / Corporation / NGO Wix asks for the EIN. This establishes a U.S.-only requirement and a request during those business-account setups, but it does not explicitly state that the EIN is required only for those business-type setups, as opposed to other possible U.S. contexts. The answer combines two separate statements into a narrower rule not directly stated."
+    },
+    {
+      "id": "expert:33",
+      "claim": "For email, there isn't enough information in the retrieved documentation.",
+      "status": "unsupported",
+      "reason": "The passages discuss site/page og:image behavior for social networks and name specific platforms such as Facebook, Twitter, LinkedIn, Instagram, WhatsApp, and iMessage. They do not discuss email link previews or explicitly say the documentation lacks enough information about email. So the passages do not themselves establish this conclusion."
+    },
+    {
+      "id": "expert:36",
+      "claim": "This is only relevant if you sell products.",
+      "status": "unsupported",
+      "reason": "Passage 4 says, \"Do I need to set up shipping if I only sell digital products? No. If all of your products are digital, there's no need for you to set up shipping,\" and Passage 1 says the feature applies \"when they buy one of your products.\" These passages establish that the feature concerns product purchases, but they do not state the broader rule that it is only relevant if you sell products. That exact limitation is not made in the cited text."
+    },
+    {
+      "id": "expert:46",
+      "claim": "You cannot choose which site pages are protected; it applies site-wide.",
+      "status": "unsupported",
+      "reason": "Passages 2 and 5 establish only that \"it is not possible to choose which site pages are protected with the Right Click Protect app.\" That supports the inability to select specific pages, but the cited text does not explicitly state the app therefore applies site-wide. The answer adds that extra conclusion without direct support in the passages."
+    },
+    {
+      "id": "expert:5",
+      "claim": "You can add discounts to service prices for customers who pay for a plan by creating coupons for the plan itself, depending on what kind of discount you want.",
+      "status": "unsupported",
+      "reason": "Passage 3 says you can create discount coupons clients can use on membership plans and packages, and that these coupons cover the plans themselves, not setup fees. It does not say those coupons discount the underlying service prices. Because the source ties coupons to the price of the pricing plan purchase itself rather than to service prices, this broader claim about adding discounts to service prices via plan coupons is not established."
+    },
+    {
+      "id": "expert:55",
+      "claim": "The passages only confirm that traffic reports can be viewed and analyzed over time.",
+      "status": "unsupported",
+      "reason": "Passage 3 does confirm that traffic reports can be viewed and that users can \"Analyze your site traffic over time or during a specific time of the day.\" But it also establishes more than that: users can see locations, devices, pages, entry pages, and time-of-day activity. Because the claim says the passages \"only confirm\" viewing and over-time analysis, it is too narrow compared with what the passage actually states."
+    },
+    {
+      "id": "expert:6",
+      "claim": "If the steps did not work, one likely issue is that you may have been reordering fields rather than items.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, \"Reorder fields: Click and drag the Reorder icons next to the fields to change their order.\" This establishes that there is a separate field-reordering action. However, the passage does not say that a failed attempt to reorder items is likely caused by confusing field reordering with item reordering, so the diagnostic inference \"one likely issue\" is not established by the cited text."
+    },
+    {
+      "id": "expert:61",
+      "claim": "For ADI, the steps are: Site Manager → Unpublish → confirm Unpublish.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, 'To unpublish your site: Access your Site Manager. Click Unpublish. Click Unpublish to confirm.' That establishes a Site Manager workflow, but the provided passage does not state that this workflow is specifically for ADI. The answer adds the product label 'ADI,' which the cited text does not connect to these steps."
+    },
+    {
+      "id": "expert:67",
+      "claim": "If the error is about currency/region, one thing to check is whether your Wix site currency matches the currency in your Wix Payments account.",
+      "status": "unsupported",
+      "reason": "Passages [2], [3], and [5] establish a matching requirement between the site currency and the currency in a payment provider account. They do not specifically say that the provider account in question is a Wix Payments account, nor do they connect this check to a 'region' error. Passage [1] discusses Wix Payments account currency, but it does not state that site currency must match Wix Payments specifically. The answer combines separate points into a Wix-Payments-specific troubleshooting step not directly stated in the cited text."
+    },
+    {
+      "id": "expert:67",
+      "claim": "There is a known issue where payment forms fail to proceed to checkout.",
+      "status": "unsupported",
+      "reason": "Passage [4] says only, \"We're aware of the issue and are currently gathering more information regarding this matter,\" then gives a currency-toggle workaround. It does not identify the issue as payment forms failing to proceed to checkout. The answer assigns a specific problem description that is not stated in the cited passage."
+    },
+    {
+      "id": "expert:72",
+      "claim": "For information on receiving payouts and managing the PayPal account itself, Wix directs you to contact PayPal [2].",
+      "status": "unsupported",
+      "reason": "Passage 2 says under 'Managing your account': 'For information on receiving payouts, refunding customers and more, contact PayPal.' This establishes that PayPal handles questions about receiving payouts and related account-management topics such as refunds. However, the passage does not specifically say 'managing the PayPal account itself' in the broad sense asserted by the answer. That phrasing goes beyond what the source explicitly states."
+    },
+    {
+      "id": "expert:72",
+      "claim": "To verify which account a specific payment actually went to, you would still need to check the payment details in Wix and/or the relevant PayPal account directly [2][3].",
+      "status": "unsupported",
+      "reason": "Passage 3 says you can click a PayPal payment in the Payments page to view more details, but it only explicitly ties those details to understanding a pending status. Passage 2 says to contact PayPal for information on receiving payouts, refunding customers, and more. Neither passage states that checking payment details in Wix or checking the relevant PayPal account directly will verify which specific account received a payment. The answer presents this as a recommended verification method without direct support from the cited text."
+    },
+    {
+      "id": "expert:74",
+      "claim": "For a Wix slideshow in the editor, the arrows used to move between slides appear after you click the slideshow.",
+      "status": "unsupported",
+      "reason": "Passage [1] says that to change a slideshow background, you first click the slideshow in the editor, then click the arrows next to the slide number to navigate to a slide. This establishes that such arrows are used within the background-changing workflow, but it does not say they newly appear only after clicking the slideshow. Passage [4] discusses navigation arrows for visitors and says they can be shown or hidden from Layouts. Neither passage states that the slide-navigation arrows 'appear after you click the slideshow' in the sense claimed."
+    },
+    {
+      "id": "expert:75",
+      "claim": "The answer’s refund flow applies to a recurring payment made through Wix Payments in general.",
+      "status": "unsupported",
+      "reason": "Passage 5 ties the Wix Payments dashboard refund flow to 'canceled pricing plans purchased with Wix Payments' and earlier discusses recurring payments in the context of subscriptions and plan cancellation. Passage 3 gives a general flow for supported payment providers. But neither passage expressly establishes that every recurring payment made through Wix Payments in general—not just canceled pricing plans/subscriptions—follows this exact Wix-specific recurring-payment framing. The answer broadens the subject beyond the source's explicit recurring-plan context."
+    },
+    {
+      "id": "expert:77",
+      "claim": "If you mean changing the wording/text of the terms & conditions checkbox or other checkout text, that is currently not possible for Wix Stores checkout pages [5].",
+      "status": "unsupported",
+      "reason": "Passage 5 says, 'Currently, it is not possible to edit the text that appears on the Checkout Page,' and gives examples such as the 'Continue Browsing' link, section titles, and field titles. It establishes a general inability to edit checkout page text for Wix Stores-related checkout pages. However, it does not specifically mention the text of a terms & conditions or policy checkbox. Since the answer applies the passage to the checkbox wording specifically, that connection is not stated in the source."
+    },
+    {
+      "id": "expert:82",
+      "claim": "That would still need separate verification.",
+      "status": "unsupported",
+      "reason": "Passages 1-3 establish the Canada Wix Payments fees, Apple Pay fee handling, and that PayPal can be connected through another provider. They do not say that PayPal fees \"would still need separate verification.\" That is a reasonable inference about next steps, but it is not stated in the cited passages themselves."
+    },
+    {
+      "id": "expert:85",
+      "claim": "For a Premium Light account, the retrieved docs confirm a 14-day money-back guarantee only for a new Premium or Studio site plan purchased within the last 14 days.",
+      "status": "unsupported",
+      "reason": "Passage 1 says Wix offers a 14-day money-back guarantee for \"new Premium or Studio site plans\" and that a site plan purchased within the last 14 days is eligible for a full refund. However, the passage does not mention \"Premium Light\" or connect that specific account/plan name to the category of a Premium site plan. The general rule about new Premium or Studio site plans is supported, but applying it specifically to a Premium Light account is not established by the cited text."
+    },
+    {
+      "id": "expert:85",
+      "claim": "If your Premium Light account is a new Premium site plan and you are within 14 days of purchase, the source confirms you’re eligible for a full refund.",
+      "status": "unsupported",
+      "reason": "Passage 1 says a \"new Premium or Studio site plan\" purchased within the last 14 days is eligible for a full refund. That supports eligibility for qualifying new Premium site plans within 14 days. But the passage never states that a \"Premium Light account\" is a Premium site plan or otherwise ties that specific product name to the rule. The conditional framing helps, yet the answer still presents the source as confirming eligibility for Premium Light specifically, which the cited text does not do."
+    },
+    {
+      "id": "expert:97",
+      "claim": "The source confirms mobile customers use the Cart page rather than the Mini Cart or mobile success pop-up in those cases [2][3].",
+      "status": "unsupported",
+      "reason": "Passage 2 does establish one specific case: when the success pop-up would otherwise appear, it does not appear on mobile and mobile customers are directed to the Cart page. Passage 3, however, only says \"The Mini Cart does not appear in the mobile view.\" It does not say that mobile customers are therefore taken to or use the Cart page instead of the Mini Cart. So the claim is supported for the success-pop-up case but not for the Mini Cart case as stated."
+    },
+    {
+      "id": "expert:99",
+      "claim": "If this is a Wix Booking email confirmation issue, Wix documents a workaround: edit the automation, make no changes, and save it; then the automated email should work as expected.",
+      "status": "unsupported",
+      "reason": "Passage [5] says only: 'Workaround: Edit the automation (no changes needed) and save. The automated email should then work as expected.' The passage does establish the workaround itself, but it does not say this workaround is specifically for a 'Wix Booking email confirmation issue.' Because the answer assigns the workaround to a more specific subject and problem type not stated in the cited passage, that connection is unsupported by [5]."
+    }
+  ],
+  "reasoning_effort": "low"
+}

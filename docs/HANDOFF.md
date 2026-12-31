@@ -7,8 +7,8 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-M5.6 policy dev v1.3 passed 117/117. c2 won the answer experiment with 58% any gold cited, 4.749 s p95 and 0/96 unsupported answers. [Results](../evals/reports/m5-6d.md)
-Next, repeat the failed checks once with router a1, GPT-5.4 answers and prompt v1. Record their second use.
+Both GPT-5.4 claim audits failed the owner agreement gate. The low-effort run lacked 11 verdicts after the API credit balance ran out. [Results](../evals/reports/m5-6f-judge.md)
+Next, review the disagreements with the owner before the January 14 judge retirement.
 
 ## Done in v2
 

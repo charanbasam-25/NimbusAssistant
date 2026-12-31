@@ -1354,3 +1354,8 @@ review in the report. No labels were changed.
 Every model in use shuts down on 2027-01-14. ChatLLM now supports gpt-5 models (max_completion_tokens, reasoning_effort, reasoning-token usage), with separate router model and effort settings. Holdout v3 was locked first for later retrieval work. [Plan](../evals/reports/m5-6-plan.md)
 The first check on gpt-5.4-mini failed 4 of 7 gates. Dev-only fixes followed: router effort low (router dev 96.6%), an other-user ticket rule (policy dev 117/117, check-v1 23/24) and answers on gpt-5.4 (dev 58% gold cited, 0/96 unsupported). A softer answer prompt v2 was added but stays off. [Router](../evals/reports/m5-6b-router.md) · [Policy and answers](../evals/reports/m5-6c.md) · [Answer prompt](../evals/reports/m5-6d.md)
 The final check, the second use of the test sets, passed 5 of 7 gates and missed holdout by two cases and tickets by one. The owner accepted the settings and documented both gaps. [Final check](../evals/reports/m5-6e-report.md)
+
+### 2026-12-31 — M5.6 claim judge migration
+
+- Added a judge allowlist and replay of saved answers. The suite passed 946 tests.
+- Both GPT-5.4 settings failed the owner gate. The low-effort audit stopped 11 verdicts short when credits ran out. [Results](../evals/reports/m5-6f-judge.md)

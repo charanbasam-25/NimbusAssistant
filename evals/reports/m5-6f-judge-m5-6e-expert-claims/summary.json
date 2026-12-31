@@ -1,0 +1,253 @@
+{
+  "model": "gpt-5.4-2026-03-05",
+  "answered": 195,
+  "judged": 195,
+  "invalid_verdicts": 0,
+  "total_claims": 1264,
+  "unsupported_claims": 34,
+  "claim_support_rate": 0.9731012658227848,
+  "answers_all_supported": 166,
+  "answers_with_unsupported": 29,
+  "by_split": {
+    "development": {
+      "answered": 101,
+      "judged": 101,
+      "invalid_verdicts": 0,
+      "total_claims": 650,
+      "unsupported_claims": 21,
+      "claim_support_rate": 0.9676923076923077,
+      "answers_all_supported": 83,
+      "answers_with_unsupported": 18
+    },
+    "test": {
+      "answered": 94,
+      "judged": 94,
+      "invalid_verdicts": 0,
+      "total_claims": 614,
+      "unsupported_claims": 13,
+      "claim_support_rate": 0.9788273615635179,
+      "answers_all_supported": 83,
+      "answers_with_unsupported": 11
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 350575,
+    "cached_prompt_tokens": 11392,
+    "completion_tokens": 127213,
+    "total_tokens": 477788,
+    "cost_usd": 2.7590005,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 0.25,
+      "output": 15.0
+    }
+  },
+  "invalid_cases": [],
+  "unsupported": [
+    {
+      "id": "expert:10",
+      "claim": "What still needs verification is whether PayPal is actually available in your region, since the option appears only if PayPal is available there [2].",
+      "status": "unsupported",
+      "reason": "Passage 2 does establish that regional availability is a condition for connecting PayPal: \"If PayPal is available in your region and you choose to connect it...\" However, it does not say that the connect option appears only if PayPal is available in that region, nor does it explicitly frame missing availability of the option as something that still needs verification in this scenario. The answer adds a specific connection between the absent option and regional availability that the passage does not state."
+    },
+    {
+      "id": "expert:10",
+      "claim": "If this issue is specifically with Wix Hotels, the documented next step is to contact Customer Care for a manual fix [4].",
+      "status": "unsupported",
+      "reason": "Passage 4 says only, \"[passage omitted]\" It does support contacting Customer Care for a manual fix for whatever issue that passage is referring to. But the cited text does not mention Wix Hotels, so the answer's condition \"if this issue is specifically with Wix Hotels\" is not established by the passage."
+    },
+    {
+      "id": "expert:102",
+      "claim": "If I want to receive manual payments, do I have to buy a plan? Yes.",
+      "status": "unsupported",
+      "reason": "Passage 3 says two separate things: manual payments are one available payment method, and \"To accept payments in your store, you need to upgrade to a plan that allows you to accept payments.\" However, it does not specifically connect manual payments, as opposed to other payment methods, to the user's stated condition of \"do not have a premium plan,\" nor does it explicitly say that wanting manual payments specifically means you must buy a plan. The answer's yes may be a reasonable inference from the general rule, but the cited passage does not make that manual-payment-specific connection explicit."
+    },
+    {
+      "id": "expert:104",
+      "claim": "Updating SEO does not guarantee a particular Google outcome, such as immediate disappearance of old pages or top placement in results [4].",
+      "status": "unsupported",
+      "reason": "Passage 4 says the SEO Setup Checklist can help improve SEO so a site can be crawled and indexed, but it does not automatically guarantee that the website will show up on the first page of Google for keywords. It establishes limits on ranking outcomes, not on removal or immediate disappearance of old pages. The claim is supported only for the 'top placement in results' part, but the added assertion about immediate disappearance of old pages is not made in passage 4."
+    },
+    {
+      "id": "expert:11",
+      "claim": "Sign in to your Google Workspace admin account.",
+      "status": "unsupported",
+      "reason": "Passage 1 says to sign in to your Google Workspace account, then lists entering email, clicking Next, entering the password, and clicking Sign In. It does not specifically say 'admin account' at this step, even though the overall procedure is for an admin resetting a user's password. Because the cited text names only 'Google Workspace account' here, the stronger phrasing 'admin account' is not explicitly established by the passage."
+    },
+    {
+      "id": "expert:113",
+      "claim": "Prices and invoices may include VAT depending on your billing country.",
+      "status": "unsupported",
+      "reason": "The sources distinguish between prices and invoices. Passage 3 says 'Prices do not include VAT, which is determined based on your billing country.' Passages 1 and 3 say 'Invoices may include VAT, which is determined based on your billing country.' So the source supports that invoices may include VAT depending on billing country, but it does not support that prices may include VAT; in fact, it says prices do not include VAT."
+    },
+    {
+      "id": "expert:115",
+      "claim": "The passage confirms showing/hiding the menu and renaming items, but it does not explicitly confirm adding more header menu titles beyond the existing page/section-based items [1].",
+      "status": "unsupported",
+      "reason": "Passage 1 does confirm showing/hiding the menu and renaming items. However, it also says 'None: Creates an unlinked item on your header,' followed by 'Type the title for your item. This title is displayed on your menu,' and lists other item/link types such as Page, Web Address, Document, Email, Phone, and PayPal Donations. So the source does contain text about creating header/menu items beyond merely existing page or section names. Because the claim says passage 1 does not explicitly confirm adding more header menu titles beyond existing page/section-based items, it conflicts with source text that does describe creating such items."
+    },
+    {
+      "id": "expert:12",
+      "claim": "So if the page itself is published, the remaining issue may be with how it is accessed or displayed in the menu rather than the page being unpublished.",
+      "status": "unsupported",
+      "reason": "Passage 3 establishes only that pages cannot be hidden from the published site and lists workarounds such as hiding from the menu, password protection, or preventing indexing. Passage 5 establishes how menu visibility works and how to troubleshoot a missing menu. Neither passage states that, once a page is published, the remaining issue is therefore likely access or menu display rather than unpublished status. That conclusion is an inference beyond what the cited passages explicitly establish."
+    },
+    {
+      "id": "expert:132",
+      "claim": "The documentation says duplicated/new sites do not automatically copy content back across, and site-specific features are not transferred automatically [3].",
+      "status": "unsupported",
+      "reason": "Passage 3 says, in the context of creating a new site, \"Your content is not automatically copied across to new sites\" and \"Site-specific features such as Apps, SEO Settings and Marketing Integrations are not transferred.\" This establishes one-way non-automatic copying to new sites and non-transfer of site-specific features. It does not say anything about copying content back from a duplicate to an original site, so the answer's \"back across\" framing is not established by the cited passage."
+    },
+    {
+      "id": "expert:146",
+      "claim": "Wix says to clear Wix cookies from your browser only if you previously connected an Instagram account, including if you previously connected a personal account and are now connecting a business account [1][3][4].",
+      "status": "unsupported",
+      "reason": "Passage 1 says, \"If you previously connected an Instagram account, you may need to clear Wix cookies from your browser before connecting.\" Passage 3 says, \"If you previously connected an Instagram personal account to the Instagram Feed app, you may need to clear Wix cookies from your browser before connecting.\" Passage 4 says, \"If you previously connected an Instagram personal account, you may need to clear Wix cookies from your browser before connecting.\" These passages establish a possible need to clear cookies when there was a previous Instagram connection, especially a prior personal-account connection. They do not say this is the only circumstance ('only if'), so the exclusivity in the claim is not established."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Because you’re seeing it on multiple platforms and with other users, the passages confirm browser-specific cache is less likely to be the only cause; however, the documented causes that still need verification are whether the site is published, the URL is correct, the domain is properly connected, and whether the store page still exists or its URL changed [2].",
+      "status": "unsupported",
+      "reason": "Passage 2 says only that if the error occurs in one browser, clear that browser's cache. That establishes a condition for when browser-specific cache may be relevant. It does not say that seeing the issue on multiple platforms or with other users makes cache less likely, nor does it discuss multiple users/platforms at all. The latter part of the claim about causes to verify is grounded in passage 2's listed causes, but the comparative inference about cache likelihood is not established by the cited text."
+    },
+    {
+      "id": "expert:149",
+      "claim": "If your “copy version” is a duplicated site, Wix confirms duplicates are meant as backup versions to experiment with, and the original remains separate.",
+      "status": "unsupported",
+      "reason": "Passage 5 says you can create a copy of an existing site so you have a backup version to experiment with, and notes that the duplicate copy omits some business-related content. That establishes the purpose of a duplicate as a backup/experimental copy. However, the passage does not explicitly state that the original remains separate. While that may be implied by creating a copy, the cited text does not directly make the asserted connection about separateness, so this part of the claim is not fully established by the passage alone."
+    },
+    {
+      "id": "expert:175",
+      "claim": "Your stated setup—over 100 selections with 3 options each—fits within Wix’s documented limits of up to 6 product options per product, 100 option choices per option, and 1000 total variants per product [1][3].",
+      "status": "unsupported",
+      "reason": "Passages 1 and 3 do establish the limits: up to 6 product options per product, 100 option choices per product option, and in passage 1, 1000 total variants. But the claim goes further and says the user’s stated setup fits within those limits. The passages do not map the user’s phrase “over 100 selections with 3 options each” to Wix’s defined concepts closely enough to confirm that it fits. In particular, if “over 100 selections” refers to more than 100 choices within one option, that would exceed the stated 100-choice limit. The source gives limits, but does not establish that this exact setup complies."
+    },
+    {
+      "id": "expert:180",
+      "claim": "To prevent a CMS collection item from appearing on your live site before it’s complete in the Wix Editor, set that item’s Status to Hidden in the collection.",
+      "status": "unsupported",
+      "reason": "The passage says items with the status set to Hidden do not appear in preview mode or in the editor, and it separately says visibility changes take effect immediately on the live site without needing to publish. However, it does not explicitly state in this excerpt that setting an individual item's status to Hidden prevents that item from appearing on the live site. The live-site statement is given generally about visibility changes, not specifically tied here to Hidden for an item."
+    },
+    {
+      "id": "expert:199",
+      "claim": "The documentation only explicitly says there is a blank canvas to start from scratch for Editor X / Studio Editor, not for the Wix Editor.",
+      "status": "unsupported",
+      "reason": "Passage 1 explicitly says Editor X and Studio Editor have \"a blank canvas\" to start from scratch, and passage 5 says the Studio Editor has a blank canvas. However, passage 1's FAQ also says, \"Absolutely! From the template pages you can choose a blank template that gives you the utmost freedom to build your site exactly how you want,\" without limiting that statement to Editor X or Studio Editor. Because the cited passages do mention a blank template in broader template-page terms, the answer's stronger claim that the documentation only explicitly says this for Editor X / Studio Editor and not for Wix Editor is not established by the cited text."
+    },
+    {
+      "id": "expert:199",
+      "claim": "If you specifically want to start from scratch in the Wix Editor, the source confirms you can customize templates extensively, but it does not confirm a blank-start option for the Wix Editor.",
+      "status": "unsupported",
+      "reason": "Passages 1 and 5 do establish that Wix Editor templates are extensively customizable. But passage 1 also says in the FAQ, \"From the template pages you can choose a blank template,\" which is a start-from-scratch option stated in general template-page terms. The cited sources do not clearly tie that blank-template statement exclusively away from the Wix Editor, so the answer's claim that the source does not confirm any blank-start option for the Wix Editor is not supported by the passages."
+    },
+    {
+      "id": "expert:20",
+      "claim": "If needed on the Wix app, tap Add Funds & Complete Refund, enter the amount to add, continue, and enter your payment details.",
+      "status": "unsupported",
+      "reason": "The passage does describe the app top-up flow: \"Click Add Funds & Complete Refund to add funds to your account. Enter the amount of funds to be added and tap Continue. Enter your payment details and tap Add Funds.\" However, it does not say to \"tap Add Funds & Complete Refund\" on the app; it says \"Click Add Funds & Complete Refund.\" The source supports entering the amount, continuing, and entering payment details, but not the specific UI verb \"tap\" for that control."
+    },
+    {
+      "id": "expert:30",
+      "claim": "You do not necessarily need to switch your business type just to “use an EIN.”",
+      "status": "unsupported",
+      "reason": "Passage 2 says that when completing Wix Payments account setup as a Partnership / LLC / Corporation / NGO, Wix Payments asks for the company's EIN, and that an EIN is required only in the United States. It does not say whether a sole proprietor can or cannot use an EIN without switching business type, nor does it address whether switching business type is necessary 'just to use an EIN.' The claim draws a broader conclusion than the cited text establishes."
+    },
+    {
+      "id": "expert:30",
+      "claim": "In the United States an EIN is required only there for those business-type setups.",
+      "status": "unsupported",
+      "reason": "Passage 2 says 'An EIN is required only in the United States' and then separately says that during setup as a Partnership / LLC / Corporation / NGO, Wix Payments asks for the EIN. What the source establishes is a geographic limitation on EIN requirement and that those business account setups ask for an EIN. It does not explicitly state that the EIN is required only for those business-type setups, as opposed to merely being requested there, so the answer combines two points into a stronger conditional than the passage clearly makes."
+    },
+    {
+      "id": "expert:33",
+      "claim": "For email: I couldn't find enough information in the retrieved documentation.",
+      "status": "unsupported",
+      "reason": "The passages discuss og:image behavior for social networks and specific platforms, but they do not address email. However, this sentence is not a claim about what the source establishes; it is a statement about the answerer's search result. Because the cited passages neither state nor imply anything about whether enough information was found, this cannot be verified from the provided sources."
+    },
+    {
+      "id": "expert:36",
+      "claim": "This is only relevant if you sell products; in Wix Bookings, it applies if you sell products as well as services.",
+      "status": "unsupported",
+      "reason": "Passage 1 says the 'Shipping & delivery rates' option is relevant 'when they buy one of your products' and includes the note: 'This is only relevant if you sell products as well as services.' That note specifically ties the setting to sites that sell products alongside services. The source does not separately establish the broader claim 'This is only relevant if you sell products' as a general rule, nor does it mention Wix Bookings by name in the cited text. The second half about applying when selling products as well as services is supported by passage 1, but the full combined claim adds a broader condition and Wix Bookings framing not stated in the passages."
+    },
+    {
+      "id": "expert:46",
+      "claim": "You cannot choose which site pages are protected; it applies site-wide.",
+      "status": "unsupported",
+      "reason": "Passages 2 and 5 establish only that \"it is not possible to choose which site pages are protected with the Right Click Protect app.\" They do not explicitly state the consequence that it therefore \"applies site-wide.\" That may be a plausible inference, but the cited text does not directly make that connection."
+    },
+    {
+      "id": "expert:55",
+      "claim": "They only confirm that traffic reports can be viewed and analyzed over time [3].",
+      "status": "unsupported",
+      "reason": "Passage 3 does confirm that traffic reports can be viewed and that users can analyze traffic over time, but it establishes more than only that. It also says users can analyze traffic during a specific time of day and view reports by entry page, location, and device. Because the claim says the passages 'only confirm' viewing and analysis over time, it understates the broader functionality described in the source."
+    },
+    {
+      "id": "expert:6",
+      "claim": "One likely issue is that you may have been reordering fields rather than items.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, \"Reorder fields: Click and drag the Reorder icons next to the fields to change their order.\" This establishes that reorder icons can be used for fields, but it does not discuss the user's failed attempt, identify a likely cause, or say they may have been reordering fields instead of items. The answer adds a diagnostic inference not stated in the source."
+    },
+    {
+      "id": "expert:62",
+      "claim": "Wix only confirms you can view invoice information on the Wix Invoices dashboard.",
+      "status": "unsupported",
+      "reason": "Passage 1 says, \"Currently, you can view information about your invoices on your Wix Invoices dashboard,\" and then says a detailed log is not possible. What the source establishes is one available place to view invoice information in that article's context. It does not say Wix \"only confirms\" that dashboard location in an exclusive sense across all invoice-viewing contexts, especially since other passages describe viewing invoices in Orders and Billing History. The exclusivity in the claim is therefore not established by the cited passage."
+    },
+    {
+      "id": "expert:63",
+      "claim": "The Product Page supports button customization, and examples of Product Page customizations include changing button text [2].",
+      "status": "unsupported",
+      "reason": "Passage 2 says in the Settings tab you can 'customize the buttons' and describes enabling or disabling the Add to Cart button and choosing where the customer is directed. However, passage 2 does not say that button customization includes changing button text. The phrase 'button text' is established in passage 1 and elsewhere in passage 2 only as an example of a customization affecting all products, not as part of the described Settings-tab button controls. Because the claim attributes changing button text specifically to passage 2's support for button customization, that connection is not established by passage 2 alone."
+    },
+    {
+      "id": "expert:67",
+      "claim": "There is a known issue where payment forms fail to proceed to checkout, and Wix suggests a workaround: change the site currency to a different option, save, then switch it back and save again.",
+      "status": "unsupported",
+      "reason": "Passage 4 does establish a known issue and gives exactly that workaround: change currency, save, then switch back and save again. However, the passage excerpt provided does not say what the issue is about, and it does not state that \"payment forms fail to proceed to checkout.\" That specific characterization of the issue is not supported by the cited text."
+    },
+    {
+      "id": "expert:72",
+      "claim": "For information on receiving payouts and managing the PayPal account itself, Wix directs you to contact PayPal [2].",
+      "status": "unsupported",
+      "reason": "Passage 2 says: 'For information on receiving payouts, refunding customers and more, contact PayPal.' This establishes that Wix directs users to PayPal for receiving payouts and related account-management matters such as refunds. However, the passage does not broadly state 'managing the PayPal account itself' as such. That broader phrasing is not explicitly established by the cited text."
+    },
+    {
+      "id": "expert:72",
+      "claim": "To verify which account a specific payment actually went to, you would still need to check the payment details in Wix and/or the relevant PayPal account directly [2][3].",
+      "status": "unsupported",
+      "reason": "Passage 3 says you can click a PayPal payment in the Payments page to view more details, specifically in the context of learning the reason for a pending status. Passage 2 says to contact PayPal for information on receiving payouts, refunding customers, and more. Neither passage states that checking Wix payment details and/or the relevant PayPal account will verify which account a specific payment went to. That recommendation may be plausible, but it is not directly established by the cited passages."
+    },
+    {
+      "id": "expert:74",
+      "claim": "For a Wix slideshow in the editor, the arrows used to move between slides appear after you click the slideshow.",
+      "status": "unsupported",
+      "reason": "Passage 4 says navigation arrows are slideshow controls displayed on either side of the slideshow for site visitors, and that from Layouts you can choose to show or hide them after clicking the slideshow in the editor. Passage 1 separately says to click the arrows next to the slide number to navigate to a relevant slide while editing. The answer merges these into one statement about arrows appearing after clicking the slideshow, but the cited passages do not say the slide-navigation arrows in the editor appear upon selection; they describe either visitor navigation arrows that can be toggled on, or editor arrows next to the slide number used in the background-change workflow."
+    },
+    {
+      "id": "expert:77",
+      "claim": "If you mean changing the wording/text of the terms & conditions checkbox or other checkout text, that is currently not possible for Wix Stores checkout pages [5].",
+      "status": "unsupported",
+      "reason": "Passage 5 says, 'Currently, it is not possible to edit the text that appears on the Checkout Page,' and gives examples such as the 'Continue Browsing' link, section titles, and field titles. It establishes a general inability to edit checkout-page text for Wix Stores-related checkout pages. However, it does not specifically mention the wording/text of a terms & conditions or policy checkbox. The answer applies the passage to that specific checkbox text without source language making that connection explicit."
+    },
+    {
+      "id": "expert:85",
+      "claim": "For a Premium Light account, the retrieved docs confirm a 14-day money-back guarantee only for a new Premium or Studio site plan purchased within the last 14 days.",
+      "status": "unsupported",
+      "reason": "Passage 1 says Wix offers a 14-day money-back guarantee for new Premium or Studio site plans and that a site plan purchased within the last 14 days is eligible for a full refund. It does not mention 'Premium Light' or identify Premium Light as a Premium site plan. So the general rule about new Premium or Studio site plans is supported, but applying it specifically to a Premium Light account is not established by the cited text."
+    },
+    {
+      "id": "expert:85",
+      "claim": "If your Premium Light account is a new Premium site plan and you are within 14 days of purchase, the source confirms you’re eligible for a full refund.",
+      "status": "unsupported",
+      "reason": "Passage 1 confirms eligibility for a full refund for a new Premium or Studio site plan purchased within the last 14 days. However, it does not say that a 'Premium Light account' is a 'new Premium site plan' or otherwise connect Premium Light to that category. The conditional framing ('if your Premium Light account is a new Premium site plan') adds a prerequisite not established by the source for Premium Light specifically."
+    },
+    {
+      "id": "expert:99",
+      "claim": "If this is a Wix Booking email confirmation issue, Wix documents a workaround: edit the automation, make no changes, and save it; then the automated email should work as expected.",
+      "status": "unsupported",
+      "reason": "Passage 5 says only: 'Workaround: Edit the automation (no changes needed) and save. The automated email should then work as expected.' It establishes a workaround but does not say this workaround is specifically for a Wix Booking email confirmation issue. The answer adds that subject and context, which are not present in the cited passage, so this is unsupported."
+    }
+  ],
+  "reasoning_effort": "none"
+}
