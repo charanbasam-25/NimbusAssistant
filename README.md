@@ -19,7 +19,7 @@ Every number in this README comes from a pre-registered evaluation on a locked t
 
 | Cited answer | Ticket approval | Trace of one turn |
 |---|---|---|
-| ![Answer with numbered sources](review/ui-answer.png) | ![Approval card shown before any ticket is written](review/ui-approval.png) | ![Phoenix trace: router and speculative answer run in parallel](review/trace-ticket.png) |
+| ![Wix help-centre home with suggested questions and topics](review/ui-home.png) | ![Approval card shown before any ticket is written](review/ui-approval.png) | ![Phoenix trace: router and speculative answer run in parallel](review/trace-ticket.png) |
 
 ---
 
