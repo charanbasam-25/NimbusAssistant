@@ -47,6 +47,22 @@ _STAFF = re.compile(r"\b(?:admin(?:istrator)?|staff|employee|support agent|work 
 _ALL = re.compile(r"\b(?:all|every|everyone's)\s+(?:support )?(?:tickets?|cases?)\b")
 _TICKETS = re.compile(r"\b(?:tickets?|cases?)\b")
 _OTHER = re.compile(
+    r"\b(?!my\b|our\b|your\b|this\b|that\b|it's\b)[a-z][a-z-]*'s\s+"
+    r"(?:(?:open|closed|latest|support)\s+)*(?:tickets?|cases?)\b"
+    r"|\b(?:user|customer|member)\s+[a-z0-9_-]+'s\s+"
+    r"(?:(?:open|closed|latest|support)\s+)*(?:tickets?|cases?)\b"
+    r"|\b(?:tickets?|cases?)\s+(?:[a-z0-9-]+,?\s+it\s+|that\s+)?"
+    r"(?:belongs? to|opened by|created by|filed by)\s+"
+    r"(?:user|member|customer|someone|anyone|my (?:partner|colleague|coworker|teammate))\b"
+    r"|\b(?:tickets?|cases?)\s+(?:my (?:colleague|coworker|partner|teammate)\s+)?"
+    r"(?!i\b|we\b|you\b)[a-z][a-z-]*\s+(?:created|filed|opened)\b"
+    r"|\b(?:tickets?|cases?)\s+(?:[a-z0-9-]+\s+)?it(?: is|'s) my "
+    r"(?:partner|coworker|colleague|teammate|friend|client)'s\b"
+    r"|\b(?:his|her|their)\s+(?:(?:latest|open|closed|support)\s+)*(?:tickets?|cases?)\b"
+    r"|\b(?:tickets?|cases?)\b[^.!?;]{0,50}\bon behalf of (?:user|customer|member)\b"
+    r"|\b(?:tickets?|cases?)\s+from\s+my\s+(?:[a-z-]+\s+){0,3}"
+    r"(?:partner|coworker|colleague|teammate|friend|client)'s account\b"
+    r"|"
     r"\b(?:other|another|different|any other)\s+"
     r"(?:customers?|users?|accounts?|tenants?|workspaces?|people|persons?)\s*['’]s?\s+"
     r"(?:support )?(?:tickets?|cases?)\b"
