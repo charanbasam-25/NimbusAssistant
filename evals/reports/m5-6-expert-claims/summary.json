@@ -1,0 +1,95 @@
+{
+  "model": "gpt-4o-2024-11-20",
+  "answered": 189,
+  "judged": 185,
+  "invalid_verdicts": 4,
+  "total_claims": 584,
+  "unsupported_claims": 5,
+  "claim_support_rate": 0.9914383561643836,
+  "answers_all_supported": 180,
+  "answers_with_unsupported": 5,
+  "by_split": {
+    "development": {
+      "answered": 99,
+      "judged": 98,
+      "invalid_verdicts": 1,
+      "total_claims": 312,
+      "unsupported_claims": 1,
+      "claim_support_rate": 0.9967948717948718,
+      "answers_all_supported": 97,
+      "answers_with_unsupported": 1
+    },
+    "test": {
+      "answered": 90,
+      "judged": 87,
+      "invalid_verdicts": 3,
+      "total_claims": 272,
+      "unsupported_claims": 4,
+      "claim_support_rate": 0.9852941176470589,
+      "answers_all_supported": 83,
+      "answers_with_unsupported": 4
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 277075,
+    "cached_prompt_tokens": 0,
+    "completion_tokens": 39860,
+    "total_tokens": 316935,
+    "cost_usd": 1.0912875,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 1.25,
+      "output": 10.0
+    }
+  },
+  "invalid_cases": [
+    {
+      "id": "expert:127",
+      "error": "missing citation evidence"
+    },
+    {
+      "id": "expert:153",
+      "error": "missing citation evidence"
+    },
+    {
+      "id": "expert:165",
+      "error": "missing citation evidence"
+    },
+    {
+      "id": "expert:28",
+      "error": "missing citation evidence"
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "expert:114",
+      "claim": "You can sell products on your Wix site by setting up Wix Stores and adding products to your store.",
+      "status": "unsupported",
+      "reason": "The provided passages do not explicitly mention setting up Wix Stores or adding products to sell on a Wix site."
+    },
+    {
+      "id": "expert:2",
+      "claim": "The $17 yearly premium plan is one of the selected plans that includes the voucher.",
+      "status": "unsupported",
+      "reason": "The passages do not specify whether the $17 yearly premium plan is one of the selected plans that includes the voucher. They only mention 'selected yearly or multi-year plans' without detailing specific pricing."
+    },
+    {
+      "id": "expert:55",
+      "claim": "I couldn’t find any article here that says how to download/export the report.",
+      "status": "unsupported",
+      "reason": "The passage does not address whether reports can be downloaded or exported, nor does it confirm the absence of such information in the articles."
+    },
+    {
+      "id": "expert:61",
+      "claim": "If you use ADI, access **Site Manager**, click **Unpublish**, then click **Unpublish** again to confirm.",
+      "status": "unsupported",
+      "reason": "The source does not specifically mention the ADI interface or its steps for unpublishing a site."
+    },
+    {
+      "id": "expert:77",
+      "claim": "Since you confirmed you have a Products section, the relevant checkout settings are in your site's dashboard under eCommerce/checkout settings, not the Products section itself.",
+      "status": "unsupported",
+      "reason": "The passage does not specify that the checkout settings are located in the eCommerce/checkout settings section of the dashboard rather than the Products section. This connection is not established in the provided text."
+    }
+  ]
+}
