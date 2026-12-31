@@ -28,7 +28,10 @@ from nimbus_api.retrieval import top_k_documents
 from run_judge_calibration import RUBRIC_VERSION, judge
 from run_retrieval_v2 import ROOT, load_cases, score, wix_coverage
 
-ANSWER_MODEL = "gpt-4.1-mini-2025-04-14"
+ANSWER_MODELS = ("gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17")
+ANSWER_MODEL = os.getenv("LLM_MODEL", ANSWER_MODELS[0])
+if ANSWER_MODEL not in ANSWER_MODELS:
+    ANSWER_MODEL = ANSWER_MODELS[0]
 JUDGE_MODEL = "qwen2.5:7b"
 LOCAL_URL = "http://127.0.0.1:11434/v1"
 PERSONA = "R1"
@@ -298,7 +301,7 @@ def main():
         type=Path,
         help="Read the existing OPENAI_API_KEY from this file",
     )
-    parser.add_argument("--answer-model", default=ANSWER_MODEL)
+    parser.add_argument("--answer-model", choices=ANSWER_MODELS, default=ANSWER_MODEL)
     parser.add_argument("--judge-model", default=JUDGE_MODEL)
     parser.add_argument("--judge-port", choices=(11434, 11435), default=11434, type=int)
     parser.add_argument("--judge-workers", type=int, choices=range(1, 5), default=1)

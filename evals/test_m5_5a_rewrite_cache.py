@@ -32,12 +32,12 @@ def test_legacy_and_capped_keys(tmp_path, monkeypatch):
     path = tmp_path / "cache.jsonl"
     rows = [
         RewriteCache(path, model=model, max_tokens=cap).get("question", "hyde")
-        for model in (MODEL, NANO)
+        for model in (MODEL, NANO, "gpt-5.4-mini-2026-03-17")
         for cap in (96, 48)
     ]
     legacy = ["hyde.v1.md", digest(prompt("hyde")), MODEL, "question"]
     assert rows[0]["key"] == digest(json.dumps(legacy))
-    assert len({row["key"] for row in rows}) == 4
+    assert len({row["key"] for row in rows}) == 6
     assert all(row["finish_reason"] == "length" for row in rows)
 
 

@@ -4,6 +4,20 @@ import pytest
 from run_wix_answers_v2 import collect, public_case, summarize
 
 
+@pytest.mark.parametrize("model", ["gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17"])
+def test_pinned_answer_models_are_accepted(monkeypatch, capsys, model):
+    import sys
+
+    import run_wix_answers_v2 as replay
+
+    monkeypatch.setattr(
+        sys, "argv", ["runner", "--answer-model", model, "--profile", "direct-tuned", "--limit", "1"]
+    )
+    with pytest.raises(SystemExit):
+        replay.main()
+    assert "requires the full frozen expert set" in capsys.readouterr().err
+
+
 def row(**updates):
     return {
         "question_id": "expert:1",
