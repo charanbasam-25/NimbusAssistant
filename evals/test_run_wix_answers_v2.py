@@ -117,7 +117,8 @@ def test_replay_profiles_use_distinct_retrieval_and_budget(
         calls.append(depth)
         return [passage]
 
-    def answer(model, query, selected, persona, *, prompt, max_tokens):
+    def answer(model, query, selected, persona, *, prompt, max_tokens, answer_prompt):
+        assert answer_prompt == "v2"
         assert selected == [passage] and max_tokens == expected_cap
         return {
             "answer": "Fixture [1].",
@@ -139,6 +140,7 @@ def test_replay_profiles_use_distinct_retrieval_and_budget(
             hybrid_candidate_depth=40,
             top_k=5,
             answer_max_tokens=768,
+            answer_prompt="v2",
             answer_selection="5+siblings",
         ),
         prompts=SimpleNamespace(answer="grounded-public"),

@@ -132,6 +132,7 @@ def respond(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
             state["persona"],
             config.prompts.answer,
             config.retrieval.answer_max_tokens,
+            config.retrieval.answer_prompt,
         )
     }
 

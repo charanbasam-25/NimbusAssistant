@@ -652,11 +652,11 @@ def test_agentic_direct_uses_rewritten_query_and_tenant_settings(monkeypatch, in
         assert config == load_tenant_config("wix")
         return [HIT]
 
-    def generate(llm, text, hits, persona, prompt, max_tokens):
+    def generate(llm, text, hits, persona, prompt, max_tokens, answer_prompt):
         if text == context.raw_query:
             return {"status": "answered", "answer": "Discarded", "usage": {"total_tokens": 9}}
         assert (llm, text, hits, persona) == (context.llm, query, [HIT], "R2")
-        assert (prompt, max_tokens) == ("grounded-public", 768)
+        assert (prompt, max_tokens, answer_prompt) == ("grounded-public", 768, "v1")
         return {"status": "answered", "answer": "Direct answer [1]."}
 
     context = replace(context, retrieve=retrieve, generate=generate)

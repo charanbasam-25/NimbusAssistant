@@ -556,10 +556,12 @@ def checked_answer(
     persona,
     prompt: AnswerPrompt = "grounded-regional",
     max_tokens: int | None = None,
+    answer_prompt: str = "v1",
 ):
     try:
         result = generate_answer(
-            llm, query, passages, persona, prompt=prompt, max_tokens=max_tokens
+            llm, query, passages, persona, prompt=prompt, max_tokens=max_tokens,
+            answer_prompt=answer_prompt,
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="Answer model unavailable") from error
@@ -606,6 +608,7 @@ async def stream_answer(
                 persona,
                 config.prompts.answer,
                 config.retrieval.answer_max_tokens,
+                config.retrieval.answer_prompt,
             )
             if mode == "cascade" and result["status"] != "answered":
                 result = await run_in_threadpool(

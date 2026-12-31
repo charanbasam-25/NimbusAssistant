@@ -112,6 +112,7 @@ def answer_case(case, *, model, credential, settings, profile="v1-direct-frozen"
             selected,
             PERSONA,
             prompt=settings.prompts.answer,
+            answer_prompt=settings.retrieval.answer_prompt,
             max_tokens=settings.retrieval.answer_max_tokens
             if profile == "direct-tuned"
             else None,

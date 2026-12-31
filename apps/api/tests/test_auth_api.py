@@ -703,7 +703,8 @@ def test_answer_metrics_measure_completion_without_identifiers(client, monkeypat
     monkeypatch.setattr(main, "search_answer_evidence", lambda *args, **kwargs: [])
     monkeypatch.setattr(main, "register_answer", lambda *args: uuid4())
 
-    def result(llm, query, passages, persona, prompt, max_tokens):
+    def result(llm, query, passages, persona, prompt, max_tokens, answer_prompt):
+        assert answer_prompt == "v1"
         return {
             "status": "answered",
             "answer": "Example [1].",

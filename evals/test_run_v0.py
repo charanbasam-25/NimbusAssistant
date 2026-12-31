@@ -2,7 +2,7 @@ import json
 
 import pytest
 import run_v0
-from nimbus_api import dense
+from nimbus_api import answers, dense
 from nimbus_api.answers import citation_references, citation_status, generate_answer, public_answer
 from nimbus_api.llm import FakeLLM
 
@@ -161,6 +161,21 @@ def test_sibling_can_add_a_later_explanation_from_a_different_section():
         "1",
         "7",
     ]
+
+
+@pytest.mark.parametrize("options, expected", [
+    ({}, answers.SYSTEM),
+    ({"answer_prompt": "v2"}, answers.SYSTEM_V2),
+])
+def test_answer_system_prompt(options, expected):
+    model = RecordingLLM("An example [1].")
+    source = {
+        "chunk_id": "chunk", "score": 1.0, "source_path": "example.md",
+        "source_url": "example", "heading": None, "content": "An example.",
+    }
+    generate_answer(model, "example question", [source], **options)
+    assert model.messages[0] == {"role": "system", "content": expected}
+    assert expected.endswith(answers.ABSTAIN)
 
 
 def test_truncated_cited_response_is_withheld():
