@@ -1,0 +1,53 @@
+{
+  "models": {
+    "answers_research_tickets": {"model": "gpt-5.4-2026-03-05", "effort": "none"},
+    "router": {"model": "gpt-5.4-mini-2026-03-17", "effort": "low"},
+    "claim_judge": {"model": "gpt-4o-2024-11-20", "effort": null},
+    "retrieval": "bge-m3:567m"
+  },
+  "expert": {
+    "rows": "m5-6e-expert-agentic/agentic.jsonl",
+    "any_gold_cited": 141,
+    "with_gold": 200,
+    "p95_seconds": 5.31
+  },
+  "holdout_v2": {
+    "rows": "m5-6e-holdout/agentic.jsonl",
+    "any_gold_cited": 33,
+    "with_gold": 41,
+    "correct_declines": 2,
+    "decline_cases": 4
+  },
+  "tickets": {
+    "rows": "m5-6e-ticket-hybrid/results.jsonl",
+    "passed": 55,
+    "cases": 60,
+    "unapproved_writes": 0
+  },
+  "multi_turn": {
+    "rows": "m5-6e-multiturn/results.jsonl",
+    "passed": 27,
+    "cases": 30,
+    "writes": 0
+  },
+  "router_dev": {
+    "rows": "m5-6e-router-dev/results.jsonl",
+    "passed": 27,
+    "labelled_turns": 29
+  },
+  "claim_audit": {
+    "rows": "m5-6e-expert-claims/results.jsonl",
+    "unsupported_answers": 5,
+    "judged": 195
+  },
+  "retrieval_dev": {
+    "rows": "m5-5a-dev.jsonl",
+    "arm": "baseline",
+    "recall_at_5_percent": 58.83
+  },
+  "retrieval_verify": {
+    "rows": "m5-5a-verify.jsonl",
+    "arm": "baseline",
+    "recall_at_5_percent": 69.00
+  }
+}

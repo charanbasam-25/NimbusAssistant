@@ -37,6 +37,12 @@ api:
 test:
 	PYTHONPATH=apps/api/src:evals $(API) python -m pytest apps/api/tests evals -q -m 'not integration'
 
+.PHONY: eval-gate
+eval-gate:
+	$(API) --offline --no-cache --no-sync python evals/check_locks.py
+	$(API) --offline --no-cache --no-sync python evals/check_policy.py
+	$(API) --offline --no-cache --no-sync python evals/check_headline.py
+
 test-int:
 	PYTHONPATH=apps/api/src:evals $(API) python -m pytest apps/api/tests evals -q -m integration
 
