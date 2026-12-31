@@ -1,0 +1,89 @@
+{
+  "model": "gpt-4o-2024-11-20",
+  "answered": 196,
+  "judged": 195,
+  "invalid_verdicts": 1,
+  "total_claims": 957,
+  "unsupported_claims": 6,
+  "claim_support_rate": 0.9937304075235109,
+  "answers_all_supported": 190,
+  "answers_with_unsupported": 5,
+  "by_split": {
+    "development": {
+      "answered": 102,
+      "judged": 101,
+      "invalid_verdicts": 1,
+      "total_claims": 490,
+      "unsupported_claims": 3,
+      "claim_support_rate": 0.9938775510204082,
+      "answers_all_supported": 99,
+      "answers_with_unsupported": 2
+    },
+    "test": {
+      "answered": 94,
+      "judged": 94,
+      "invalid_verdicts": 0,
+      "total_claims": 467,
+      "unsupported_claims": 3,
+      "claim_support_rate": 0.9935760171306209,
+      "answers_all_supported": 91,
+      "answers_with_unsupported": 3
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 334881,
+    "cached_prompt_tokens": 0,
+    "completion_tokens": 59046,
+    "total_tokens": 393927,
+    "cost_usd": 1.4276625,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 1.25,
+      "output": 10.0
+    }
+  },
+  "invalid_cases": [
+    {
+      "id": "expert:186",
+      "error": "missing citation evidence"
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "expert:121",
+      "claim": "Funds already sent for an existing order cannot be rerouted to the new provider after the fact.",
+      "status": "unsupported",
+      "reason": "The passages do not explicitly state whether funds from completed transactions can or cannot be rerouted to a new provider after switching."
+    },
+    {
+      "id": "expert:148",
+      "claim": "Because you’re seeing it on multiple platforms and with other users, the passages confirm browser-specific cache is less likely to be the only cause.",
+      "status": "unsupported",
+      "reason": "The passages do not discuss the implications of encountering a 404 error across multiple platforms or users, nor do they address browser-specific cache in this context."
+    },
+    {
+      "id": "expert:196",
+      "claim": "Which exact **site role or permissions** a developer needs to integrate **Beam** specifically.",
+      "status": "unsupported",
+      "reason": "The source does not provide information about specific site roles or permissions required for integrating the Beam payment method."
+    },
+    {
+      "id": "expert:196",
+      "claim": "Whether Beam is available for your region/site and whether it requires access beyond the standard **Accept Payments** area.",
+      "status": "unsupported",
+      "reason": "The source does not mention the Beam payment method or its availability or requirements for integration."
+    },
+    {
+      "id": "expert:50",
+      "claim": "You can make a page from your duplicated 'copy' site the home page on your current site by setting it as the homepage in the Wix Editor.",
+      "status": "unsupported",
+      "reason": "The cited passages do not state that a page from a duplicated site can be directly set as the homepage on the original site. They only describe how to set an existing page as the homepage and how to duplicate a site."
+    },
+    {
+      "id": "expert:77",
+      "claim": "Simply having a 'Products' section in your dashboard by itself enables or changes this.",
+      "status": "unsupported",
+      "reason": "The source does not state that having a 'Products' section in the dashboard enables or changes the ability to add policy checkboxes."
+    }
+  ]
+}

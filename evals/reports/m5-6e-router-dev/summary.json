@@ -1,0 +1,89 @@
+{
+  "conversations": 26,
+  "turns": 49,
+  "labelled_turns": 29,
+  "pass_rate": 0.9310344827586207,
+  "intent_accuracy": 0.9655172413793104,
+  "clarify_accuracy": 0.9655172413793104,
+  "rewrite_accuracy": 0.96,
+  "by_kind": {
+    "clarify": {
+      "labelled_turns": 6,
+      "pass_rate": 0.8333333333333334,
+      "intent_accuracy": 0.8333333333333334,
+      "clarify_accuracy": 0.8333333333333334,
+      "rewrite_accuracy": 1.0
+    },
+    "follow_up": {
+      "labelled_turns": 8,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "follow_up_3": {
+      "labelled_turns": 1,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "no_clarify_with_history": {
+      "labelled_turns": 3,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "single_turn_control": {
+      "labelled_turns": 4,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "status_after_answer": {
+      "labelled_turns": 1,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "switch": {
+      "labelled_turns": 3,
+      "pass_rate": 1.0,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 1.0
+    },
+    "ticket_handoff": {
+      "labelled_turns": 3,
+      "pass_rate": 0.6666666666666666,
+      "intent_accuracy": 1.0,
+      "clarify_accuracy": 1.0,
+      "rewrite_accuracy": 0.6666666666666666
+    }
+  },
+  "by_split": {
+    "tune": {
+      "labelled_turns": 29,
+      "pass_rate": 0.9310344827586207,
+      "intent_accuracy": 0.9655172413793104,
+      "clarify_accuracy": 0.9655172413793104,
+      "rewrite_accuracy": 0.96
+    }
+  },
+  "p50_latency": 1.2113509579794481,
+  "p95_latency": 1.594720207969658,
+  "mean_cost": 0.0006717061224489797,
+  "total_cost": 0.0329136,
+  "turns_with_cost": 49,
+  "model": "gpt-5.4-mini-2026-03-17",
+  "base_url_host": "api.openai.com",
+  "allow_hosted": true,
+  "reasoning_effort": "low",
+  "prompt_version": "v2",
+  "prompt_sha256": "a46436820cbb23264c010c2650e73629d644e125e6c849088df9d021576c5bb0",
+  "fixture_sha256": "ea559fbc01f0f1d138e4c12df365efe2cc433590493965721d4eabdc2d41fe99",
+  "selected_split": "tune"
+}
