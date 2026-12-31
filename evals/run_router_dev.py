@@ -118,9 +118,9 @@ def main(argv=None):
     args = parser.parse_args(argv)
     cases, lock = load_cases(args.split)
     client, metadata = model_endpoint(parser, args.allow_hosted)
-    metadata["model"] = os.getenv("ROUTER_MODEL", client.model)
-    metadata["reasoning_effort"] = os.getenv(
-        "ROUTER_REASONING_EFFORT", os.getenv("LLM_REASONING_EFFORT", "none")
+    metadata["model"] = os.getenv("ROUTER_MODEL") or client.model
+    metadata["reasoning_effort"] = os.getenv("ROUTER_REASONING_EFFORT") or os.getenv(
+        "LLM_REASONING_EFFORT", "none"
     )
     metadata.update(prompt_metadata(args.prompt), fixture_sha256=lock["sha256"], selected_split=args.split)
     args.out.mkdir(parents=True, exist_ok=True)

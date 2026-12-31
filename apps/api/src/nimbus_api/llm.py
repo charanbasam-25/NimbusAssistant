@@ -150,8 +150,8 @@ class ChatLLM:
         model = self.model
         effort = os.getenv("LLM_REASONING_EFFORT", "none")
         if span_name == "llm.router":
-            model = os.getenv("ROUTER_MODEL", model)
-            effort = os.getenv("ROUTER_REASONING_EFFORT", effort)
+            model = os.getenv("ROUTER_MODEL") or model
+            effort = os.getenv("ROUTER_REASONING_EFFORT") or effort
         with tracing.span(span_name, "LLM", **{"llm.model_name": model}) as current:
             started = perf_counter()
             try:

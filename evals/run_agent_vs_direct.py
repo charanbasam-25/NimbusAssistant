@@ -447,7 +447,7 @@ def main_cli(argv=None):
         from nimbus_api.agent.router import route_query
         from nimbus_api.llm import ChatLLM
         router_llm = ChatLLM.from_env()
-        router_llm.model = os.getenv("ROUTER_MODEL", router_llm.model)
+        router_llm.model = os.getenv("ROUTER_MODEL") or router_llm.model
         counts = Counter()
         other = []
         for case in cases:
@@ -466,7 +466,7 @@ def main_cli(argv=None):
     from nimbus_api.llm import ChatLLM
     llm = ChatLLM.from_env()
     router_llm = ChatLLM.from_env()
-    router_llm.model = os.getenv("ROUTER_MODEL", llm.model)
+    router_llm.model = os.getenv("ROUTER_MODEL") or llm.model
     execute = lambda case, mode, **kwargs: execute_case(case, mode, llm=llm, router_llm=router_llm,
                                                         skip_router=args.skip_router, **kwargs)
     run(cases, modes, out, resume=args.resume, execute=execute, prompt_rate=args.input_usd_per_m,

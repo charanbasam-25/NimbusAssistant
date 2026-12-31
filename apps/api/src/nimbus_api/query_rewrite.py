@@ -17,7 +17,7 @@ def prompt(kind):
 
 def router_model():
     llm = ChatLLM.from_env()
-    llm.model = os.getenv("ROUTER_MODEL", llm.model)
+    llm.model = os.getenv("ROUTER_MODEL") or llm.model
     return llm
 
 

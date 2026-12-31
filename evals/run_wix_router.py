@@ -176,7 +176,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cohort", choices=("expert", "manual", "all"), default="all")
     parser.add_argument("--limit", type=int, default=0)
-    parser.add_argument("--model", default=os.getenv("ROUTER_MODEL", "qwen2.5:7b"))
+    parser.add_argument("--model", default=os.getenv("ROUTER_MODEL") or "qwen2.5:7b")
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--router-prompt", choices=PROMPTS, default="v1")
     parser.add_argument("--allow-hosted", action="store_true")
