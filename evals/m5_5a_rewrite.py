@@ -21,7 +21,7 @@ ARMS = {"q1": "rewrite", "q2": "fuse", "q3": "hyde"}
 SIZES = {"dev": 100, "verify": 100, "expert": 200, "holdout-v2": 40}
 
 
-def evaluate(db, case, arms, allowed, cache):
+def evaluate(db, case, arms, allowed, cache, *, live=False):
     query = mask_pii(case.question).text
     searches = {}
     for arm, settings in arms.items():
@@ -29,7 +29,9 @@ def evaluate(db, case, arms, allowed, cache):
         key = None
         rewritten = query
         if arm != "baseline":
-            record = cache.get(query, "hyde" if arm == "q3" else "rewrite")
+            source = cache[arm] if live else cache
+            kind = "hyde" if settings.query_rewrite == "hyde" else "rewrite"
+            record = source.get(query, kind, live=live)
             key = record["key"]
             rewrite_ms = record["rewrite_ms"]
             rewritten = rewrite_query(
@@ -83,6 +85,7 @@ def evaluate(db, case, arms, allowed, cache):
             "ranked_ids": order[:20],
             "selected_chunks": [h["chunk_id"] for h in selected],
             "cache_key": key,
+            "finish_reason": record.get("finish_reason") if key else None,
             "fallback": arm != "baseline" and rewritten == query,
             "recall_at_5": metrics["recall_at_5"],
             "mrr_at_20": metrics["mrr"],
@@ -104,10 +107,12 @@ def summary(rows, arm):
     ]
 
 
-def run_set(db, name, cases, arms, allowed, cache):
-    if len(cases) != SIZES[name] or any(set(c.gold_ids) - allowed for c in cases):
+def run_set(db, name, cases, arms, allowed, cache, *, prefix="rewrite", live=False):
+    if len(cases) != SIZES.get(name, 28 if name == "holdout-v3" else None) or any(
+        set(c.gold_ids) - allowed for c in cases
+    ):
         raise ValueError("Unexpected cases or gold articles")
-    path = REPORTS / f"m5-5a-rewrite-{name}.jsonl"
+    path = REPORTS / f"m5-5a-{prefix}-{name}.jsonl"
     rows = []
     if path.exists():
         rows = [json.loads(line) for line in path.read_text().splitlines()]
@@ -121,7 +126,7 @@ def run_set(db, name, cases, arms, allowed, cache):
         for index, case in enumerate(
             cases[len(rows) // len(arms) :], len(rows) // len(arms) + 1
         ):
-            batch = list(evaluate(db, case, arms, allowed, cache))
+            batch = list(evaluate(db, case, arms, allowed, cache, live=live))
             rows.extend(batch)
             target.write(
                 "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in batch)

@@ -28,8 +28,8 @@ CANDIDATES = (
 BASELINES = ("dense", "hybrid")
 
 
-def load_locked(entry):
-    path = ROOT / "evals/fixtures/wix-holdout-v2.jsonl"
+def load_locked(entry, path=ROOT / "evals/fixtures/wix-holdout-v2.jsonl"):
+    path = Path(path)
     lock = json.loads(path.with_suffix(".lock.json").read_bytes())
     payload = path.read_bytes()
     if (

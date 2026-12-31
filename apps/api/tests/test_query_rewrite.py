@@ -86,3 +86,27 @@ def test_query_changes_only_text(monkeypatch, mode, dense, lexical):
     )
     assert calls == {"dense": dense, "lexical": lexical}
     assert set(order) == set(dense) == {h["source_path"] for h in hits}
+
+
+def test_hyde_settings_reach_chat(monkeypatch):
+    from nimbus_api.llm import ChatLLM
+
+    settings = load_tenant_config("wix").retrieval
+    assert settings.hyde_model is None and settings.hyde_max_tokens == 96
+    monkeypatch.setenv("ROUTER_MODEL", "router")
+    calls = []
+
+    def chat(self, messages, *, max_tokens):
+        calls.append((self.model, max_tokens))
+        return "passage"
+
+    monkeypatch.setattr(ChatLLM, "chat", chat)
+    monkeypatch.setattr(hybrid, "hybrid_inputs", lambda *args, **kwargs: ([], []))
+    custom = settings.model_copy(update={"hyde_model": "nano", "hyde_max_tokens": 17})
+    for config, mode in [(settings, "hyde"), (custom, "hyde"), (custom, "rewrite")]:
+        hybrid.rewritten_articles(
+            None, "question", "guest", "wix", config.model_copy(update={"query_rewrite": mode}), 40
+        )
+    assert calls == [("router", 96), ("nano", 17), ("router", 48)]
+    with pytest.raises(ValueError):
+        type(settings).model_validate({**settings.model_dump(), "hyde_max_tokens": 0})

@@ -419,7 +419,7 @@ def retrieve(
             hits = top_k_documents(answer_order(query, order, fused, settings), limit)
         elif mode == "dense":
             if settings.query_rewrite == "hyde":
-                search_query = rewrite_query(query, settings.query_rewrite)
+                search_query = rewrite_query(query, settings.query_rewrite, settings=settings)
             hits = search_dense_pages(connection, search_query, persona, depth, tenant_id=tenant_id)
         elif mode == "hybrid":
             hits = top_k_documents(

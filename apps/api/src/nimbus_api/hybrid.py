@@ -130,7 +130,7 @@ def merge_article_scores(original, rewritten, weights):
 def rewritten_articles(connection, query, persona, tenant_id, settings, depth, *, generator=None):
     """Run the selected query strategy with the caller's unchanged retrieval scope."""
     original = mask_pii(query).text
-    rewritten = rewrite_query(original, settings.query_rewrite, generator=generator)
+    rewritten = rewrite_query(original, settings.query_rewrite, generator=generator, settings=settings)
 
     def search(text, dense_query=None):
         return hybrid_inputs(
@@ -182,7 +182,7 @@ def rank_answer_candidates(connection, query, persona, tenant_id, settings, dept
         order, fused = rewritten_articles(connection, query, persona, tenant_id, settings, depth)
         return answer_order(query, order, fused, settings)
     if settings.query_rewrite == "rewrite" or settings.query_rewrite == "hyde" and mode == "dense":
-        query = rewrite_query(query, settings.query_rewrite)
+        query = rewrite_query(query, settings.query_rewrite, settings=settings)
     if mode == "dense":
         hits = dense_candidates(connection, query, persona, tenant_id, limit=depth)
         return rerank_articles(query, hits, settings)

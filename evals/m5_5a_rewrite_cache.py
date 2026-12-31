@@ -11,6 +11,7 @@ from run_retrieval_v2 import ROOT
 
 CACHE = ROOT / "evals/reports/m5-5a-rewrite-cache/outputs.jsonl"
 MODEL = "gpt-4.1-mini-2025-04-14"
+NANO = "gpt-4.1-nano-2025-04-14"
 
 
 def digest(text):
@@ -18,25 +19,35 @@ def digest(text):
 
 
 class RewriteCache:
-    def __init__(self, path=CACHE):
+    def __init__(self, path=CACHE, *, model=None, max_tokens=96):
         self.path = path
         self.llm = router_model()
-        if self.llm.model != MODEL:
-            raise ValueError("Router snapshot changed")
+        if model is not None:
+            self.llm.model = model
+        if self.llm.model not in (MODEL, NANO):
+            raise ValueError("Unsupported rewrite snapshot")
+        if max_tokens < 1:
+            raise ValueError("Expected a positive token cap")
+        self.max_tokens = max_tokens
         self.rows = {}
         if path.exists():
             for line in path.read_text().splitlines():
                 row = json.loads(line)
                 self.rows[row["key"]] = row
 
-    def get(self, query, kind):
+    def get(self, query, kind, *, live=False):
         query = mask_pii(query).text
         version = PROMPTS[kind]
-        key = digest(json.dumps([version, digest(prompt(kind)), self.llm.model, query]))
-        if key not in self.rows:
+        parts = [version, digest(prompt(kind)), self.llm.model, query]
+        if self.max_tokens != 96:
+            parts.append(self.max_tokens)
+        key = digest(json.dumps(parts))
+        if live or key not in self.rows:
             start = perf_counter()
             try:
-                output = mask_pii(generate(self.llm, query, kind)).text
+                output = mask_pii(
+                    generate(self.llm, query, kind, hyde_max_tokens=self.max_tokens)
+                ).text
                 error = None
             except ChatServiceError as exc:
                 output = ""
@@ -48,6 +59,8 @@ class RewriteCache:
                 "prompt": version,
                 "prompt_sha256": digest(prompt(kind)),
                 "model": self.llm.model,
+                "max_tokens": self.max_tokens if kind == "hyde" else 48,
+                "finish_reason": self.llm.finish_reason,
                 "question_sha256": digest(query),
                 "output": output,
                 "error": error,

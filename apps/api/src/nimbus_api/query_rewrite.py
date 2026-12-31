@@ -21,21 +21,29 @@ def router_model():
     return llm
 
 
-def generate(llm, query, kind):
+def generate(llm, query, kind, *, hyde_max_tokens=96):
     messages = [
         {"role": "system", "content": prompt(kind)},
         {"role": "user", "content": mask_pii(query).text},
     ]
-    return llm.chat(messages, max_tokens=96 if kind == "hyde" else 48)
+    return llm.chat(messages, max_tokens=hyde_max_tokens if kind == "hyde" else 48)
 
 
-def rewrite_query(query, mode, *, generator=None):
+def rewrite_query(query, mode, *, generator=None, settings=None):
     if mode == "none":
         return query
     original = mask_pii(query).text
     kind = "hyde" if mode == "hyde" else "rewrite"
     try:
-        text = generator(original, kind) if generator else generate(router_model(), original, kind)
+        if generator:
+            text = generator(original, kind)
+        else:
+            llm = router_model()
+            cap = 96
+            if kind == "hyde" and settings is not None:
+                llm.model = settings.hyde_model or llm.model
+                cap = settings.hyde_max_tokens
+            text = generate(llm, original, kind, hyde_max_tokens=cap)
     except ChatServiceError:
         return original
     if not text or len(text.splitlines()) != 1:
