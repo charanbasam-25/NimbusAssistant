@@ -156,6 +156,7 @@ class ChatLLM:
                     "llm.duration_ms": (perf_counter() - started) * 1000,
                     "llm.token_count.prompt": self.usage.get("prompt_tokens"),
                     "llm.token_count.completion": self.usage.get("completion_tokens"),
+                    "llm.token_count.reasoning": self.usage.get("reasoning_tokens"),
                     "llm.token_count.total": self.usage.get("total_tokens"),
                     "llm.finish_reason": self.finish_reason,
                 })
@@ -173,12 +174,16 @@ class ChatLLM:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
+        is_gpt5 = self.model.startswith("gpt-5")
+        token_field = "max_completion_tokens" if is_gpt5 else "max_tokens"
         payload = {
             "model": self.model,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": self.max_tokens if max_tokens is None else max_tokens,
+            token_field: self.max_tokens if max_tokens is None else max_tokens,
         }
+        if is_gpt5:
+            payload["reasoning_effort"] = os.getenv("LLM_REASONING_EFFORT", "none")
         if self.response_format is not None:
             payload["response_format"] = self.response_format
         if tools is not None:
@@ -207,6 +212,10 @@ class ChatLLM:
                 cached = details.get("cached_tokens") if isinstance(details, dict) else None
                 if isinstance(cached, int):
                     self.usage["cached_prompt_tokens"] = cached
+                details = usage.get("completion_tokens_details")
+                reasoning = details.get("reasoning_tokens") if isinstance(details, dict) else None
+                if isinstance(reasoning, int):
+                    self.usage["reasoning_tokens"] = reasoning
                 if not isinstance(message, dict):
                     raise TypeError("Chat service returned an invalid assistant message")
         except HTTPError as error:

@@ -223,3 +223,52 @@ def test_committed_synthetic_cassette_replays_without_a_model():
     ]
     assert replay.chat_with_tools(followup, TOOLS).content == "Found the guide."
     replay.assert_finished()
+
+
+def test_legacy_payload_bytes_unchanged(monkeypatch):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "low")
+    model = transport.ChatLLM("gpt-4.1-mini", "https://fixture.invalid", "")
+    expected = {
+        "model": model.model,
+        "messages": MESSAGES,
+        "temperature": 0,
+        "max_tokens": 240,
+        "tools": TOOLS,
+        "tool_choice": "required",
+    }
+
+    def respond(request, *, timeout):
+        assert request.data == json.dumps(expected).encode()
+        return BytesIO(b'{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}')
+
+    monkeypatch.setattr(transport, "urlopen", respond)
+    model.chat_with_tools(MESSAGES, TOOLS, tool_choice="required")
+
+
+@pytest.mark.parametrize(("effort", "expected"), [(None, "none"), ("low", "low")])
+def test_gpt5_payload_and_reasoning_usage(monkeypatch, effort, expected):
+    if effort is None:
+        monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
+    else:
+        monkeypatch.setenv("LLM_REASONING_EFFORT", effort)
+    model = transport.ChatLLM("gpt-5.4-mini-2026-03-17", "https://fixture.invalid", "")
+    annotations = {}
+    monkeypatch.setattr(transport.tracing, "annotate", lambda span, **fields: annotations.update(fields))
+
+    def respond(request, *, timeout):
+        assert json.loads(request.data) == {
+            "model": model.model,
+            "messages": MESSAGES,
+            "temperature": 0,
+            "max_completion_tokens": 96,
+            "reasoning_effort": expected,
+        }
+        return BytesIO(json.dumps({
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": 12, "completion_tokens_details": {"reasoning_tokens": 7}},
+        }).encode())
+
+    monkeypatch.setattr(transport, "urlopen", respond)
+    assert model.chat(MESSAGES, max_tokens=96) == "ok"
+    assert model.usage == {"completion_tokens": 12, "reasoning_tokens": 7}
+    assert annotations["llm.token_count.reasoning"] == 7
