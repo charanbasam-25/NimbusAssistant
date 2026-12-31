@@ -99,7 +99,9 @@ def test_audit_reports_and_resume(tmp_path):
     assert summary["answers_all_supported"] == summary["answers_with_unsupported"] == 1
     assert summary["unsupported"] == [{"id": "b", **unsupported}]
     assert summary["judge_usage"]["total_tokens"] == 550
-    assert summary["judge_usage"]["cost_usd"] == pytest.approx(0.001625)
+    input_rate, cached_rate, output_rate = audit.RATES[audit.DEFAULT_MODEL]
+    assert summary["judge_usage"]["cost_usd"] == pytest.approx(
+        (400 * input_rate + 100 * cached_rate + 50 * output_rate) / 1_000_000)
     assert summary["agreement"]["rate"] == 0.5
     for group, metrics in summary["by_split"].items():
         assert metrics["answers_all_supported"] == int(audit.split("a") == group)
@@ -121,3 +123,35 @@ def test_invalid_claim_shapes(raw):
 def test_hosted_requires_opt_in(tmp_path):
     with pytest.raises(SystemExit):
         audit.main(["--passages", "data", "--out", str(tmp_path)])
+
+
+def test_rejudge_flagged_holdout(tmp_path, monkeypatch):
+    monkeypatch.setenv("JUDGE_API_KEY", "test")
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "none")
+    cases = tmp_path / "cases.jsonl"
+    prior = tmp_path / "prior.jsonl"
+    labels = tmp_path / "labels.csv"
+    cases.write_text("".join(json.dumps({
+        "id": key, "question": key, "answer": "Open [1].", "status": "answered",
+        "passages": [{"number": 1, "content": "Open the page."}],
+    }) + "\n" for key in "ab"))
+    prior.write_text('{"id":"a","status":"judged","n_unsupported":0}\n'
+                     '{"id":"b","status":"judged","n_unsupported":1}\n')
+    labels.write_text("case,owner_label\na,PASS\nb,PASS\n")
+    out = tmp_path / "report"
+    args = ["--passages", str(cases), "--out", str(out), "--allow-hosted",
+            "--prior-results", str(prior), "--flagged-only", "--owner-labels", str(labels)]
+    with pytest.raises(SystemExit):
+        audit.main([*args, "--judge", "unlisted"])
+
+    def chat(self, messages, **options):
+        assert self.model == "gpt-5.4-2026-03-05"
+        assert json.loads(messages[1]["content"])["question"] == "b"
+        return '{"claims":[{"claim":"Open","status":"supported","reason":"Direct instruction"}]}'
+
+    monkeypatch.setattr(audit.ChatLLM, "chat", chat)
+    audit.main([*args, "--judge", "gpt-5.4-2026-03-05"])
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["model"] == "gpt-5.4-2026-03-05"
+    assert summary["reasoning_effort"] == "none"
+    assert summary["agreement"]["matches"] == summary["judged"] == 1

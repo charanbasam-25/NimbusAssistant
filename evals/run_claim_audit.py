@@ -19,7 +19,10 @@ from validate_real_datasets import read_jsonl
 
 DEFAULT_MODEL = "gpt-4o-2024-11-20"
 # USD per million uncached input, cached input and output tokens.
-RATES = {DEFAULT_MODEL: (2.50, 1.25, 10.00)}
+RATES = {
+    "gpt-4o-2024-11-20": (2.50, 1.25, 10.00),
+    "gpt-5.4-2026-03-05": (2.50, 0.25, 15.00),
+}
 
 
 def load_cases(path):
@@ -222,12 +225,24 @@ def load_labels(path):
 
 
 def run(passages, out, judge_factory, *, model=DEFAULT_MODEL, workers=4, resume=False, owner_labels=None,
-        rates=None):
+        rates=None, prior_results=None, flagged_only=False):
+    if model not in RATES:
+        raise ValueError("Unsupported judge model")
+    if flagged_only and not prior_results:
+        raise ValueError("Flagged cases require prior results")
+    effort = os.getenv("LLM_REASONING_EFFORT", "none") if model.startswith("gpt-5") else None
     for name in ("results.jsonl", "summary.json", "README.md"):
         target = out / name
         if target.is_symlink() or (target.exists() and target.samefile(passages)):
             raise ValueError("Report output overlaps a private file or symbolic link")
     cases = load_cases(passages)
+    if prior_results:
+        ids = [row["id"] for row in read_jsonl(prior_results)
+               if row["status"] == "judged" and (not flagged_only or row["n_unsupported"])]
+        if not ids or len(ids) != len(set(ids)) or any(
+                key not in cases or cases[key]["status"] != "answered" for key in ids):
+            raise ValueError("Prior verdicts must match unique saved answers")
+        cases = {key: cases[key] for key in ids}
     labels = load_labels(owner_labels) if owner_labels else None
     out.mkdir(parents=True, exist_ok=True)
     path = out / "results.jsonl"
@@ -237,8 +252,8 @@ def run(passages, out, judge_factory, *, model=DEFAULT_MODEL, workers=4, resume=
         raise ValueError("Resume results do not match the input cases")
     if resume and (out / "summary.json").exists():
         previous = json.loads((out / "summary.json").read_text())
-        if previous["model"] != model:
-            raise ValueError("Resume requires the same judge model")
+        if previous["model"] != model or previous.get("reasoning_effort") != effort:
+            raise ValueError("Resume requires the same judge model and effort")
     with path.open("a" if resume else "w", encoding="utf-8") as stream, ThreadPoolExecutor(workers) as pool:
         futures = [pool.submit(audit_case, case, judge_factory)
                    for key, case in cases.items() if key not in finished]
@@ -248,6 +263,8 @@ def run(passages, out, judge_factory, *, model=DEFAULT_MODEL, workers=4, resume=
             stream.flush()
             rows.append(row)
     summary = summarize(sorted(rows, key=lambda r: r["id"]), model, labels, rates)
+    if effort:
+        summary["reasoning_effort"] = effort
     (out / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False) + "\n")
     (out / "README.md").write_text(render(summary))
     return summary
@@ -257,7 +274,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--passages", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--judge", "--model", choices=RATES, default=DEFAULT_MODEL)
+    parser.add_argument("--prior-results", type=Path, help="Only rejudge previously judged answers")
+    parser.add_argument("--flagged-only", action="store_true", help="Only rejudge previously flagged answers")
     parser.add_argument("--allow-hosted", action="store_true")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--workers", type=int, default=4)
@@ -265,6 +284,8 @@ def main(argv=None):
     parser.add_argument("--usd-per-million", type=float, nargs=3, metavar=("INPUT", "CACHED", "OUTPUT"),
                         help="Override the judge token prices for cost estimates")
     args = parser.parse_args(argv)
+    if args.flagged_only and not args.prior_results:
+        parser.error("--flagged-only requires --prior-results")
     if not args.allow_hosted:
         parser.error("Hosted judging requires --allow-hosted")
     if args.workers < 1:
@@ -276,11 +297,12 @@ def main(argv=None):
         parser.error("Set JUDGE_API_KEY or OPENAI_API_KEY")
 
     def judge_factory():
-        return ChatLLM(args.model, "https://api.openai.com/v1", key,
+        return ChatLLM(args.judge, "https://api.openai.com/v1", key,
                        max_tokens=1000, response_format=CLAIM_FORMAT)
 
-    run(args.passages, args.out, judge_factory, model=args.model, workers=args.workers,
-        resume=args.resume, owner_labels=args.owner_labels, rates=args.usd_per_million)
+    run(args.passages, args.out, judge_factory, model=args.judge, workers=args.workers,
+        resume=args.resume, owner_labels=args.owner_labels, rates=args.usd_per_million,
+        prior_results=args.prior_results, flagged_only=args.flagged_only)
 
 
 if __name__ == "__main__":
