@@ -1,0 +1,47 @@
+{
+  "model": "gpt-4o-2024-11-20",
+  "answered": 96,
+  "judged": 96,
+  "invalid_verdicts": 0,
+  "total_claims": 422,
+  "unsupported_claims": 0,
+  "claim_support_rate": 1.0,
+  "answers_all_supported": 96,
+  "answers_with_unsupported": 0,
+  "by_split": {
+    "development": {
+      "answered": 54,
+      "judged": 54,
+      "invalid_verdicts": 0,
+      "total_claims": 232,
+      "unsupported_claims": 0,
+      "claim_support_rate": 1.0,
+      "answers_all_supported": 54,
+      "answers_with_unsupported": 0
+    },
+    "test": {
+      "answered": 42,
+      "judged": 42,
+      "invalid_verdicts": 0,
+      "total_claims": 190,
+      "unsupported_claims": 0,
+      "claim_support_rate": 1.0,
+      "answers_all_supported": 42,
+      "answers_with_unsupported": 0
+    }
+  },
+  "judge_usage": {
+    "prompt_tokens": 146087,
+    "cached_prompt_tokens": 0,
+    "completion_tokens": 26400,
+    "total_tokens": 172487,
+    "cost_usd": 0.6292175,
+    "usd_per_million": {
+      "input": 2.5,
+      "cached_input": 1.25,
+      "output": 10.0
+    }
+  },
+  "invalid_cases": [],
+  "unsupported": []
+}
