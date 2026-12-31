@@ -80,6 +80,10 @@ Total estimated cost $7.2453. Rates per million tokens were $2.50 for input, $0.
 - WXR-37 · Owner PASS, GPT-5.4 FAIL.
 - WXR-44 · Owner PASS, GPT-5.4 FAIL.
 
+## Owner decision (2026-12-31)
+
+gpt-5.4-2026-03-05 is not adopted as the claim judge. It was stricter than both gpt-4o and the owner: it flagged 27 extra expert answers and 9 owner-approved holdout answers, many for wording differences such as "tap" versus "click". The recorded claim audits keep gpt-4o-2024-11-20, which shuts down on 2027-01-14. The remaining milestones do not need a new claim audit. A successor judge needs its own calibration on a development set before any future audit.
+
 ## Effort low
 
 | Input | Both supported | Only GPT-4o flagged | Only GPT-5.4 flagged | Both flagged | USD |

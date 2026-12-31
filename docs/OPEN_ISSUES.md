@@ -95,4 +95,4 @@ Resolved
 [ ] gpt-5.4 cites fewer passages than gpt-4.1-mini and sometimes not the gold one when it is in the evidence (WXR-28, WXR-36).
 [ ] Serving cost is about 5× the gpt-4.1-mini setup. The all-mini setup with answer prompt v2 costs about a third as much but missed the answer dev gate (55% vs 58%).
 [ ] HyDE latency Part 4 was paused because gpt-4.1-nano-2025-04-14 is retired. It resumes with an amendment for the new models; holdout v3 is still unused.
-[ ] The judge moves from gpt-4o-2024-11-20 to gpt-5.4-2026-03-05 after calibration, before 2027-01-14.
+- [ ] No calibrated claim judge after 2027-01-14. gpt-5.4 with effort none or low was too strict (owner agreement 32/42 and 30/42). Options: a judge prompt tuned on a development set, gpt-5.4-mini or gpt-5.5 as judge, or a local judge. [Results](../evals/reports/m5-6f-judge.md)

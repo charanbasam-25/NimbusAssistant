@@ -1359,3 +1359,7 @@ The final check, the second use of the test sets, passed 5 of 7 gates and missed
 
 - Added a judge allowlist and replay of saved answers. The suite passed 946 tests.
 - Both GPT-5.4 settings failed the owner gate. The low-effort audit stopped 11 verdicts short when credits ran out. [Results](../evals/reports/m5-6f-judge.md)
+
+### 2026-12-31 — M5.6 claim judge
+
+- gpt-5.4-2026-03-05 failed the judge migration gates: answer agreement 84.0% and owner agreement 32/42 with effort none, 79.0% and 30/42 with effort low. It is not adopted; recorded audits keep gpt-4o-2024-11-20. [Results](../evals/reports/m5-6f-judge.md)
