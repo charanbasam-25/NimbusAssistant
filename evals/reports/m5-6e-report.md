@@ -33,3 +33,8 @@ The holdout router returned a service error on WXR-28. The expert run hit the AP
 ## Cost basis
 
 Serving estimates use input and output rates per million tokens of $2.50 and $15 for GPT-5.4 and $0.75 and $4.50 for GPT-5.4 mini. The holdout cost includes the interrupted WXR-28 attempt. The expert runner recorded combined token counts for the first 176 cases. I estimated their router usage from the mean across the 44 holdout router calls and priced the remaining tokens at GPT-5.4 rates. The last 24 expert cases used measured token counts by model. The claim audit uses the judge’s recorded usage and rates. The smoke baseline has no token counts.
+
+## Owner decision (2026-12-31)
+
+
+The owner accepted these settings as the serving configuration despite the two missed gates. The previous models shut down on 2027-01-14, so keeping them was not an option. The largest test set (expert, 200 questions) is within 1.5 points of the old model, claim support improved, and every run had zero unapproved writes and passed every privacy check. The holdout misses are two citation choices with gold in the evidence (WXR-28, WXR-36) and one router out-of-scope decline of a question naming a partner app (WXR-33). WT-52 is a missed policy decline; the ownership check still blocked the write. Both causes go to OPEN_ISSUES as dev-set follow-ups. The test sets are not run again for M5.6.

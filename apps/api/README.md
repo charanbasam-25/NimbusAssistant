@@ -19,7 +19,9 @@ The combined import fetches the pinned React checkout, imports React and the syn
 The measured hosted configuration uses the following launch command. Supply the credential through the existing local environment or ignored root `.env`. A hosted model receives the masked query and selected passages, including region-specific content when serving an authorized regional caller.
 
 ```sh
-LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4.1-2025-04-14 \
+LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-5.4-2026-03-05 \
+  LLM_REASONING_EFFORT=none ROUTER_MODEL=gpt-5.4-mini-2026-03-17 \
+  ROUTER_REASONING_EFFORT=low \
   apps/api/.venv/bin/uvicorn nimbus_api.main:app --host 127.0.0.1 --port 8000
 ```
 

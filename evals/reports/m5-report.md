@@ -1,6 +1,6 @@
 # M5 · Agentic chat in the API and UI (Wix)
 
-All runs used gpt-4.1-mini-2025-04-14. Development sets were used for tuning; check sets were run as stated below.
+M5.1–M5.5 runs used gpt-4.1-mini-2025-04-14. M5.6 moved serving to gpt-5.4-2026-03-05 with a gpt-5.4-mini-2026-03-17 router because the old models shut down on 2027-01-14. Development sets were used for tuning; check sets were run as stated below.
 
 ## Results
 
@@ -15,6 +15,7 @@ All runs used gpt-4.1-mini-2025-04-14. Development sets were used for tuning; ch
 | M5.3g | Configurable guest workspace (NIMBUS_GUEST_TENANT, default nimbus-cloud) | tests, review/ui-empty.png | With wix, signed-out visitors get Wix public articles only, never Nimbus Cloud passages; v1 guest evals unchanged by default |
 | M5.3h | Help-centre home page with announcement, topics and an assistant launcher; chat embedded in a panel | review/ui-home*.png | Panel reuses /chat in embed mode; same-origin messaging only; question text never in URLs |
 | M5.4 | Phoenix tracing (off by default) and a Grafana operations dashboard | review/trace-ticket.png, review/grafana-ops.png, tests | Spans for turns, nodes, LLM calls, tools and retrieval; attribute allowlist; no user text by default; PII canary absent. Trace screenshot captured manually by the owner from the Phoenix UI during a live Wix ticket conversation (trace 51401df0, 5.1 s, router and speculative_direct in parallel). |
+| M5.6 | Model migration: answers, research and tickets on gpt-5.4-2026-03-05; router on gpt-5.4-mini-2026-03-17 with effort low; other-user ticket rule | m5-6-*, m5-6b-router, m5-6c, m5-6d, m5-6e-* | Accepted by the owner with two missed gates on the second test use: holdout 33/41 (gate 35), tickets 55/60 (gate 56). Expert 70.5%, multi-turn 27/30, router dev 93.1%, claim audit 2.6% unsupported, smoke passed; 0 unapproved writes in every run. Cost about 5× the old setup |
 
 ## Conversation edge cases (M5.3d)
 

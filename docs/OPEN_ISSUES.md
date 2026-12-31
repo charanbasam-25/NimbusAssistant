@@ -89,3 +89,10 @@ Resolved
 - [x] Keep v5 prompt examples out of its holdout. The published judge
   scores use frozen v4. If v5 is evaluated, treat questions used in its
   prompt examples as development and score a disjoint packet. [Published judge](../evals/datasets/capstone-judge/README.md)
+
+[ ] Router on gpt-5.4-mini declines some Wix questions that name a partner or third-party product as out of scope (WXR-33, simulated:5 and 142). Fix on dev sets only.
+[ ] The other-user rule misses a separate sentence such as "It belongs to user B" (WT-52). The ownership check still blocks the write. Fix on dev sets only.
+[ ] gpt-5.4 cites fewer passages than gpt-4.1-mini and sometimes not the gold one when it is in the evidence (WXR-28, WXR-36).
+[ ] Serving cost is about 5× the gpt-4.1-mini setup. The all-mini setup with answer prompt v2 costs about a third as much but missed the answer dev gate (55% vs 58%).
+[ ] HyDE latency Part 4 was paused because gpt-4.1-nano-2025-04-14 is retired. It resumes with an amendment for the new models; holdout v3 is still unused.
+[ ] The judge moves from gpt-4o-2024-11-20 to gpt-5.4-2026-03-05 after calibration, before 2027-01-14.
