@@ -1252,6 +1252,36 @@ def test_stream_kill_switch_and_errors(offline, monkeypatch):
     assert limited.headers["retry-after"] == "3"
 
 
+def test_checked_answer_logs_only_safe_model_error_fields(monkeypatch, caplog):
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    question = "my private question should not be logged"
+    provider_error = HTTPError(
+        "https://api.example.test/chat",
+        429,
+        "quota",
+        {},
+        BytesIO(b'{"error":{"code":"insufficient_quota"}}'),
+    )
+
+    def fail(*args, **kwargs):
+        raise ChatServiceError(question + " sk-secret") from provider_error
+
+    monkeypatch.setattr(main, "generate_answer", fail)
+    with pytest.raises(main.HTTPException) as raised:
+        main.checked_answer(FixtureLLM("fixture", "http://localhost", ""), question, [], "guest")
+
+    assert raised.value.status_code == 503
+    assert raised.value.detail == "Answer model unavailable"
+    assert "Answer model unavailable" in caplog.text
+    assert "ChatServiceError" in caplog.text
+    assert "429" in caplog.text
+    assert "insufficient_quota" in caplog.text
+    assert question not in caplog.text
+    assert "sk-secret" not in caplog.text
+
+
 @pytest.fixture
 def trace_exporter(offline, monkeypatch):
     from nimbus_api import tracing

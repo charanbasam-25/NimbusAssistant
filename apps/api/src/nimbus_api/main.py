@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
+import re
 from asyncio import gather
 from collections.abc import AsyncIterator, Iterator
 from contextlib import ExitStack, asynccontextmanager, closing, contextmanager
@@ -13,6 +15,7 @@ from functools import lru_cache
 from pathlib import Path
 from time import perf_counter
 from typing import Annotated, Any, Literal
+from urllib.error import HTTPError
 from uuid import UUID
 
 import anyio
@@ -78,6 +81,25 @@ from nimbus_api.query_rewrite import rewrite_query
 from nimbus_api.rate_limit import answer_retry_after, get_rate_store
 from nimbus_api.reranker import rerank_articles
 from nimbus_api.retrieval import retrieval_hit, search_bm25, search_chunks, top_k_documents
+
+logger = logging.getLogger(__name__)
+
+
+def model_failure_fields(error: BaseException) -> tuple[int | None, str | None]:
+    cause = error
+    while cause is not None:
+        if isinstance(cause, HTTPError):
+            code = None
+            try:
+                payload = json.loads(cause.read())
+                candidate = payload.get("error", {}).get("code")
+                if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", candidate):
+                    code = candidate
+            except (AttributeError, TypeError, ValueError):
+                pass
+            return cause.code, code
+        cause = cause.__cause__
+    return None, None
 
 
 def validate_guest_tenant() -> None:
@@ -578,6 +600,13 @@ def checked_answer(
             answer_prompt=answer_prompt,
         )
     except RuntimeError as error:
+        status, code = model_failure_fields(error)
+        logger.warning(
+            "Answer model unavailable error_class=%s http_status=%s provider_error_code=%s",
+            type(error).__name__,
+            status,
+            code,
+        )
         raise HTTPException(status_code=503, detail="Answer model unavailable") from error
     return {"persona": persona, **public_answer(result)}
 
@@ -1086,7 +1115,13 @@ async def _chat_lines(first, events):
             yield stream_event(event.pop("type"), **event)
     except HTTPException as error:
         yield _error_line(error)
-    except Exception:  # noqa: BLE001 — Terminate a failed stream without exposing internal details.
+    except Exception as error:  # noqa: BLE001 — Terminate a failed stream without exposing internal details.
+        if isinstance(error, ChatServiceError):
+            logger.warning(
+                "Chat model unavailable error_class=%s http_status=%s provider_error_code=%s",
+                type(error).__name__,
+                *model_failure_fields(error),
+            )
         yield stream_event("error", status=503, detail="Chat is temporarily unavailable")
     finally:
         with anyio.CancelScope(shield=True):
