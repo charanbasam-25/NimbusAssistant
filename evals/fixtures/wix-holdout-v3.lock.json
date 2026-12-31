@@ -1,0 +1,27 @@
+{
+  "dataset_revision": "d662dc42479c14e202eccd832f8c4b66a035c4cc",
+  "sha256": "5d049e772740dcba869df4790cbe56155d7ed49709839c47ebdecbd1eceab43d",
+  "cases": 32,
+  "answerable": 28,
+  "declines": 4,
+  "gold_article_ids": 35,
+  "customer_worded": 32,
+  "drafted": "2026-12-20, before the query-rewrite (HyDE) idea; not used in any run before this lock",
+  "exact_overlap": 0,
+  "max_prior_question_token_jaccard": 0.273,
+  "gold_overlap_with_tuning_splits": [
+    "WXR3-03",
+    "WXR3-19"
+  ],
+  "gold_overlap_with_holdout_v2": [
+    "WXR3-07",
+    "WXR3-09",
+    "WXR3-11"
+  ],
+  "gold_overlap_with_expert": [
+    "WXR3-21",
+    "WXR3-22",
+    "WXR3-24"
+  ],
+  "notes": "WXR3-22 keeps one gold article; wix-payments-about-chargeback-fees is a near-duplicate and is not scored."
+}
