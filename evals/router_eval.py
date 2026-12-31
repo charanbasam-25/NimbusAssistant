@@ -1,10 +1,12 @@
 """Shared prompt provenance, metering and rewrite checks for Wix router replays."""
 
 from collections import Counter
+from functools import partial
 from hashlib import sha256
 import json
 
 from nimbus_api.agent.router import PROMPTS
+from nimbus_api.llm import chat_with_span
 from run_ticket_tasks import MeteredModel, rate
 
 REWRITE_KEYS = ("has_any", "has_all", "has_none")
@@ -29,9 +31,10 @@ class RouterMeter(MeteredModel):
     """Match ChatLLM's signature so only actual model calls are metered."""
     history_empty = None
 
-    def chat(self, messages, *, max_tokens=None):
+    def chat(self, messages, *, max_tokens=None, span_name="llm"):
         self.history_empty = not json.loads(messages[-1]["content"])["recent_turns"]
-        return super().chat(messages, max_tokens=max_tokens)
+        chat = partial(chat_with_span, self.client, span_name=span_name)
+        return self._call(chat, messages, max_tokens=max_tokens)
 
 
 def contains(text, phrases):

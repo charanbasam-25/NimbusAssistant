@@ -259,7 +259,7 @@ def test_gpt5_payload_and_reasoning_usage(monkeypatch, effort, expected):
         assert json.loads(request.data) == {
             "model": model.model,
             "messages": MESSAGES,
-            "temperature": 0,
+            **({"temperature": 0} if expected == "none" else {}),
             "max_completion_tokens": 96,
             "reasoning_effort": expected,
         }

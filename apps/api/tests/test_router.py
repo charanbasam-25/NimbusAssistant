@@ -1,6 +1,7 @@
 """Typed router checks before it joins the serving graph."""
 
 import json
+from io import BytesIO
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,7 @@ from nimbus_api.agent.router import (
     route_query,
 )
 from nimbus_api.llm import ChatServiceError, FakeLLM
+from nimbus_api import llm as transport
 
 
 def reply(intent="how_to", *, query="How do I publish a site?", clarify=False, question=None):
@@ -23,6 +25,33 @@ def reply(intent="how_to", *, query="How do I publish a site?", clarify=False, q
             "standalone_query": query,
         }
     )
+
+
+@pytest.mark.parametrize("effort", ["none", "low"])
+def test_router_settings_are_scoped_to_the_router_call(monkeypatch, effort):
+    monkeypatch.setenv("LLM_REASONING_EFFORT", "none")
+    monkeypatch.setenv("ROUTER_MODEL", "gpt-5.4-2026-03-05")
+    monkeypatch.setenv("ROUTER_REASONING_EFFORT", effort)
+    client = transport.ChatLLM("gpt-5.4-mini-2026-03-17", "https://fixture.invalid", "")
+    requests = []
+
+    def respond(request, *, timeout):
+        requests.append(json.loads(request.data))
+        return BytesIO(json.dumps({"choices": [{"message": {"content": reply("troubleshoot")}}]}).encode())
+
+    monkeypatch.setattr(transport, "urlopen", respond)
+    assert route_query(client, "My site is broken").intent == "troubleshoot"
+    client.chat([{"role": "user", "content": "Answer"}])
+    router, answer = requests
+    assert router["model"] == "gpt-5.4-2026-03-05"
+    assert router["reasoning_effort"] == effort
+    if effort == "low":
+        assert "temperature" not in router
+    else:
+        assert router["temperature"] == 0
+    assert answer["model"] == "gpt-5.4-mini-2026-03-17"
+    assert answer["reasoning_effort"] == "none"
+    assert answer["temperature"] == 0
 
 
 def test_router_masks_pii_and_keeps_first_turn_verbatim():

@@ -147,10 +147,15 @@ class ChatLLM:
         )
 
     def _complete(self, messages, *, span_name="llm", **options):
-        with tracing.span(span_name, "LLM", **{"llm.model_name": self.model}) as current:
+        model = self.model
+        effort = os.getenv("LLM_REASONING_EFFORT", "none")
+        if span_name == "llm.router":
+            model = os.getenv("ROUTER_MODEL", model)
+            effort = os.getenv("ROUTER_REASONING_EFFORT", effort)
+        with tracing.span(span_name, "LLM", **{"llm.model_name": model}) as current:
             started = perf_counter()
             try:
-                return self._request_completion(messages, **options)
+                return self._request_completion(messages, model=model, effort=effort, **options)
             finally:
                 tracing.annotate(current, **{
                     "llm.duration_ms": (perf_counter() - started) * 1000,
@@ -165,6 +170,8 @@ class ChatLLM:
         self,
         messages: list[dict[str, Any]],
         *,
+        model: str,
+        effort: str,
         max_tokens: int | None = None,
         tools: list[dict[str, Any]] | None = None,
         tool_choice: Literal["auto", "none", "required"] = "auto",
@@ -174,16 +181,17 @@ class ChatLLM:
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
-        is_gpt5 = self.model.startswith("gpt-5")
+        is_gpt5 = model.startswith("gpt-5")
         token_field = "max_completion_tokens" if is_gpt5 else "max_tokens"
         payload = {
-            "model": self.model,
+            "model": model,
             "messages": messages,
-            "temperature": 0,
-            token_field: self.max_tokens if max_tokens is None else max_tokens,
         }
+        if not is_gpt5 or effort == "none":
+            payload["temperature"] = 0
+        payload[token_field] = self.max_tokens if max_tokens is None else max_tokens
         if is_gpt5:
-            payload["reasoning_effort"] = os.getenv("LLM_REASONING_EFFORT", "none")
+            payload["reasoning_effort"] = effort
         if self.response_format is not None:
             payload["response_format"] = self.response_format
         if tools is not None:

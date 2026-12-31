@@ -94,7 +94,8 @@ def test_dev_resume_refuses_different_prompt_and_reuses_completed_cases(monkeypa
     monkeypatch.setenv("LLM_BASE_URL", "http://127.0.0.1:11434/v1")
     calls = []
 
-    def fake_chat(self, messages, *, max_tokens=None):
+    def fake_chat(self, messages, *, max_tokens=None, span_name="llm"):
+        assert span_name == "llm.router"
         calls.append(messages[0]["content"])
         return json.dumps({"intent": "out_of_scope", "standalone_query": "What's the best pizza place in Rome?"})
 

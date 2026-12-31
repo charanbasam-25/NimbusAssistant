@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from statistics import mean
 from time import perf_counter
@@ -60,6 +61,7 @@ def replay_case(case, client, version):
             "clarification_question": decision.clarification_question,
             "standalone_query": decision.standalone_query,
             "latency": latency, "tokens": meter.tokens, **usage,
+            "reasoning_tokens": client.usage.get("reasoning_tokens", 0) if meter.steps else 0,
             "cost": token_cost(usage, DEFAULT_PRICE_IN, DEFAULT_PRICE_OUT),
         }
         row["checks"] = check_turn(turn, row)
@@ -116,6 +118,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
     cases, lock = load_cases(args.split)
     client, metadata = model_endpoint(parser, args.allow_hosted)
+    metadata["model"] = os.getenv("ROUTER_MODEL", client.model)
+    metadata["reasoning_effort"] = os.getenv(
+        "ROUTER_REASONING_EFFORT", os.getenv("LLM_REASONING_EFFORT", "none")
+    )
     metadata.update(prompt_metadata(args.prompt), fixture_sha256=lock["sha256"], selected_split=args.split)
     args.out.mkdir(parents=True, exist_ok=True)
     path = args.out / "results.jsonl"

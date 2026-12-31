@@ -13,6 +13,7 @@ from contextlib import nullcontext
 from copy import copy
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
 from statistics import fmean
 from time import perf_counter
@@ -164,9 +165,12 @@ class UsageTracker:
             self.prompt_tokens += self.usage.get("prompt_tokens", 0)
             self.completion_tokens += self.usage.get("completion_tokens", 0)
 
-    def chat(self, messages, *, max_tokens=None):
+    def chat(self, messages, *, max_tokens=None, span_name="llm"):
+        from nimbus_api.llm import chat_with_span
+
         # Match ChatLLM so the router's keyword probe fails before metering starts.
-        return self._call(self.llm.chat, messages, max_tokens=max_tokens)
+        chat = partial(chat_with_span, self.llm, span_name=span_name)
+        return self._call(chat, messages, max_tokens=max_tokens)
 
     def chat_with_tools(self, *args, **kwargs):
         return self._call(self.llm.chat_with_tools, *args, **kwargs)
