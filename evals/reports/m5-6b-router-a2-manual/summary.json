@@ -1,0 +1,20 @@
+{
+  "labelled_turns": 30,
+  "pass_rate": 1.0,
+  "intent_accuracy": 1.0,
+  "clarify_accuracy": 1.0,
+  "rewrite_accuracy": null,
+  "p50_latency": 1.6587019999860786,
+  "p95_latency": 1.9517017499892972,
+  "total_cost": 0.1259925,
+  "prompt_version": "v2",
+  "prompt_sha256": "a46436820cbb23264c010c2650e73629d644e125e6c849088df9d021576c5bb0",
+  "model": "gpt-5.4-2026-03-05",
+  "reasoning_effort": "none",
+  "base_url_host": "api.openai.com",
+  "price_in": 2.5,
+  "price_out": 15,
+  "fixture_sha256": "2b6c520fe84b538353e64830e8c3332514dcaf282997e248ac01588d7cdad0c0",
+  "failed_ids": [],
+  "reasoning_tokens": 0
+}
