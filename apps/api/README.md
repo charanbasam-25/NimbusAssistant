@@ -27,7 +27,7 @@ LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-5.4-2026-03-05 \
 
 `OPENAI_API_KEY` is used only with the explicit official OpenAI base URL. Other compatible providers use `LLM_API_KEY`. For fully local generation, install `llama3.2:latest` with Ollama and start the same server without the two environment overrides. The answer-quality measurements in the [pipeline report](../../evals/reports/serving-pipeline.md) apply to the pinned hosted model.
 
-Open [Nimbus chat](http://127.0.0.1:8000/chat) after starting the API. Guests can ask public documentation questions immediately. To try regional access, generate local signing keys and seed the fictional accounts using the commands in the [setup handoff](../../NIMBUS_BUILD_HANDOFF.txt). Sign in with the seeded account and its local password. Click a citation to expand its numbered source passage. The conversation is local to the page, and each request sends the current question.
+Open [Nimbus chat](http://127.0.0.1:8001/chat) after starting the API. Guests can ask public documentation questions immediately. To try regional access, generate local signing keys and seed the fictional accounts using the commands in the [setup handoff](../../NIMBUS_BUILD_HANDOFF.txt). Sign in with the seeded account and its local password. Click a citation to expand its numbered source passage. The conversation is local to the page, and each request sends the current question.
 
 For an existing database, run `(cd apps/api && uv run alembic upgrade head)` before using chat feedback. Choose **Helpful** or **Not helpful** below a response. Selecting another option updates that response's vote.
 

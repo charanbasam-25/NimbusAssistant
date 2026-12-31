@@ -6,7 +6,7 @@ The walkthrough was captured in Chrome with PostgreSQL, Redis, Ollama embeddings
 
 ## Live walkthrough · about three minutes
 
-Start the local services and API from the [setup guide](../apps/api/README.md). Use the fictional R2 account seeded during [local setup](../NIMBUS_BUILD_HANDOFF.txt). Open [Nimbus chat](http://127.0.0.1:8000/chat) in a fresh browser session.
+Start the local services and API from the [setup guide](../apps/api/README.md). Use the fictional R2 account seeded during [local setup](../NIMBUS_BUILD_HANDOFF.txt). Open [Nimbus chat](http://127.0.0.1:8001/chat) in a fresh browser session.
 
 1. **Show public help.** Ask “When updating an array in React state, why should I pass a new array to the setter?” Open the numbered source and point out that the passage shows when to use a new array.
 2. **Show an access boundary.** As a guest, ask “How long is my Nimbus Cloud refund window?” Show the abstention. Sign in as R2 and ask it again. The fictional R2 policy gives a 30-day window from purchase.

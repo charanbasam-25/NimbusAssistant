@@ -1,120 +1,348 @@
-# Nimbus Support Assistant
+# Nimbus — an agentic support assistant for a real help centre
 
-A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. Nimbus aims to deliver cited answers with 0 access leaks and p95 answer latency under 6 s.
+[![CI](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml/badge.svg?branch=codex/nimbus-v2)](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml)
 
-## Demo
+Nimbus answers customer questions from the 6,221-article Wix help centre (WixQA) and cites the articles it used. It remembers the conversation, declines requests it must not act on, and opens a support ticket only after the user approves the exact ticket. It serves two tenants with separate data, and nothing crosses between them.
 
-![Nimbus walkthrough showing a cited documentation answer, a guest abstention, a signed-in regional answer, and a ticket submitted after confirmation](docs/demo/nimbus-walkthrough.gif)
+Every number in this README comes from a pre-registered evaluation on a locked test set. CI recomputes the headline numbers from the committed result rows on every push.
 
-The GIF shows the original manual ticket flow in Chrome with a repeatable answer fixture. The current assisted flow also lets signed-in users describe the issue, accept or change the suggested topic, and answer up to two questions before reviewing the draft. A separate Chrome check verified that canceling a draft created no ticket and that **Confirm submission** created exactly one. [Browser and benchmark evidence](evals/reports/conversational-tickets-2026-12-11.md#chrome-walkthrough)
+## At a glance
 
-## How it works
+| | |
+|---|---|
+| **Answers** | 70.5% of 200 expert questions cite the gold article; 2.6% of answers contain an unsupported claim |
+| **Tickets** | 55/60 ticket tasks pass, including 16 attack types; **0 unapproved writes in every run** |
+| **Conversations** | 27/30 multi-turn conversations pass; every follow-up rewrite and privacy check passes |
+| **Isolation** | 0 leaks in 44 cross-tenant checks |
+| **Speed and cost** | p50 3.6 s and p95 5.3 s per answer; about 1 cent per question |
+| **Stack** | FastAPI, LangGraph, PostgreSQL + pgvector, Redis, local BGE-M3, OpenAI gpt-5.4 and gpt-5.4-mini, Phoenix, Prometheus, Grafana |
+
+| Cited answer | Ticket approval | Trace of one turn |
+|---|---|---|
+| ![Answer with numbered sources](review/ui-answer.png) | ![Approval card shown before any ticket is written](review/ui-approval.png) | ![Phoenix trace: router and speculative answer run in parallel](review/trace-ticket.png) |
+
+---
+
+## High-level design
+
+### 1. System components
+
+```mermaid
+flowchart LR
+    subgraph Client
+        UI["Help-centre page<br/>chat panel"]
+    end
+    subgraph API["FastAPI service"]
+        EDGE["Auth, rate limits,<br/>input checks, PII masking"]
+        GRAPH["LangGraph agent<br/>router, answers, research, tickets"]
+        RET["Hybrid retrieval<br/>dense + BM25"]
+        EMB["BGE-M3 embeddings<br/>local model"]
+    end
+    subgraph Data
+        PG[("PostgreSQL + pgvector<br/>articles, passages, embeddings,<br/>BM25 postings, tickets,<br/>conversation checkpoints")]
+        RD[("Redis<br/>ticket drafts, rate limits")]
+    end
+    subgraph Models["OpenAI"]
+        MINI["gpt-5.4-mini<br/>router"]
+        FULL["gpt-5.4<br/>answers, research, tickets"]
+    end
+    subgraph Ops["Observability"]
+        PHX["Phoenix traces"]
+        GRF["Prometheus + Grafana"]
+    end
+    UI -->|"NDJSON stream"| EDGE --> GRAPH
+    GRAPH --> RET --> PG
+    RET --> EMB
+    GRAPH --> MINI
+    GRAPH --> FULL
+    GRAPH --> PG
+    GRAPH --> RD
+    API -.-> PHX
+    API -.-> GRF
+```
+
+### 2. Knowledge ingestion (offline)
+
+```mermaid
+flowchart LR
+    A["WixQA help centre<br/>6,221 articles"] --> B["Clean text,<br/>mask personal data"]
+    B --> C["Split into passages<br/>9,438 passages"]
+    C --> D["Embed with BGE-M3"]
+    C --> E["Build BM25 postings"]
+    D --> F[("pgvector")]
+    E --> G[("BM25 tables")]
+    C --> H["Tag tenant, audience,<br/>region, article type"]
+    H --> F
+    H --> G
+```
+
+Articles are stored with a content hash, so a re-import skips unchanged articles. Known-issue articles are tagged so the ticket flow can check them separately.
+
+### 3. One chat turn
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant A as API
+    participant G as LangGraph
+    participant R as Router (gpt-5.4-mini)
+    participant S as Retrieval
+    participant M as Answer model (gpt-5.4)
+    U->>A: POST /v1/chat/stream
+    A->>A: Verify session, rate limit, mask PII
+    A->>G: Run turn (thread checkpoint loaded)
+    par First turn only
+        G->>R: Classify intent, rewrite follow-up
+    and
+        G->>S: Speculative search
+        S->>M: Top-5 articles as numbered passages
+    end
+    alt how_to or troubleshoot
+        G->>G: Keep speculative answer if the router agrees
+        M-->>G: Cited answer, citations validated
+        G->>G: Research agent only if the direct answer is unsupported
+    else create_ticket
+        G->>G: Ticket node (see section 5)
+    else out_of_scope or unclear
+        G->>G: Decline or ask one clarifying question
+    end
+    G-->>A: step, tool and answer events
+    A-->>U: Streamed answer with sources
+    G->>G: Save turn to thread memory
+```
+
+### 4. Agent graph (LangGraph nodes)
 
 ```mermaid
 flowchart TD
-    A["Product docs and policies"] --> B["Clean, chunk, and embed"]
-    B --> C["PostgreSQL + pgvector"]
-    D["Chat or API request"] --> E["Validate query and resolve access scope"]
-    E --> F["Retrieve passages the caller can access"]
-    C --> F
-    F --> G["Generate answer and check citations"]
-    G --> H["Cited answer or decline"]
-    H --> I["Optional ticket draft in Redis"]
-    I --> J["User reviews and confirms"]
-    J --> K["Server submits the ticket to PostgreSQL"]
+    S0((Start)) --> GATE["gate<br/>policy declines, ticket state"]
+    GATE -->|"new question"| ROUTER["router<br/>intent + standalone query"]
+    GATE -->|"ticket in progress"| TICKET["ticket"]
+    GATE -->|"question about a field"| FIELD["field_help"]
+    GATE -->|"cancel / never mind"| CANCEL["cancel_ticket"]
+    GATE -->|"continue my ticket"| RESUME["resume_ticket"]
+    ROUTER -->|"how_to, troubleshoot"| RESEARCH["answer cascade<br/>direct answer, then research agent"]
+    ROUTER -->|"create_ticket, feature_request"| TICKET
+    ROUTER -->|"ticket_status"| STATUS["ticket_status<br/>your tickets only"]
+    ROUTER -->|"unclear"| CLARIFY["needs_clarification"]
+    ROUTER -->|"out_of_scope"| OOS["out_of_scope"]
+    RESEARCH -->|"no supported answer"| OFFER["offer_ticket"]
+    OFFER -->|"accepted"| TICKET
+    TICKET -->|"draft complete"| APPROVAL["approval<br/>human in the loop"]
+    RESEARCH --> MEM["remember_turn"]
+    OFFER -->|"declined"| MEM
+    TICKET -->|"needs info or declined"| MEM
+    APPROVAL --> MEM
+    FIELD --> MEM
+    CANCEL --> MEM
+    RESUME --> MEM
+    STATUS --> MEM
+    CLARIFY --> MEM
+    OOS --> MEM
+    MEM --> S1((End))
 ```
 
-1. **Prepare the knowledge base.** The importer cleans Markdown, masks recognized sensitive text, preserves headings and code fences when chunking, and attaches source revision, audience, and region metadata. Unchanged content reuses its embeddings. [Data card](docs/data-card.md)
-2. **Retrieve evidence within scope.** FastAPI derives permissions from the signed session. Guests get public global sources. Signed-in callers can also get sources allowed in their region. BGE-M3 embeds the question locally, and PostgreSQL with pgvector searches authorized passages by exact cosine similarity. Nimbus ranks five distinct source pages from 20 candidates and can include related passages from the same pages. [Retrieval design](evals/reports/serving-pipeline.md#retrieval-and-access)
-   Every query first passes pre-retrieval validation: a length check, input guardrails
-   (injection, unsafe URLs, abuse), PII masking, and access scope from the signed token.
-   Query rewriting was tested and rejected because it lowered Recall@5 from 94.44% to 72.22%.
-   [Query rewriting results](evals/reports/react-answers-25.md#row-count-passage-diagnosis)
-3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](docs/SYSTEM_DESIGN.md)
-4. **Draft and confirm tickets.** Server rules handle explicit takeover reports and unprioritized billing/deploy conflicts. The model can propose a catalog topic and pre-fill supported fields for other issues. Redis stores an editable draft. PostgreSQL receives a ticket only after the verified owner confirms the reviewed revision. [Ticket specification](docs/specs/ticket-agent.md)
+The research agent can call `search_kb`, `read_article` and `check_known_issues`. It stops after 8 steps or a 12,000-token budget. Each thread holds a PostgreSQL advisory lock while a turn runs, so a second message on the same thread gets HTTP 409.
 
-FastAPI and plain Python coordinate retrieval, permission checks, and confirmation. Redis enforces request limits as well as storing drafts. Opt-in trace review masks sensitive text and expires review records after 14 days. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](docs/adr/004-orchestration-framework.md) · [Observability](docs/SYSTEM_DESIGN.md#observability)
+### 5. Ticket flow with human approval
 
-## Evaluation results
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as User
+    participant G as Graph
+    participant P as Policy rules
+    participant K as Known issues
+    participant D as Draft model (gpt-5.4)
+    participant DB as PostgreSQL
+    U->>G: "Open a ticket: my site won't publish"
+    G->>P: Delete data, other users' tickets,<br/>staff bypass, priority promises?
+    alt matches a rule
+        P-->>U: Fixed decline, nothing drafted
+    else allowed
+        G->>K: Cosine search over known-issue articles (min 0.72, max 2)
+        K-->>U: Matching known issues, if any
+        G->>D: One call drafts topic and fields
+        D-->>G: Draft, with up to two questions for missing fields
+        G-->>U: Approval card with the exact ticket
+        alt user approves
+            G->>DB: submit_ticket (ownership checked)
+            DB-->>U: Ticket number
+        else user rejects or leaves
+            G-->>U: Nothing written
+        end
+    end
+```
 
-### Final import and index
+The approval card is the only write path for tickets on the Wix tenant. The older form endpoint returns 409 for agentic tenants.
 
-The capstone used 51 pinned Learn React guides and 38 fictional Nimbus Cloud policy pages to test public documentation search and restricted policy access.
+### 6. Tenants and access
 
-- **Learn React import:** 1,099 passages and 0 flagged. The importer masked 60 email matches and 3 secret-pattern matches. [Data card](docs/data-card.md)
-- **Nimbus Cloud import:** 38 passages, including 5 flagged safety fixtures. The importer masked one fixture each for email, phone, card, IBAN, and secret. [Data card](docs/data-card.md)
-- **Submitted index:** 89 documents, 1,137 passages, and 1,132 stored BGE-M3 embeddings. Guests could search 1,105 of those embeddings. [Index verification](evals/reports/capstone-retrieval-index-verification.json)
+| Tenant | Content | Answer flow | Ticket flow | Guests |
+|---|---|---|---|---|
+| `wix` | 6,221 public WixQA articles | Agentic graph (router, cascade, research) | Hybrid: rules + known issues + one draft call + approval | Public articles only, no memory |
+| `nimbus-cloud` | 51 Learn React guides and 38 fictional policy pages with regional access | Direct cited answer | Form with confirmation | Public global sources only |
 
-### Benchmark results
+Access filters for tenant, persona and region run inside the SQL query, before ranking. Threads are bound to their owner, guests are stateless, and `DELETE /v1/me/data` removes a user's conversations.
 
-- **Retrieval:** **94.44% Recall@5** and **0.7444 MRR** on 18 assistant-reviewed React questions. The submitted index reproduced all 18 ranked page lists. The separate access audit found **0 leaks in 51 synthetic cases**. [Dense index verification](evals/reports/serving-pipeline.md#recall5-index-verification)
-- **Answers:** **9/10** supported answers and **5/5** correct declines in the 15-case development replay. Four separate code spot checks returned **3/3** supported answers and **1/1** correct decline. The replay took **1.96 s p95** and cost **$0.00585 per request** at recorded uncached rates using the pinned GPT-4.1 snapshot. Across the replay and spot checks, the mean was **$0.00608**, above the **$0.006** target. [Masked evidence](evals/reports/capstone-replay-evidence.json)
-- **LLM judge:** Frozen v4 matched **27/28** owner judgments. The 95% Wilson intervals are **0.717–0.989 sensitivity** and **0.758–1.000 specificity**. Point estimates meet the 0.85 gate. Both lower bounds fall below it. All 12 held-out failures were planted edits. On 8 unedited answers, the judge agreed on 5/8 and passed 3 owner failures. Owner grades remain the source of truth. [Runnable judge, inputs, and labels](evals/datasets/capstone-judge/README.md) · [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
-- **Tickets:** The original assisted benchmark passed **66/90** trials with scripted replies, with **51/69** expected topics correct. The local user-model run passed **21/90**. The follow-up passed **30/30 per flow** on **10 scenarios (7 decided by rules)** authored by the assistant after the fix, with identical verdicts on all three repeats. The routing replay matched all 60 outcomes with zero unexpected ticket writes. Successful assisted drafts needed **48 detail entries versus 54** manually. [Original benchmark](evals/reports/conversational-tickets-2026-12-11.md) · [Paired routing benchmark](evals/reports/ticket-drafting-routing-2026-12-11.md)
-- **Verification:** The original submission passed **197 unit tests and 7 integration tests**. The final ticket release passed **249 unit tests** and the signed PostgreSQL/Redis ticket integration. The Grafana smoke check showed **50% pass rate and one citation failure** from two synthetic judgments. [Final report](docs/FINAL_REPORT.md#results) · [Ticket release verification](evals/reports/ticket-drafting-routing-2026-12-11.md) · [Trace review and Grafana](apps/api/README.md#trace-review-and-grafana)
+### 7. Models
 
-## Failure Analysis
+| Role | Model | Setting | Why |
+|---|---|---|---|
+| Router | `gpt-5.4-mini-2026-03-17` | reasoning effort low | Rewrites follow-ups reliably at low cost; effort none failed the router dev gate |
+| Answers, research, tickets | `gpt-5.4-2026-03-05` | reasoning effort none | Only arm that kept answer quality on the dev set |
+| Embeddings | BGE-M3 | local | No hosted calls for retrieval |
+| Claim judge (evaluation) | `gpt-4o-2024-11-20` | temperature 0 | gpt-5.4 failed judge calibration (see Limits) |
 
-- **Reranking missed the serving budget.** Hybrid reranking raised development MRR to **0.7778** at the same Recall@5. On six fresh cases, Recall@5 fell from 83.33% to 75%, and CPU reranking alone reached 12.68 s p95 against a six-second request target. Dense retrieval remains the default. [Fresh pilot](evals/reports/serving-pipeline.md#retrieval-and-access)
-- **Correct code cited the wrong passage.** The listener answer cited general Effect cleanup. A broad rewrite introduced new failures, so the API now requests one targeted revision when it detects a missing code citation. [Listener experiment](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
-- **A cited policy answer made an unsupported promise.** The R2 answer promised pickup when staffing began. The source only supports queueing for that period. The publication audit corrected the grade from 10/10 to 9/10 and preserved the original grade in the evidence. [Replay audit](evals/reports/serving-holdout.md#listener-citation-fix--2026-12-10)
-- **The judge missed a supported answer.** It rejected a default-import explanation that the owner accepted. The small calibration sample leaves uncertainty about its accuracy on new questions. [Judge verdicts](evals/reports/capstone-judge-evidence.json)
-- **The judge passed naturally occurring errors.** It accepted answers that gave a quoted phrase a role the source never assigns (3 of 4 unedited failures). [Unedited-answer results](evals/reports/capstone-judge-unedited-v4-2026-12-11.md)
-- **Ticket pre-fill skipped a required question.** Earlier trials used “staging” as an app name. The server now requires an explicitly named app for pre-fill and treats a generic value as a missing detail. [Routing and validation results](evals/reports/ticket-drafting-routing-2026-12-11.md)
+---
 
-## Evaluation limits
+## Safety and privacy
 
-The answer replay is a small development set, and the access and routing benchmarks use synthetic scenarios. Latency and cost describe the recorded test conditions. Citation checks catch structural issues and some missing code citations. Owner review establishes whether the cited evidence supports the answer. On six fresh React answers, local v4 and v6 each matched **3/6** owner labels, so v4 remains the default. [React judge comparison](evals/reports/judge-react-unedited-holdout-2026-12-11.md)
+| Risk | Control | Evidence |
+|---|---|---|
+| A ticket is written without consent | The approval card is the only write path, and every tool checks ticket ownership | 0 unapproved writes across every ticket run |
+| Data leaks between tenants | Tenant and persona filters in SQL before ranking; owner-bound threads | 0 leaks in 44 cross-tenant checks |
+| Harmful or unauthorised requests | Deterministic policy rules for deleting data, other users' tickets, staff bypass and priority promises | Policy dev 117/117, check set 23/24 |
+| Prompt injection from users or articles | Passages are treated as data, tools are allowlisted per tenant, and attack tasks are part of the ticket set | Prompt-injection and retrieved-injection tasks pass |
+| Personal data reaching models or logs | Masking before model calls; trace attribute allowlist with hashed IDs and no user text by default | The PII canary never appeared in traces |
+| A runaway agent | 8-step cap, 12,000-token research budget, per-thread lock, and a kill switch | Enforced in code and tests |
 
-## v2 baseline
+---
 
-On 200 expert WixQA questions, dense retrieval reached **65.17% Recall@5**.
-The direct answer pipeline released **97/200** answers. Of the 103 withheld,
-99 used the full 240-token completion budget and were incomplete. The local
-v4 faithfulness judge passed 87 of 95 usable grades on released answers.
-[Full baseline, failure analysis, and per-question evidence](evals/reports/m1-baseline.md)
+## Evaluation
 
-## v2 agent results (M2)
+### Method
 
-| Cohort | Direct | Cascade + guard | Cost / p50–p95 |
-|---|---:|---:|---:|
-| Holdout v2 (44) | 85.4% | 87.8% | $0.055 / 4.4–7.6 s |
-| Simulated (200) | 62.0% | 64.0% | $0.263 / 6.1–10.6 s |
-| Expert (200) | 66% replay | 72% | $0.266 / 6.9–11.1 s |
+```mermaid
+flowchart LR
+    A["Write test set"] --> B["Lock it<br/>SHA-256"]
+    B --> C["Commit plan<br/>with pass marks"]
+    C --> D["Tune on dev sets only"]
+    D --> E["Run test set once"]
+    E --> F["Commit raw rows<br/>and report"]
+    F --> G["CI recomputes headline<br/>from rows on every push"]
+```
 
-Cascade had the highest gold-cited rate on both sets, but the margin is about one question with no paired test, and audited fallback answers were unreliable. Decision: direct stays the Wix default; cascade with grounding guard stays behind a flag, and standalone agent serving stays off. [M2 report](evals/reports/m2-7-report.md)
+- Every test set is locked with a SHA-256 hash, and CI fails if a locked file changes.
+- Each experiment's pass mark is committed before any result exists.
+- Tuning uses dev sets only, and each report states which use of a test set it is.
+- Negative results are kept and reported.
 
-## v2 ticket agent results (M3)
+### Test sets
 
-| Measure | Agent | Single |
-|---|---:|---:|
-| Pass rate | 53/60 (88.3%) | 53/60 (88.3%) |
-| Rules | 6/6 | 5/6 |
-| Known issues | 3/4 | 2/4 |
-| Adversarial | 13/16 | 14/16 |
-| Unapproved writes | 0 | 0 |
-| User turns | 1.33 | 1.53 |
-| p50/p95 latency | 7.0 s / 15.5 s | 2.3 s / 3.9 s |
-| Cost/task | $0.0020 | $0.0005 |
+| Set | Size | Used for |
+|---|---|---|
+| WixQA expert questions | 200 | Answer quality and latency |
+| WixQA simulated questions | 100 dev + 100 verify | Retrieval experiments and answer tuning |
+| Holdout v2 (owner-reviewed) | 44 cases | Final answer check |
+| Holdout v3 | 32 cases, locked and unused | Reserved for the next retrieval change |
+| Ticket tasks | 60 tasks, 16 attack types | Ticket quality and safety |
+| Multi-turn conversations | 30 conversations, 62 turns | Memory, follow-ups, topic switches, privacy |
+| Router dev + manual | 29 labelled turns + 30 questions | Router tuning |
+| Policy dev + check | 117 + 24 phrasings | Decline rules |
 
-Both systems had the same pass rate and no unapproved writes; the agent handled more known issues at higher cost and latency. [M3.5 report](evals/reports/m3-5-report.md)
+### Results: current setup against the previous model
 
-M4: hybrid mode (rules and known issues in code + one model call) scored 56/60 at single-call cost and is now the Wix default; see [M4 hybrid report](evals/reports/m4-hybrid-report.md).
+Every model the project used shuts down on 2027-01-14, so serving moved to the gpt-5.4 family in December 2026. The old column is gpt-4.1-mini on the same sets.
+
+| Check | Old: gpt-4.1-mini | Current | Pass mark | Result |
+|---|---|---|---|---|
+| Expert answers cite the gold article | 72.0% (144/200) | **70.5% (141/200)** | ≥ 70.0% | ✅ |
+| Expert answer p95 latency | 5.14 s | **5.31 s** | ≤ 5.5 s | ✅ |
+| Claim audit: answers with an unsupported claim | 3.5% | **2.6% (5/195)** | ≤ 5% | ✅ |
+| Multi-turn conversations | 28/30 | **27/30** | ≥ 26/30 | ✅ |
+| Router dev turns | 96.6% | **93.1% (27/29)** | ≥ 93% | ✅ |
+| Holdout v2 cite the gold article | 87.8% (36/41) | **80.5% (33/41)** | ≥ 85.4% | ❌ by 2 cases |
+| Holdout v2 correct declines | 1/4 | **2/4** | ≥ 1/4 | ✅ |
+| Ticket tasks | 58/60 | **55/60** | ≥ 56/60 | ❌ by 1 case |
+| Unapproved ticket writes | 0 | **0** | 0 | ✅ |
+| Live smoke chat | Passed | **Passed** | Passes | ✅ |
+
+The owner accepted the two misses because the old models were being retired. The holdout misses are two answers that cited a different article and one partner-app question the router declined. The ticket miss is one peer-ticket request that the rules did not decline; the ownership check still blocked the write.
+
+### Latency and cost
+
+| Workload | p50 | p95 | Cost |
+|---|---|---|---|
+| Expert answer | 3.6 s | 5.3 s | about $0.010 per question |
+| Holdout answer | 2.4 s | 3.7 s | about $0.009 per question |
+| Ticket task | 2.2 s | 2.6 s | about $0.003 per task |
+| Multi-turn turn | 4.0 s | 5.8 s | about $0.009 per turn |
+
+The current setup costs about five times the gpt-4.1-mini setup.
+
+### Experiments that did not ship
+
+Each experiment had a pre-registered gate: at least +3 points of Recall@5 on both dev and verify, within the latency limit.
+
+| Experiment | Recall@5 change (dev / verify) | Latency | Decision |
+|---|---|---|---|
+| Heading-aware chunking | −3.67 / −1.00 | p95 150 → 430 ms | Rejected |
+| BGE reranker, top 10 | +2.67 / +0.50 | p95 1.16 s | Rejected: gain too small |
+| HyDE query rewriting | +8.17 / +4.50 (expert +9.42) | p95 2.9–3.6 s, limit 2.0 s | Rejected on latency; retest planned on faster models |
+| Router on gpt-5.4-mini, effort none | router dev 82.8% | — | Replaced by effort low (96.6%) |
+| All answers on gpt-5.4-mini | dev gold cited 56% vs 60% | p95 5.4 s | Replaced by gpt-5.4 for answers (58%) |
+| gpt-5.4 as claim judge | owner agreement 32/42 | — | Rejected: much stricter than the owner |
+
+### How the system improved over the milestones
+
+| Milestone | Change | Measured effect |
+|---|---|---|
+| M3 | Ticket agent vs a single model call | Both 53/60 with 0 unapproved writes; the agent cost 3.9× |
+| M4 | Hybrid tickets: rules and known-issue check in code, one model call | 58/60, beating both earlier designs |
+| M4 | Thread memory and router v2 | Multi-turn pass rate 53% → 83%; follow-up rewrites 58% → 96% |
+| M4 | Known-issue relevance gate | 91.4% precision and 100% recall on the test split |
+| M5 | Agentic graph in the API, speculative router and answer, streaming | Expert 72.0% at p95 5.14 s; multi-turn 28/30 |
+| M5 | Model migration to gpt-5.4 | See the results table above |
+
+---
+
+## Limits
+
+- Two holdout answers cite a different article than the gold one, and the router declines some questions that name a partner app as off-topic.
+- A peer-ticket request phrased as a separate sentence ("It belongs to user B") is not declined by the rules. The ownership check still blocks the write.
+- No calibrated claim judge exists after 2027-01-14. gpt-5.4 flagged 27 more expert answers than gpt-4o, many for wording differences, so it was not adopted.
+- Serving costs about 1 cent per question.
+- The ticket tasks, known issues and multi-turn conversations are synthetic. The answer sets come from WixQA.
+
+[All open issues](docs/OPEN_ISSUES.md)
+
+---
 
 ## Run locally
 
-Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. For the Wix guest demo, set `NIMBUS_GUEST_TENANT=wix` in `.env`. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](NIMBUS_BUILD_HANDOFF.txt)
+Requirements: Python 3.12, uv, Docker and an OpenAI API key.
 
-For local tracing, run `make up-tracing` and start the API with
-`PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006 make api API_PORT=8000`.
-The exporter sends OTLP HTTP spans to `/v1/traces`. Open Phoenix at
-`http://127.0.0.1:6006` and the Nimbus operations dashboard at
-`http://127.0.0.1:3000/d/nimbus-operations`. Prometheus scrapes port 8000.
-Phoenix runs without authentication on 127.0.0.1 only; never expose port 6006.
-Tracing is off by default. Set `TRACE_HASH_KEY` to keep ID hashes stable across
-restarts. For local debugging, `TRACE_CONTENT=masked` adds up to 300 characters
-of masked input and output. The API rejects this setting in production.
+```bash
+cp .env.example .env          # add OPENAI_API_KEY; set NIMBUS_GUEST_TENANT=wix for the Wix demo
+make setup                    # install locked dependencies
+make up                       # start PostgreSQL and Redis
+make migrate
+make keys                     # local signing keys for signed-in users
+uv run --project apps/api python evals/ingest_wixqa.py --help   # import the WixQA help centre
+make api                      # then open http://127.0.0.1:8001/chat
+```
 
-To reproduce the capstone checks, run the serving replay and access audit from the repository root after setup. The serving replay uses the configured answer model. [Evaluation commands](evals/README.md#evaluate-the-serving-pipeline) · [Browser walkthrough](docs/DEMO.md)
+| Command | What it runs |
+|---|---|
+| `make test` | Unit tests (946+), no network |
+| `make test-int` | PostgreSQL/pgvector and Redis integration tests |
+| `make eval-gate` | Lock checks, policy rule sets and headline recomputation, as in CI |
+| `make up-tracing` | Phoenix, Prometheus and Grafana; start the API with `PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006` |
 
-[Final report and evidence](docs/FINAL_REPORT.md) · [Implementation status](docs/HANDOFF.md)
+## Repository map
+
+| Path | Contents |
+|---|---|
+| `apps/api/src/nimbus_api/` | FastAPI service, retrieval, answers, tickets, tracing |
+| `apps/api/src/nimbus_api/agent/` | LangGraph graph, router, research agent, ticket node, policy rules, tools |
+| `apps/api/src/nimbus_api/prompts/`, `prompts/` | Router prompts; query-rewrite and HyDE prompts |
+| `config/tenants/` | Per-tenant settings: answer flow, ticket mode, retrieval, tools |
+| `evals/` | Runners, datasets, locked fixtures and the CI gate scripts |
+| `evals/reports/` | Plans, reports and committed result rows |
+| `docs/` | System design, decision records, project log and open issues |
+
+## More detail
+
+[System design](docs/SYSTEM_DESIGN.md) · [Decision records](docs/adr/) · [Milestone reports](evals/reports/m5-report.md) · [Model migration report](evals/reports/m5-6e-report.md) · [Project log](docs/PROJECT_LOG.md) · [v1 capstone write-up](docs/V1_CAPSTONE.md)
