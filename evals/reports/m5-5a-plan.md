@@ -49,3 +49,17 @@ Manual inspection of dev questions informed the hypothesis, so dev is optimistic
 Keep the same access filters. Pick on dev by highest Recall@5, then highest MRR@20, then lowest total p95. Run verify, expert and holdout v2 once each for that arm only.
 
 A win requires at least +3 percentage points in Recall@5 on both dev and verify, an expert drop of at most 1 point and total p95 including rewrite and retrieval at or below 2,000 ms. Otherwise keep no rewrite.
+
+## Part 4: HyDE latency (M5.5c)
+
+Part 3 found that q3 · HyDE raised Recall@5 by +8.17 on dev, +4.50 on verify and +9.42 on expert. It failed only the latency gate: rewrite p95 was about 2.7–3.4 s with gpt-4.1-mini-2025-04-14 and 96 output tokens. Part 4 tests whether a cheaper HyDE call keeps the gain within the latency limit. The retrieval path, prompt (prompts/hyde.v1.md), access filters and serving baseline stay as in Part 3.
+
+- l1 uses the same model with HyDE capped at 48 output tokens.
+- l2 uses gpt-4.1-nano-2025-04-14 with 96 output tokens.
+- l3 uses gpt-4.1-nano-2025-04-14 with 48 output tokens.
+
+The model and token cap become settings whose defaults keep today's behaviour. All tenants keep query_rewrite none. Rewrite latency is measured from live calls only; cached rewrites may be reused for recall but never for latency.
+
+Pick on dev by highest Recall@5, then highest MRR@20, then lowest total p95. This is the second use of dev for HyDE, so dev is optimistic. Then run verify, the M1 expert set and holdout v3 (evals/fixtures/wix-holdout-v3.jsonl, 28 answerable cases, locked at 651a76f) once each for that arm only. Verify is on its third use. Holdout v3 has never been run and is decisive.
+
+A win requires at least +3 percentage points in Recall@5 over serving on both verify and holdout v3, an expert drop of at most 1 point and total p95 including rewrite and retrieval at or below 2,000 ms. Otherwise keep no rewrite. If an arm wins, a separate check measures added time to the first answer token in the agentic chat flow before any tenant enables it.
