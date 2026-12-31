@@ -21,10 +21,7 @@ window.addEventListener("message", (event) => {
 });
 
 function closePanel() {
-  panel.classList.remove("expanded");
-  expand.setAttribute("aria-pressed", "false");
-  expand.textContent = "Expand";
-  scrim.hidden = true;
+  setExpanded(false);
   panel.inert = true;
   panel.classList.remove("open");
   launcher.setAttribute("aria-expanded", "false");
@@ -38,6 +35,14 @@ function syncLauncher() {
   launcher.setAttribute("aria-expanded", String(opened));
   launcher.setAttribute("aria-label", opened ? "Close help" : "Help");
   launcher.replaceChildren(launcherIcon(opened ? "×" : "?"), launcherText("Help"));
+}
+
+function setExpanded(on) {
+  panel.classList.toggle("expanded", on);
+  scrim.hidden = !on;
+  launcher.hidden = on;
+  expand.setAttribute("aria-pressed", String(on));
+  expand.textContent = on ? "Restore" : "Expand";
 }
 
 function launcherIcon(text) {
@@ -58,7 +63,7 @@ function onEscape(event) {
   if (event.key === "Escape" && !panel.inert && !event.defaultPrevented) closePanel();
 }
 
-function openPanel(message) {
+function openPanel(message, expanded = false) {
   if (!frame) {
     frame = document.createElement("iframe");
     frame.title = "Nimbus assistant chat";
@@ -69,6 +74,7 @@ function openPanel(message) {
   panel.inert = false;
   panel.classList.add("open");
   syncLauncher();
+  setExpanded(expanded);
   send({ type: "focus" });
   if (message) send(message);
 }
@@ -76,30 +82,18 @@ function openPanel(message) {
 document.addEventListener("keydown", onEscape);
 launcher.addEventListener("click", () => panel.inert ? openPanel() : closePanel());
 document.querySelector("#close").addEventListener("click", closePanel);
-expand.addEventListener("click", () => {
-  const expanded = panel.classList.toggle("expanded");
-  scrim.hidden = !expanded;
-  launcher.hidden = expanded;
-  expand.setAttribute("aria-pressed", String(expanded));
-  expand.textContent = expanded ? "Restore" : "Expand";
-});
-scrim.addEventListener("click", () => {
-  panel.classList.remove("expanded");
-  scrim.hidden = true;
-  launcher.hidden = false;
-  expand.setAttribute("aria-pressed", "false");
-  expand.textContent = "Expand";
-});
-document.querySelector("#try").addEventListener("click", () => openPanel());
-document.querySelector("#sign-in").addEventListener("click", () => openPanel({ type: "open-login" }));
+expand.addEventListener("click", () => setExpanded(!panel.classList.contains("expanded")));
+scrim.addEventListener("click", () => setExpanded(false));
+document.querySelector("#try").addEventListener("click", () => openPanel(null, true));
+document.querySelector("#sign-in").addEventListener("click", () => openPanel({ type: "open-login" }, true));
 document.querySelector("#ticket").addEventListener("click", () => {
-  openPanel({ type: "ask", text: "I need to open a support ticket." });
+  openPanel({ type: "ask", text: "I need to open a support ticket." }, true);
 });
 document.querySelector("#ask").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = question.value.trim();
   if (!text) return;
-  openPanel({ type: "ask", text });
+  openPanel({ type: "ask", text }, true);
   question.value = "";
 });
 
@@ -122,7 +116,7 @@ function promptButton(label, text) {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = label;
-  button.addEventListener("click", () => openPanel({ type: "ask", text }));
+  button.addEventListener("click", () => openPanel({ type: "ask", text }, true));
   return button;
 }
 

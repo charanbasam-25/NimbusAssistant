@@ -5,6 +5,7 @@ import re
 from typing import Any, Literal
 
 DEFAULT_TENANT = "nimbus-cloud"
+GUEST_DEFAULT_TENANT = "wix"
 TENANT_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 
 Persona = Literal["guest", "R1", "R2"]
@@ -27,7 +28,7 @@ def tenant_from_claims(claims: dict[str, Any] | None) -> str:
 
 
 def guest_tenant() -> str:
-    tenant = os.getenv("NIMBUS_GUEST_TENANT", DEFAULT_TENANT)
+    tenant = os.getenv("NIMBUS_GUEST_TENANT", GUEST_DEFAULT_TENANT)
     if not TENANT_ID.fullmatch(tenant):
         raise ValueError("NIMBUS_GUEST_TENANT must be a valid tenant ID")
     return tenant

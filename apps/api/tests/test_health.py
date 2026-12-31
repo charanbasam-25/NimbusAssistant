@@ -33,6 +33,14 @@ def test_nimbus_guest_suggestions(monkeypatch):
     assert guest["suggestions"] == NIMBUS_SUGGESTIONS
 
 
+def test_unset_guest_tenant_defaults_to_wix(monkeypatch):
+    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    with TestClient(app) as client:
+        guest = client.get("/me").json()
+    assert guest["product_name"] == "Wix"
+    assert guest["suggestions"] == WIX_SUGGESTIONS
+
+
 def test_liveness() -> None:
     response = TestClient(app).get("/health/live")
 

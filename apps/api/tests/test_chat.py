@@ -90,7 +90,11 @@ class DraftStore(RateStore):
 
 @pytest.fixture
 def chat_client(monkeypatch):
-    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "nimbus-cloud")
+    monkeypatch.delenv("ROUTER_MODEL", raising=False)
+    monkeypatch.delenv("ROUTER_REASONING_EFFORT", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    monkeypatch.delenv("LLM_REASONING_EFFORT", raising=False)
     monkeypatch.delenv("MODE", raising=False)
     private, public = generate_keypair()
     settings = TokenSettings(private_key_pem=private, public_key_pem=public)
@@ -543,9 +547,9 @@ def test_guest_stream_uses_configured_tenant_and_public_global_scope(offline, mo
     assert events[-1]["sources"][0]["source_url"] == "synthetic://wix/help"
 
 
-def test_guest_stream_defaults_to_nimbus_cloud(offline, monkeypatch):
+def test_guest_stream_uses_configured_nimbus_cloud(offline, monkeypatch):
     client, _, _ = offline
-    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "nimbus-cloud")
     scopes = []
     monkeypatch.setattr(
         main,

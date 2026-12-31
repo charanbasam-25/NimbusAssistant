@@ -128,7 +128,7 @@ def test_no_fallback_for_unknown_tenant(tmp_path, tenant_id):
 
 
 def test_signed_tenant_config_controls_search_answer_and_ticket_tools(monkeypatch):
-    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "nimbus-cloud")
     private, public = generate_keypair()
     keys = TokenSettings(private_key_pem=private, public_key_pem=public)
     monkeypatch.setattr(main, "get_token_settings", lambda: keys)

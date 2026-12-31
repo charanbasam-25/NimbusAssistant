@@ -48,7 +48,7 @@ class AvailableRateStore:
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+    monkeypatch.setenv("NIMBUS_GUEST_TENANT", "nimbus-cloud")
     original_settings_loader = main.get_token_settings
     original_settings_loader.cache_clear()
     connection = FakeConnection()
