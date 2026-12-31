@@ -28,7 +28,7 @@ from nimbus_api.retrieval import top_k_documents
 from run_judge_calibration import RUBRIC_VERSION, judge
 from run_retrieval_v2 import ROOT, load_cases, score, wix_coverage
 
-ANSWER_MODELS = ("gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17")
+ANSWER_MODELS = ("gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17", "gpt-5.4-2026-03-05")
 ANSWER_MODEL = os.getenv("LLM_MODEL", ANSWER_MODELS[0])
 if ANSWER_MODEL not in ANSWER_MODELS:
     ANSWER_MODEL = ANSWER_MODELS[0]

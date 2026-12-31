@@ -24,7 +24,7 @@ class RewriteCache:
         self.llm = router_model()
         if model is not None:
             self.llm.model = model
-        if self.llm.model not in (MODEL, NANO, "gpt-5.4-mini-2026-03-17"):
+        if self.llm.model not in (MODEL, NANO, "gpt-5.4-mini-2026-03-17", "gpt-5.4-2026-03-05"):
             raise ValueError("Unsupported rewrite snapshot")
         if max_tokens < 1:
             raise ValueError("Expected a positive token cap")

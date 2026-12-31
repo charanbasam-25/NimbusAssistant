@@ -4,7 +4,7 @@ import pytest
 from run_wix_answers_v2 import collect, public_case, summarize
 
 
-@pytest.mark.parametrize("model", ["gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17"])
+@pytest.mark.parametrize("model", ["gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17", "gpt-5.4-2026-03-05"])
 def test_pinned_answer_models_are_accepted(monkeypatch, capsys, model):
     import sys
 
