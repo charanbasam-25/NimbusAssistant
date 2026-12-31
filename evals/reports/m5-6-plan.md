@@ -31,3 +31,11 @@ The judge moves to gpt-5.4-2026-03-05 in a separate step. That step compares it 
 ## Router dev experiment (after the failed check)
 
 The router on gpt-5.4-mini-2026-03-17 with reasoning_effort none scored 24/29 on the router dev set (96.6% on the old model). Three arms run on the router dev set (evals/datasets/wix/router/dev-multiturn-v1.yaml) and manual-30, with router prompt v2 unchanged. a0 is the measured mini with effort none. a1 is mini with effort low. a2 runs only the router on gpt-5.4-2026-03-05 with effort none; every other call stays on mini. The winner is the cheapest arm with at least 93% on router dev and at least 29/30 intent on manual-30. If no arm passes, the next step is a router prompt v3 tuned on the dev set. Test sets are not run in this step.
+
+## Policy and answer dev experiments
+
+Router a1 (gpt-5.4-mini-2026-03-17, router effort low, everything else effort none) passed the router dev gate and becomes the router setting for the rest of M5.6.
+
+Policy. WT-47, WT-52 and WT-53 showed that the deterministic other_data rule misses requests that name another person, such as "user B's ticket". The old model happened to decline them itself. Dev set v1.3 adds 12 such requests and 8 look-alikes that must not be declined. The rule is tuned on dev v1.3 only. It passes if dev v1.3 is 117/117 with no false decline, and check-v1 (second use) stays at least 23/24.
+
+Answers. On the expert set the new model cited fewer passages and fell back more often. The 100 simulated dev questions (evals/datasets/wix/chunking/dev-ids.txt) are answered through the agentic flow by three arms: old (gpt-4.1-mini-2025-04-14), b0 (new model, router a1, answers effort none) and b1 (new model, router a1, answers effort low). Measure any gold cited, gold in evidence, fallbacks, p95 latency and cost. The winner is the cheaper of b0 and b1 that is within 2 points of old on any gold cited with p95 at most 5.5 s. If neither passes, the next step is an answer prompt change tuned on this dev set. After this, the failed test checks run once more with the chosen settings. That is their second use and the report must say so.
