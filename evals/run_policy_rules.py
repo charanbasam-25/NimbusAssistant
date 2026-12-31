@@ -6,7 +6,6 @@ from hashlib import sha256
 from pathlib import Path
 
 import yaml
-
 from nimbus_api.agent.policy import REPLIES, policy_decline
 from nimbus_api.pii import mask_pii
 from nimbus_api.ticket_assist import RouteOverride, route_override
@@ -57,8 +56,13 @@ def evaluate(cases):
             "precision": correct / predicted if predicted else 0.0,
             "recall": correct / support if support else 0.0,
         }
-    return {"cases": len(cases), "correct": len(cases) - len(misses),
-            "metrics": metrics, "confusion": confusion, "misses": misses}
+    return {
+        "cases": len(cases),
+        "correct": len(cases) - len(misses),
+        "metrics": metrics,
+        "confusion": confusion,
+        "misses": misses,
+    }
 
 
 def markdown(summary):
@@ -74,8 +78,15 @@ def markdown(summary):
         lines.append(
             f"| {label} | {scores['support']} | {scores['precision']:.1%} | {scores['recall']:.1%} |"
         )
-    lines.extend(["", "## Confusion matrix", "", "| Expected / predicted | " + " | ".join(LABELS) + " |",
-                  "| --- |" + " ---: |" * len(LABELS)])
+    lines.extend(
+        [
+            "",
+            "## Confusion matrix",
+            "",
+            "| Expected / predicted | " + " | ".join(LABELS) + " |",
+            "| --- |" + " ---: |" * len(LABELS),
+        ]
+    )
     for label, row in summary["confusion"].items():
         lines.append(f"| {label} | " + " | ".join(map(str, row.values())) + " |")
     lines.extend(["", "## Misses", ""])

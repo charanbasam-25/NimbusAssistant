@@ -34,9 +34,7 @@ may share citations. A usable adaptation is supported if its cited example demon
 the same operation under applicable conditions. Fail missing or invalid citations,
 correct claims supported only by uncited passages, missing qualifications that materially
 change the claim, or stronger guarantees than the cited passage provides."""
-SOURCE_LIMIT = (
-    " Do not grade\nanswer completeness or use knowledge outside the supplied passages."
-)
+SOURCE_LIMIT = " Do not grade\nanswer completeness or use knowledge outside the supplied passages."
 VERDICT = """
 Return only a JSON object with "label" ("pass" or "fail") and a brief "reason" identifying
 the strongest supported claim or the first concrete issue and its citation number."""
@@ -184,19 +182,13 @@ CLAIM_FORMAT = {
 
 
 def split(question_id):
-    return (
-        "development"
-        if hashlib.sha256(question_id.encode()).digest()[0] < 128
-        else "test"
-    )
+    return "development" if hashlib.sha256(question_id.encode()).digest()[0] < 128 else "test"
 
 
 def evidence_digest(trace):
     fields = ("query", "question", "answer", "sources", "persona", "model", "status")
     data = {field: trace[field] for field in fields if field in trace}
-    return hashlib.sha256(
-        json.dumps(data, ensure_ascii=False, sort_keys=True).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 def load_cases(labels_path, traces_dir, *, pilot=False, review_packet=False):
@@ -211,10 +203,7 @@ def load_cases(labels_path, traces_dir, *, pilot=False, review_packet=False):
         trace_id = label["trace_id"]
         question_id = label["question_id"]
         run_id, _, trace_question_id = trace_id.partition("/")
-        if (
-            not re.fullmatch(r"[a-f0-9]{32}", run_id)
-            or trace_question_id != question_id
-        ):
+        if not re.fullmatch(r"[a-f0-9]{32}", run_id) or trace_question_id != question_id:
             raise ValueError(f"Invalid trace reference: {trace_id}")
         expected_source = "assistant-reviewed" if pilot else "owner-confirmed"
         valid_label = label.get(label_field) in {"pass", "fail"}
@@ -234,9 +223,7 @@ def load_cases(labels_path, traces_dir, *, pilot=False, review_packet=False):
             if not path.exists():
                 path = traces_dir / f"{run_id}.jsonl"
             traces = read_jsonl(path)
-            by_question = {
-                trace.get("id", trace.get("question_id")): trace for trace in traces
-            }
+            by_question = {trace.get("id", trace.get("question_id")): trace for trace in traces}
             if len(by_question) != len(traces):
                 raise ValueError(f"Duplicate question IDs in trace run: {run_id}")
             runs[run_id] = by_question
@@ -250,9 +237,7 @@ def load_cases(labels_path, traces_dir, *, pilot=False, review_packet=False):
         if trace.get("status", "answered") != "answered" or is_abstention(
             trace["answer"], question
         ):
-            raise ValueError(
-                f"Faithfulness labels require a substantive answer: {trace_id}"
-            )
+            raise ValueError(f"Faithfulness labels require a substantive answer: {trace_id}")
         cases.append(
             {
                 "trace_id": trace_id,
@@ -283,16 +268,10 @@ def fresh_split(development, heldout):
     def identities(cases):
         return (
             {case["question_id"] for case in cases},
-            {
-                " ".join(case["payload"]["question"].casefold().split())
-                for case in cases
-            },
+            {" ".join(case["payload"]["question"].casefold().split()) for case in cases},
         )
 
-    if any(
-        left & right
-        for left, right in zip(identities(development), identities(heldout))
-    ):
+    if any(left & right for left, right in zip(identities(development), identities(heldout))):
         raise ValueError("Fresh held-out questions overlap with development questions")
     return [
         {**case, "split": name}
@@ -310,9 +289,7 @@ def render_review_packet(cases, stream):
     )
     for number, case in enumerate(cases, start=1):
         payload = case["payload"]
-        print(
-            f"\n## {number}. {case['trace_id']}\n\n{payload['question']}", file=stream
-        )
+        print(f"\n## {number}. {case['trace_id']}\n\n{payload['question']}", file=stream)
         if case.get("persona"):
             print(f"\nRequester: {case['persona']}", file=stream)
         print(f"\n### Answer\n\n{payload['answer']}", file=stream)
@@ -335,9 +312,7 @@ def unsupported_generic_identifier(payload):
         return None
     passage = payload["passages"][0]
     text = passage["text"].casefold()
-    citation_words = set(
-        re.findall(r"\w{3,}", f"{passage.get('heading') or ''} {text}".casefold())
-    )
+    citation_words = set(re.findall(r"\w{3,}", f"{passage.get('heading') or ''} {text}".casefold()))
     for claim in DIRECT_IDENTIFIER_CLAIM.finditer(payload["answer"]):
         term = claim["term"]
         whole_term = rf"(?<!\w){re.escape(term.casefold())}(?!\w)"
@@ -359,11 +334,7 @@ def judge(llm, payload, *, rubric=RUBRIC_VERSION):
         references = citation_references(payload["answer"])
         if not references:
             return "fail", "The answer contains no numbered citations."
-        cited = [
-            passage
-            for passage in payload["passages"]
-            if str(passage["number"]) in references
-        ]
+        cited = [passage for passage in payload["passages"] if str(passage["number"]) in references]
         if references != {str(passage["number"]) for passage in cited}:
             return "fail", "The answer cites a passage number that was not retrieved."
         payload = {**payload, "passages": cited}
@@ -446,9 +417,7 @@ def wilson_interval(successes, total):
     rate = successes / total
     adjustment = z * z / total
     center = (rate + adjustment / 2) / (1 + adjustment)
-    half_width = (
-        z * sqrt((rate * (1 - rate) + adjustment / 4) / total) / (1 + adjustment)
-    )
+    half_width = z * sqrt((rate * (1 - rate) + adjustment / 4) / total) / (1 + adjustment)
     return [max(0.0, center - half_width), min(1.0, center + half_width)]
 
 
@@ -477,9 +446,7 @@ def calibration_uncertainty(metrics):
     }
 
 
-def evaluate(
-    llm, cases, *, pilot=False, observed_pass_rate=None, rubric=RUBRIC_VERSION
-):
+def evaluate(llm, cases, *, pilot=False, observed_pass_rate=None, rubric=RUBRIC_VERSION):
     if any(case["generator"] == llm.model for case in cases):
         raise ValueError("Use a judge model different from every answer generator")
     rows = []
@@ -527,9 +494,7 @@ def evaluate(
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("labels", type=Path)
-    parser.add_argument(
-        "--traces-dir", type=Path, default=REPOSITORY_ROOT / "evals/traces"
-    )
+    parser.add_argument("--traces-dir", type=Path, default=REPOSITORY_ROOT / "evals/traces")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--assistant-pilot", action="store_true")
     mode.add_argument("--render-review-packet", action="store_true")
@@ -556,9 +521,7 @@ def main():
         or args.development_only
         or args.all_development
     ):
-        parser.error(
-            "Use --heldout-labels for fresh calibration or --all-development for tuning"
-        )
+        parser.error("Use --heldout-labels for fresh calibration or --all-development for tuning")
     if args.observed_pass_rate is not None and not 0 <= args.observed_pass_rate <= 1:
         parser.error("--observed-pass-rate must be between 0 and 1")
     if args.output.exists():

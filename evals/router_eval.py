@@ -1,9 +1,9 @@
 """Shared prompt provenance, metering and rewrite checks for Wix router replays."""
 
+import json
 from collections import Counter
 from functools import partial
 from hashlib import sha256
-import json
 
 from nimbus_api.agent.router import PROMPTS
 from nimbus_api.llm import chat_with_span
@@ -29,6 +29,7 @@ def prompt_metadata(version):
 
 class RouterMeter(MeteredModel):
     """Match ChatLLM's signature so only actual model calls are metered."""
+
     history_empty = None
 
     def chat(self, messages, *, max_tokens=None, span_name="llm"):

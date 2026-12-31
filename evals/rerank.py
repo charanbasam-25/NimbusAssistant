@@ -30,9 +30,7 @@ class PassageReranker:
         from sentence_transformers import CrossEncoder
 
         self.name = model or os.environ.get("RERANK_MODEL", DEFAULT_MODEL)
-        self.revision = revision or os.environ.get(
-            "RERANK_REVISION", PINNED.get(self.name, "")
-        )
+        self.revision = revision or os.environ.get("RERANK_REVISION", PINNED.get(self.name, ""))
         if not re.fullmatch("[a-f0-9]{40}", self.revision):
             raise ValueError("Set RERANK_REVISION to the model's full commit SHA")
         self.device = device
@@ -64,9 +62,9 @@ class PassageReranker:
         texts = ["\n".join(filter(None, [h["heading"], h["content"]])) for h in hits]
         tokenizer = self.encoder.tokenizer
         queries = [query] * len(hits)
-        lengths = tokenizer(
-            queries, texts, truncation=False, return_length=True, verbose=False
-        )["length"]
+        lengths = tokenizer(queries, texts, truncation=False, return_length=True, verbose=False)[
+            "length"
+        ]
         self.longest_pair = max(self.longest_pair, *lengths)
         if max(lengths) <= self.max_length:
             pairs = list(zip(queries, texts, strict=True))
@@ -106,13 +104,9 @@ class PassageReranker:
                     {k: col[i] for k, col in encoded.items()}
                     for i in range(start, min(start + self.batch_size, len(owners)))
                 ]
-                inputs = tokenizer.pad(batch, padding=True, return_tensors="pt").to(
-                    self.device
-                )
+                inputs = tokenizer.pad(batch, padding=True, return_tensors="pt").to(self.device)
                 logits = self.encoder.model(**inputs).logits.flatten().tolist()
-                for owner, logit in zip(
-                    owners[start : start + len(batch)], logits, strict=True
-                ):
+                for owner, logit in zip(owners[start : start + len(batch)], logits, strict=True):
                     if not math.isfinite(logit):
                         raise ValueError("Nonfinite reranker window score")
                     scores[owner] = max(scores[owner], logit)

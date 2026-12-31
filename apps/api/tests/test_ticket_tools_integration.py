@@ -1,10 +1,10 @@
 """PostgreSQL integration coverage for ticket agent tools and tenant isolation."""
-from uuid import uuid4
+
 import re
+from uuid import uuid4
 
 import psycopg
 import pytest
-
 from nimbus_api.agent import tools
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.tickets import TicketOwner
@@ -67,18 +67,23 @@ def test_query_my_tickets_is_read_only_and_uses_select_only_sql():
                 sql = str(query)
                 result = self.connection.execute(query, params)
                 if sql == "SET TRANSACTION READ ONLY":
-                    self.read_only = self.connection.execute(
-                        "SELECT current_setting('transaction_read_only')"
-                    ).fetchone()[0] == "on"
+                    self.read_only = (
+                        self.connection.execute(
+                            "SELECT current_setting('transaction_read_only')"
+                        ).fetchone()[0]
+                        == "on"
+                    )
                 elif sql.lstrip().upper().startswith("SELECT ID::TEXT"):
                     self.select_sql = sql
-                    with pytest.raises(psycopg.errors.ReadOnlySqlTransaction):
-                        with self.connection.transaction():
-                            self.connection.execute(
-                                "INSERT INTO tickets (owner_user_id, region, subject, category, body, tenant_id) "
-                                "VALUES (%s, 'R1', 'must fail', 'other', 'must fail', 'wix')",
-                                (user_id,),
-                            )
+                    with (
+                        pytest.raises(psycopg.errors.ReadOnlySqlTransaction),
+                        self.connection.transaction(),
+                    ):
+                        self.connection.execute(
+                            "INSERT INTO tickets (owner_user_id, region, subject, category, body, tenant_id) "
+                            "VALUES (%s, 'R1', 'must fail', 'other', 'must fail', 'wix')",
+                            (user_id,),
+                        )
                     self.insert_rejected = True
                 return result
 

@@ -7,7 +7,6 @@ from uuid import uuid4
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-
 from nimbus_api import main, trace_review
 from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
@@ -29,6 +28,7 @@ def test_stream_capture_requires_server_enablement_and_per_request_consent(
     from nimbus_api.llm import ChatLLM, FakeLLM
 
     monkeypatch.delenv("NIMBUS_GUEST_TENANT", raising=False)
+
     class Connection:
         transaction = staticmethod(nullcontext)
 

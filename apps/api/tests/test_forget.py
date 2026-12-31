@@ -10,7 +10,6 @@ import psycopg
 import pytest
 from langgraph.checkpoint.base import empty_checkpoint
 from langgraph.checkpoint.postgres import PostgresSaver
-
 from nimbus_api.agent.graph import postgres_checkpointer
 from nimbus_api.config import database_url
 from nimbus_api.forget import forget_user
@@ -118,15 +117,18 @@ def test_forget_real_checkpoints_and_feedback_cascade():
             saver.put_writes(saved, [("history", "private")], "task")
         db.execute(
             "INSERT INTO users (id, email, password_hash, home_region, tenant_id) "
-            "VALUES (%s, %s, 'fixture', 'R1', %s)", (user, f"{user}@example.test", tenant),
+            "VALUES (%s, %s, 'fixture', 'R1', %s)",
+            (user, f"{user}@example.test", tenant),
         )
         answer_id = db.execute(
             "INSERT INTO answer_feedback (tenant_id, user_id, persona, outcome) "
-            "VALUES (%s, %s, 'R1', 'answered') RETURNING answer_id", (tenant, user),
+            "VALUES (%s, %s, 'R1', 'answered') RETURNING answer_id",
+            (tenant, user),
         ).fetchone()[0]
         db.execute(
             "INSERT INTO trace_review (answer_id, tenant_id, question, answer, evidence, low_score) "
-            "VALUES (%s, %s, 'private', 'private', '[]', false)", (answer_id, tenant),
+            "VALUES (%s, %s, 'private', 'private', '[]', false)",
+            (answer_id, tenant),
         )
         counts = forget_user(db, DraftStore(), saver, tenant, user)
         assert counts == {"threads": 2, "drafts": 0, "query_log": 0, "answer_feedback": 1}
@@ -135,7 +137,10 @@ def test_forget_real_checkpoints_and_feedback_cascade():
                 f"SELECT thread_id FROM {table} WHERE thread_id = ANY(%s)", (threads + others,)
             )
             assert {row[0] for row in rows} == set(others)
-        assert db.execute("SELECT 1 FROM trace_review WHERE answer_id = %s", (answer_id,)).fetchone() is None
+        assert (
+            db.execute("SELECT 1 FROM trace_review WHERE answer_id = %s", (answer_id,)).fetchone()
+            is None
+        )
         event = db.execute(
             "SELECT attributes FROM events WHERE tenant_id = %s AND event_type = 'user_data_forgotten'",
             (tenant,),

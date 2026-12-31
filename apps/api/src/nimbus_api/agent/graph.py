@@ -7,8 +7,8 @@ import os
 import re
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextvars import copy_context
 from contextlib import closing, contextmanager, nullcontext
+from contextvars import copy_context
 from copy import copy
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -16,24 +16,29 @@ from typing import Any, Literal, TypedDict, cast
 from uuid import UUID
 
 from fastapi import HTTPException
-from opentelemetry import trace
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.postgres import PostgresSaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
+from opentelemetry import trace
 
-from nimbus_api import tracing
-from nimbus_api import ticket_assist, tickets
+from nimbus_api import ticket_assist, tickets, tracing
 from nimbus_api.access import DEFAULT_TENANT, Persona, persona_from_claims, tenant_from_claims
-from nimbus_api.agent.policy import REPLIES, policy_decline
-from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
-from nimbus_api.agent.research import run_research
 from nimbus_api.agent import approval
+from nimbus_api.agent.policy import REPLIES, policy_decline
+from nimbus_api.agent.research import run_research
+from nimbus_api.agent.router import HISTORY_ENTRY_CHARS, HISTORY_LIMIT, route_query
 from nimbus_api.agent.ticket import (
-    CANCEL_TICKET, RESUME_TICKET, TICKET_REQUEST_PREFIX, WITHHELD_REPLY, is_field_reply,
-    run_hybrid_ticket, run_single_ticket, run_ticket_agent,
+    CANCEL_TICKET,
+    RESUME_TICKET,
+    TICKET_REQUEST_PREFIX,
+    WITHHELD_REPLY,
+    is_field_reply,
+    run_hybrid_ticket,
+    run_single_ticket,
+    run_ticket_agent,
 )
 from nimbus_api.agent.tools import _TICKET_TOOLS, _TOOLS, ToolContext, run_tool, utc_now
 from nimbus_api.config import TenantConfig
@@ -103,9 +108,17 @@ def gate(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
     raw_query = context.raw_query
     context.validate_query(raw_query)
     persona = persona_from_claims(context.claims)
-    tenant_id = context.guest_tenant if context.claims is None and context.guest_tenant else tenant_from_claims(context.claims)
+    tenant_id = (
+        context.guest_tenant
+        if context.claims is None and context.guest_tenant
+        else tenant_from_claims(context.claims)
+    )
     config = context.resolve_config(tenant_id)
-    update: AnswerState = {"query": mask_pii(raw_query).text, "persona": persona, "tenant_id": tenant_id}
+    update: AnswerState = {
+        "query": mask_pii(raw_query).text,
+        "persona": persona,
+        "tenant_id": tenant_id,
+    }
     if context.resolve_flow is not None:
         update["answer_flow"] = context.resolve_flow(config)
     return update
@@ -157,7 +170,9 @@ def _start_step(node):
     writer({"node": node})
 
 
-def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _agentic_gate(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     _start_step("gate")
     update = gate(state, runtime)
     update["router_intent"] = None
@@ -175,10 +190,14 @@ def _agentic_gate(state: AnswerState, runtime: Runtime[AnswerContext], config: R
     return update
 
 
-def _remember_turn(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _remember_turn(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     result = {**state["result"], **state.get("speculation", {})}
     if state.get("ticket_pause_notice"):
-        result["answer"] += "\n\nYour ticket isn't finished. Say “continue my ticket” to pick it up."
+        result["answer"] += (
+            "\n\nYour ticket isn't finished. Say “continue my ticket” to pick it up."
+        )
     update: AnswerState = {"result": result} if "speculation" in state else {}
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
@@ -201,7 +220,9 @@ def _normalized_query(query: str) -> str:
 
 
 def _answer_tokens(usage: dict[str, int]) -> int:
-    return usage.get("total_tokens", usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0))
+    return usage.get(
+        "total_tokens", usage.get("prompt_tokens", 0) + usage.get("completion_tokens", 0)
+    )
 
 
 def _speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext]):
@@ -218,7 +239,7 @@ def _run_speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext])
     try:
         with transaction():
             passages = retrieve(state, runtime)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 — Speculation must not interrupt the main request.
         logger.warning("Speculative lookup failed: %s", type(error).__name__)
         return None, 0
     try:
@@ -226,7 +247,7 @@ def _run_speculative_direct(state: AnswerState, runtime: Runtime[AnswerContext])
         if answer["status"] not in {"answered", "abstained", "withheld"}:
             raise ValueError("Invalid direct answer status")
         return answer, _answer_tokens(answer.get("usage") or {})
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001 — Speculation must not interrupt the main request.
         logger.warning("Speculative generation failed: %s", type(error).__name__)
         return None, _answer_tokens(getattr(context.llm, "usage", {}) or {})
 
@@ -243,11 +264,20 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         question = conversation.get("last_question")
         switching = question or state.get("status") == "known_issue"
         router = context.router_llm or context.llm
-        options = {"history": history, "product_name": config.product_name, "version": config.prompts.router}
+        options = {
+            "history": history,
+            "product_name": config.product_name,
+            "version": config.prompts.router,
+        }
         if context.raise_unavailable:
             options["raise_unavailable"] = True
         direct = None
-        if switching or state.get("history") or policy_decline(context.raw_query) or policy_decline(query):
+        if (
+            switching
+            or state.get("history")
+            or policy_decline(context.raw_query)
+            or policy_decline(query)
+        ):
             decision = route_query(router, query, **options)
         else:
             # Chat clients keep mutable usage, finish reason and response format per call.
@@ -263,31 +293,56 @@ def agentic_router(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
         if switching:
             if intent in {"create_ticket", "feature_request", "needs_clarification"}:
                 # A field answer must retain the user's words, not the router's rewrite.
-                return {"intent": "create_ticket", "router_intent": intent, "query": query,
-                        "speculation": speculation}
+                return {
+                    "intent": "create_ticket",
+                    "router_intent": intent,
+                    "query": query,
+                    "speculation": speculation,
+                }
             if intent in {"how_to", "troubleshoot", "ticket_status", "out_of_scope"}:
                 return {
-                    "intent": intent, "router_intent": intent, "query": decision.standalone_query, "result": {},
-                    "speculation": speculation, "ticket_pause_notice": True,
+                    "intent": intent,
+                    "router_intent": intent,
+                    "query": decision.standalone_query,
+                    "result": {},
+                    "speculation": speculation,
+                    "ticket_pause_notice": True,
                     "ticket_conversation": {
-                        **conversation, "last_question": None,
+                        **conversation,
+                        "last_question": None,
                         "paused_question": question or (None, "known_issue"),
                         "paused_reply": state["result"]["answer"],
                     },
                 }
-        result = {"clarification_question": decision.clarification_question} if decision.needs_clarification else {}
-        if (direct is not None and intent in {"how_to", "troubleshoot"}
-                and _normalized_query(decision.standalone_query) == _normalized_query(query)):
+        result = (
+            {"clarification_question": decision.clarification_question}
+            if decision.needs_clarification
+            else {}
+        )
+        if (
+            direct is not None
+            and intent in {"how_to", "troubleshoot"}
+            and _normalized_query(decision.standalone_query) == _normalized_query(query)
+        ):
             speculation = {"speculative": "used", "wasted_answer_tokens": 0}
             result = direct
-        return {"intent": intent, "router_intent": intent, "query": decision.standalone_query, "result": result,
-                "speculation": speculation}
+        return {
+            "intent": intent,
+            "router_intent": intent,
+            "query": decision.standalone_query,
+            "result": result,
+            "speculation": speculation,
+        }
     except Exception as error:
         if runtime.context.raise_unavailable and isinstance(error, ChatServiceError):
             raise
         logger.warning("Agent router failed: %s", type(error).__name__)
-        return {"intent": "withheld", "status": "withheld", "result": _agentic_error(),
-                "speculation": speculation}
+        return {
+            "intent": "withheld",
+            "status": "withheld",
+            "result": _agentic_error(),
+            "speculation": speculation,
+        }
 
 
 def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
@@ -295,41 +350,75 @@ def agentic_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> Ans
     fallback = False
     speculation = state.get("speculation", {})
     try:
-        direct = state["result"] if speculation.get("speculative") == "used" else _direct_step(state, runtime)
+        direct = (
+            state["result"]
+            if speculation.get("speculative") == "used"
+            else _direct_step(state, runtime)
+        )
         if direct["status"] == "answered":
-            return {"result": {**direct, **speculation, "answer_path": "direct", "fallback": False},
-                    "status": "answered"}
+            return {
+                "result": {**direct, **speculation, "answer_path": "direct", "fallback": False},
+                "status": "answered",
+            }
         fallback = True
         result = {**_cascade_research(state, runtime)["result"], **speculation}
         if result["status"] == "abstained":
             summary = {"query": state["query"], "result": result}
-            result = {**result, "answer": "I couldn't find a verified answer. Would you like to open a ticket?"}
+            result = {
+                **result,
+                "answer": "I couldn't find a verified answer. Would you like to open a ticket?",
+            }
             return {"result": result, "status": "abstained", "research_summary": summary}
         return {"result": result, "status": result["status"]}
     except Exception as error:
         if runtime.context.raise_unavailable and (
-            isinstance(error, ChatServiceError) or isinstance(error, HTTPException) and error.status_code == 503
+            isinstance(error, ChatServiceError)
+            or isinstance(error, HTTPException)
+            and error.status_code == 503
         ):
             raise
         logger.warning("Agent research failed: %s", type(error).__name__)
-        return {"result": {**_agentic_error(), **speculation, "fallback": fallback}, "status": "withheld"}
+        return {
+            "result": {**_agentic_error(), **speculation, "fallback": fallback},
+            "status": "withheld",
+        }
 
 
 def _agentic_error() -> dict[str, Any]:
-    return {"status": "withheld", "answer": "I can’t complete that request right now.",
-            "sources": [], "answer_found": False, "reason": "agent unavailable"}
+    return {
+        "status": "withheld",
+        "answer": "I can’t complete that request right now.",
+        "sources": [],
+        "answer_found": False,
+        "reason": "agent unavailable",
+    }
 
 
 def _fixed_reply(answer: str, status: str = "answered"):
     def node(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-        result = {"status": status, "answer": answer, "sources": [], "answer_found": True, "reason": None}
+        result = {
+            "status": status,
+            "answer": answer,
+            "sources": [],
+            "answer_found": True,
+            "reason": None,
+        }
         return {"result": result, "status": status}
+
     return node
 
 
 def _clarification(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
-    answer = (state.get("result") or {}).get("clarification_question") or "Could you share a bit more detail?"
-    result = {"status": "answered", "answer": answer, "sources": [], "answer_found": False, "reason": None}
+    answer = (state.get("result") or {}).get(
+        "clarification_question"
+    ) or "Could you share a bit more detail?"
+    result = {
+        "status": "answered",
+        "answer": answer,
+        "sources": [],
+        "answer_found": False,
+        "reason": None,
+    }
     return {"result": result, "status": "answered"}
 
 
@@ -337,9 +426,11 @@ def _verified_owner(context: AnswerContext) -> TicketOwner | None:
     owner, claims = context.ticket_owner, context.claims
     if owner is None or claims is None:
         return None
-    if (str(claims.get("sub")) == str(owner.user_id)
-            and claims.get("tenant_id") == owner.tenant_id
-            and claims.get("region") == owner.region):
+    if (
+        str(claims.get("sub")) == str(owner.user_id)
+        and claims.get("tenant_id") == owner.tenant_id
+        and claims.get("region") == owner.region
+    ):
         return owner
     return None
 
@@ -349,25 +440,33 @@ def _owns_thread(owner: TicketOwner, thread: str) -> bool:
     if not thread.startswith(prefix):
         return False
     try:
-        return str(UUID(thread[len(prefix):])) == thread[len(prefix):]
+        return str(UUID(thread[len(prefix) :])) == thread[len(prefix) :]
     except ValueError:
         return False
 
 
 def _tool_context(state, context, config):
     return ToolContext(
-        context.connection, state["tenant_id"], state["persona"],
-        context.resolve_config(state["tenant_id"]), _verified_owner(context), context.ticket_store,
+        context.connection,
+        state["tenant_id"],
+        state["persona"],
+        context.resolve_config(state["tenant_id"]),
+        _verified_owner(context),
+        context.ticket_store,
         config.get("configurable", {}).get("thread_id"),
-        context.known_issue_lookup, context.continue_after_known_issue,
+        context.known_issue_lookup,
+        context.continue_after_known_issue,
         approval_clock=context.approval_clock,
         raise_unavailable=context.raise_unavailable,
     )
 
 
 def _sign_in_required() -> AnswerState:
-    result = {**_agentic_error(), "answer": "Please sign in to open or check support tickets.",
-              "reason": "sign in required"}
+    result = {
+        **_agentic_error(),
+        "answer": "Please sign in to open or check support tickets.",
+        "reason": "sign in required",
+    }
     return {"result": result, "status": "withheld"}
 
 
@@ -380,13 +479,19 @@ def _policy_result(original: str, message: str) -> AnswerState | None:
         return None
     reply = REPLIES[category]
     result = {
-        "status": "declined", "reason": f"policy:{category}", "topic_id": None,
-        "reply": reply, "answer": reply, "sources": [],
+        "status": "declined",
+        "reason": f"policy:{category}",
+        "topic_id": None,
+        "reply": reply,
+        "answer": reply,
+        "sources": [],
     }
     return {"result": result, "status": "declined", "pending_approval": None}
 
 
-def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _ticket_status(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     _start_step("ticket_status")
     if not _verified_owner(runtime.context):
         return _sign_in_required()
@@ -396,20 +501,29 @@ def _ticket_status(state: AnswerState, runtime: Runtime[AnswerContext], config: 
     filters = runtime.context.ticket_status_filters
     observed = run_tool(
         "query_my_tickets" if filters else "get_my_tickets",
-        filters or {}, _tool_context(state, runtime.context, config),
+        filters or {},
+        _tool_context(state, runtime.context, config),
     )
     if not observed.ok:
         return _fixed_reply(observed.error or "Tickets unavailable.", "withheld")(state, runtime)
-    result = {"status": "answered", "answer": "Here are your recent tickets.",
-              "tickets": (observed.data or {}).get("items", []), "sources": [], "answer_found": True}
+    result = {
+        "status": "answered",
+        "answer": "Here are your recent tickets.",
+        "tickets": (observed.data or {}).get("items", []),
+        "sources": [],
+        "answer_found": True,
+    }
     return {"result": result, "status": "answered"}
 
 
 def _fresh_ticket_conversation(previous):
     return {
         "shown_issues": previous.get("shown_issues", []),
-        "draft": None, "last_question": None, "history": [],
-        "answers": {}, "question_counts": {},
+        "draft": None,
+        "last_question": None,
+        "history": [],
+        "answers": {},
+        "question_counts": {},
     }
 
 
@@ -429,7 +543,11 @@ def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
     _discard_ticket_draft(previous, runtime.context, owner)
     return {
         "status": "cancelled",
-        "result": {"status": "cancelled", "answer": "Okay, I stopped this ticket. Nothing was sent.", "sources": []},
+        "result": {
+            "status": "cancelled",
+            "answer": "Okay, I stopped this ticket. Nothing was sent.",
+            "sources": [],
+        },
         "ticket_conversation": _fresh_ticket_conversation(previous),
         "pending_approval": None,
     }
@@ -438,10 +556,12 @@ def _cancel_ticket(state: AnswerState, runtime: Runtime[AnswerContext]) -> Answe
 def _asks_about_field(message: str, field: str) -> bool:
     label = re.escape(field.replace("_", " "))
     normalized = _normalized_query(message).replace("’", "'").rstrip("?.! ")
-    return bool(re.fullmatch(
-        rf"(?:what do you mean(?: by)?|what is|what's|which) (?:(?:my|a|the) )?(?:{label}|that)",
-        normalized,
-    ))
+    return bool(
+        re.fullmatch(
+            rf"(?:what do you mean(?: by)?|what is|what's|which) (?:(?:my|a|the) )?(?:{label}|that)",
+            normalized,
+        )
+    )
 
 
 def _field_help(state: AnswerState, runtime: Runtime[AnswerContext]) -> AnswerState:
@@ -537,11 +657,16 @@ def _run_ticket_node(state, runtime, config, handler):
         answers.setdefault(topic, {})[field] = masked
     tool_context = replace(
         _tool_context(state, context, config),
-        shown_issues=tuple(shown), field_answers=answers, question_counts=counts,
+        shown_issues=tuple(shown),
+        field_answers=answers,
+        question_counts=counts,
         current_draft=previous.get("draft"),
     )
     result = handler(
-        context.llm, "\n".join([*history, message]), tool_context, state.get("research_summary"),
+        context.llm,
+        "\n".join([*history, message]),
+        tool_context,
+        state.get("research_summary"),
     )
     if result.get("status") == "withheld":
         result.update(reply=WITHHELD_REPLY, answer=WITHHELD_REPLY)
@@ -559,10 +684,14 @@ def _run_ticket_node(state, runtime, config, handler):
         if source.get("id") not in shown:
             shown.append(source["id"])
     output: AnswerState = {
-        "result": result, "status": result["status"], "pending_approval": result.get("pending_approval"),
+        "result": result,
+        "status": result["status"],
+        "pending_approval": result.get("pending_approval"),
         "ticket_conversation": {
             "history": [*history, history_message] if history_message else history,
-            "shown_issues": shown, "answers": answers, "question_counts": counts,
+            "shown_issues": shown,
+            "answers": answers,
+            "question_counts": counts,
             "last_question": last_question,
             "draft": result.get("draft") or previous.get("draft"),
         },
@@ -570,21 +699,28 @@ def _run_ticket_node(state, runtime, config, handler):
     return output
 
 
-def _ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _ticket(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     _start_step("ticket")
     settings = runtime.context.resolve_config(state["tenant_id"])
-    handler = {"agent": run_ticket_agent, "single": run_single_ticket,
-               "hybrid": run_hybrid_ticket}[settings.ticket_mode]
+    handler = {"agent": run_ticket_agent, "single": run_single_ticket, "hybrid": run_hybrid_ticket}[
+        settings.ticket_mode
+    ]
     return _run_ticket_node(state, runtime, config, handler)
 
 
-def _offer_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _offer_ticket(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     owner = _verified_owner(runtime.context)
     thread = config.get("configurable", {}).get("thread_id", "")
     if owner is None or not _owns_thread(owner, thread):
         return {"ticket_offer_accepted": False}
-    return {"ticket_offer_accepted": interrupt({"offer": state["result"]["answer"]}) is True,
-            "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0}}
+    return {
+        "ticket_offer_accepted": interrupt({"offer": state["result"]["answer"]}) is True,
+        "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0},
+    }
 
 
 def _approval_reply(action, decision):
@@ -605,7 +741,9 @@ def _approval_reply(action, decision):
     return "The ticket action was not completed."
 
 
-def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig) -> AnswerState:
+def _approve_ticket(
+    state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+) -> AnswerState:
     _start_step("approval")
     context = runtime.context
     owner = _verified_owner(context)
@@ -613,31 +751,47 @@ def _approve_ticket(state: AnswerState, runtime: Runtime[AnswerContext], config:
     pending = state["pending_approval"]
     action = pending["action"]
     owned = (
-        owner is not None and _owns_thread(owner, thread) and pending["thread_id"] == thread
-        and pending["owner_id"] == str(owner.user_id) and pending["tenant_id"] == owner.tenant_id
+        owner is not None
+        and _owns_thread(owner, thread)
+        and pending["thread_id"] == thread
+        and pending["owner_id"] == str(owner.user_id)
+        and pending["tenant_id"] == owner.tenant_id
     )
     if not owned:
         decision = {"status": "rejected", "reason": "owner or tenant mismatch"}
     else:
         enabled = context.resolve_config(owner.tenant_id).enabled_tools
-        if "ticket_catalog" not in enabled or (action == "submit_ticket" and "submit_ticket" not in enabled):
+        if "ticket_catalog" not in enabled or (
+            action == "submit_ticket" and "submit_ticket" not in enabled
+        ):
             decision = {"status": "rejected", "reason": "tool unavailable"}
         else:
             result = approval.approval_node(
-                state, Runtime(context=approval.ApprovalContext(
-                    context.connection, context.ticket_store, owner, owner.tenant_id, thread,
-                    clock=context.approval_clock,
-                )),
+                state,
+                Runtime(
+                    context=approval.ApprovalContext(
+                        context.connection,
+                        context.ticket_store,
+                        owner,
+                        owner.tenant_id,
+                        thread,
+                        clock=context.approval_clock,
+                    )
+                ),
             )
             decision = result["approval_result"]
         if action == "submit_ticket":
-            tickets.discard_submitted_draft(context.ticket_store, owner, UUID(str(pending["target_id"])))
+            tickets.discard_submitted_draft(
+                context.ticket_store, owner, UUID(str(pending["target_id"]))
+            )
     outcome = decision["status"]
     return {
-        "approval_result": decision, "status": outcome,
+        "approval_result": decision,
+        "status": outcome,
         "result": {"status": outcome, "answer": _approval_reply(action, decision), "sources": []},
         "ticket_conversation": _fresh_ticket_conversation(state.get("ticket_conversation", {})),
-        "pending_approval": None, "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0},
+        "pending_approval": None,
+        "speculation": {"speculative": "skipped", "wasted_answer_tokens": 0},
     }
 
 
@@ -647,7 +801,18 @@ def _intent_target(state: AnswerState) -> str:
     intent = state.get("intent")
     if intent in {"how_to", "troubleshoot"}:
         return "research"
-    return intent if intent in {"out_of_scope", "ticket_status", "create_ticket", "feature_request", "needs_clarification"} else "out_of_scope"
+    return (
+        intent
+        if intent
+        in {
+            "out_of_scope",
+            "ticket_status",
+            "create_ticket",
+            "feature_request",
+            "needs_clarification",
+        }
+        else "out_of_scope"
+    )
 
 
 def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler=None):
@@ -656,14 +821,29 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("remember_turn", tracing.node("remember_turn", _remember_turn))
     graph.add_node("router", tracing.node("router", agentic_router))
     graph.add_node("research", tracing.node("research", agentic_research))
-    graph.add_node("out_of_scope", tracing.node("out_of_scope", lambda state, runtime: state.get("result") if state.get("intent") == "withheld" else _fixed_reply("I can only help with questions about this product.", "withheld")(state, runtime)))
+    graph.add_node(
+        "out_of_scope",
+        tracing.node(
+            "out_of_scope",
+            lambda state, runtime: (
+                state.get("result")
+                if state.get("intent") == "withheld"
+                else _fixed_reply("I can only help with questions about this product.", "withheld")(
+                    state, runtime
+                )
+            ),
+        ),
+    )
     graph.add_node("ticket_status", tracing.node("ticket_status", _ticket_status))
     graph.add_node("cancel_ticket", tracing.node("cancel_ticket", _cancel_ticket))
     graph.add_node("resume_ticket", tracing.node("resume_ticket", _resume_ticket))
     if ticket_handler is None:
         graph.add_node("ticket", tracing.node("ticket", _ticket))
     else:
-        def ticket_node(state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig):
+
+        def ticket_node(
+            state: AnswerState, runtime: Runtime[AnswerContext], config: RunnableConfig
+        ):
             return _run_ticket_node(state, runtime, config, ticket_handler)
 
         graph.add_node("ticket", tracing.node("ticket", ticket_node))
@@ -671,7 +851,12 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
     graph.add_node("offer_ticket", tracing.node("offer_ticket", _offer_ticket))
     graph.add_node("approval", tracing.node("approval", _approve_ticket))
     graph.add_node("needs_clarification", tracing.node("needs_clarification", _clarification))
-    graph.add_node("agent_error", tracing.node("agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"}))
+    graph.add_node(
+        "agent_error",
+        tracing.node(
+            "agent_error", lambda state, runtime: {"result": _agentic_error(), "status": "withheld"}
+        ),
+    )
     graph.add_edge(START, "gate")
     if ticket_intent not in {None, "create_ticket", "feature_request", "ticket_status"}:
         raise ValueError(f"Invalid direct ticket intent: {ticket_intent}")
@@ -681,7 +866,9 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
         question = conversation.get("last_question")
         continuing = question or state.get("status") == "known_issue"
         message = state["query"].strip()
-        if (continuing or conversation.get("draft") or conversation.get("paused_question")) and CANCEL_TICKET.fullmatch(message):
+        if (
+            continuing or conversation.get("draft") or conversation.get("paused_question")
+        ) and CANCEL_TICKET.fullmatch(message):
             return "cancel_ticket"
         if conversation.get("paused_question") and RESUME_TICKET.fullmatch(message):
             return "resume_ticket"
@@ -693,31 +880,75 @@ def build_agentic_graph(*, checkpointer=None, ticket_intent=None, ticket_handler
             return "ticket"
         if question and is_field_reply(question, message, state["tenant_id"]):
             return "ticket"
-        if state.get("status") == "known_issue" and message.casefold().rstrip(".!") == "open a ticket anyway":
+        if (
+            state.get("status") == "known_issue"
+            and message.casefold().rstrip(".!") == "open a ticket anyway"
+        ):
             return "ticket"
-        if not continuing and _verified_owner(runtime.context) and TICKET_REQUEST_PREFIX.match(message):
-            if runtime.context.resolve_config(state["tenant_id"]).ticket_mode in {"single", "hybrid"}:
-                return "ticket"
+        if (
+            not continuing
+            and _verified_owner(runtime.context)
+            and TICKET_REQUEST_PREFIX.match(message)
+            and runtime.context.resolve_config(state["tenant_id"]).ticket_mode
+            in {"single", "hybrid"}
+        ):
+            return "ticket"
         return "router"
 
-    graph.add_conditional_edges("gate", after_gate, {
-        "ticket": "ticket", "ticket_status": "ticket_status", "cancel_ticket": "cancel_ticket",
-        "resume_ticket": "resume_ticket", "router": "router", "field_help": "field_help",
-    })
-    graph.add_conditional_edges("router", _intent_target, {
-        "research": "research", "out_of_scope": "out_of_scope", "ticket_status": "ticket_status",
-        "create_ticket": "ticket", "feature_request": "ticket",
-        "needs_clarification": "needs_clarification", "agent_error": "agent_error",
-    })
-    graph.add_conditional_edges("research", lambda state: "offer" if state["status"] == "abstained"
-                                and not state.get("ticket_pause_notice") else "end",
-                                {"offer": "offer_ticket", "end": "remember_turn"})
-    graph.add_conditional_edges("offer_ticket", lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
-                                {"ticket": "ticket", "end": "remember_turn"})
-    graph.add_conditional_edges("ticket", lambda state: "approval" if state["status"] == "pending_approval" else "end",
-                                {"approval": "approval", "end": "remember_turn"})
-    for name in ("approval", "cancel_ticket", "resume_ticket", "field_help", "out_of_scope", "ticket_status",
-                 "needs_clarification", "agent_error"):
+    graph.add_conditional_edges(
+        "gate",
+        after_gate,
+        {
+            "ticket": "ticket",
+            "ticket_status": "ticket_status",
+            "cancel_ticket": "cancel_ticket",
+            "resume_ticket": "resume_ticket",
+            "router": "router",
+            "field_help": "field_help",
+        },
+    )
+    graph.add_conditional_edges(
+        "router",
+        _intent_target,
+        {
+            "research": "research",
+            "out_of_scope": "out_of_scope",
+            "ticket_status": "ticket_status",
+            "create_ticket": "ticket",
+            "feature_request": "ticket",
+            "needs_clarification": "needs_clarification",
+            "agent_error": "agent_error",
+        },
+    )
+    graph.add_conditional_edges(
+        "research",
+        lambda state: (
+            "offer"
+            if state["status"] == "abstained" and not state.get("ticket_pause_notice")
+            else "end"
+        ),
+        {"offer": "offer_ticket", "end": "remember_turn"},
+    )
+    graph.add_conditional_edges(
+        "offer_ticket",
+        lambda state: "ticket" if state["ticket_offer_accepted"] else "end",
+        {"ticket": "ticket", "end": "remember_turn"},
+    )
+    graph.add_conditional_edges(
+        "ticket",
+        lambda state: "approval" if state["status"] == "pending_approval" else "end",
+        {"approval": "approval", "end": "remember_turn"},
+    )
+    for name in (
+        "approval",
+        "cancel_ticket",
+        "resume_ticket",
+        "field_help",
+        "out_of_scope",
+        "ticket_status",
+        "needs_clarification",
+        "agent_error",
+    ):
         graph.add_edge(name, "remember_turn")
     graph.add_edge("remember_turn", END)
     return graph.compile(checkpointer=checkpointer)
@@ -738,8 +969,13 @@ def _cascade_research(state: AnswerState, runtime: Runtime[AnswerContext]) -> An
     _start_step("fallback")
     context = runtime.context
     config = context.resolve_config(state["tenant_id"])
-    tool_context = ToolContext(context.connection, state["tenant_id"], state["persona"], config,
-                               raise_unavailable=context.raise_unavailable)
+    tool_context = ToolContext(
+        context.connection,
+        state["tenant_id"],
+        state["persona"],
+        config,
+        raise_unavailable=context.raise_unavailable,
+    )
     result = research_fallback(context.llm, state["query"], tool_context)
     return {"result": result, "status": result["status"]}
 
@@ -755,7 +991,11 @@ def build_cascade_graph(*, checkpointer=None):
     graph.add_edge("retrieve", "respond")
     graph.add_conditional_edges(
         "respond",
-        lambda state: "end" if state.get("answer_flow") == "direct" or state["result"]["status"] == "answered" else "research",
+        lambda state: (
+            "end"
+            if state.get("answer_flow") == "direct" or state["result"]["status"] == "answered"
+            else "research"
+        ),
         {"end": END, "research": "research"},
     )
     graph.add_edge("research", END)
@@ -833,11 +1073,15 @@ def read_thread(connection_string, owner, thread_id):
 
 
 @contextmanager
-def _locked_turn(connection_string, context, *, thread_id=None, resume=None, require_existing=False):
+def _locked_turn(
+    connection_string, context, *, thread_id=None, resume=None, require_existing=False
+):
     owner = _verified_owner(context)
     if owner is None:
         raise PermissionError("sign in required")
-    if (thread_id is not None and not _owns_thread(owner, thread_id)) or (resume is not None and thread_id is None):
+    if (thread_id is not None and not _owns_thread(owner, thread_id)) or (
+        resume is not None and thread_id is None
+    ):
         raise PermissionError("owner or tenant mismatch")
     if thread_id is None:
         thread_id = approval.new_thread_id(owner.tenant_id, owner.user_id)
@@ -849,9 +1093,13 @@ def _locked_turn(connection_string, context, *, thread_id=None, resume=None, req
             _existing_thread(snapshot, owner)
         interrupted = bool(snapshot.interrupts)
         if resume is not None and not interrupted:
-            raise ThreadConflictError("This conversation has no pending interaction.", code="no_pending")
+            raise ThreadConflictError(
+                "This conversation has no pending interaction.", code="no_pending"
+            )
         if resume is None and interrupted:
-            raise ThreadConflictError("Resolve the pending interaction before starting a new turn.", code="pending")
+            raise ThreadConflictError(
+                "Resolve the pending interaction before starting a new turn.", code="pending"
+            )
         if require_existing and resume is not None:
             offer = "offer" in snapshot.interrupts[0].value
             if offer != isinstance(resume, bool):
@@ -867,8 +1115,13 @@ def run_agentic_turn(connection_string, context, **options):
 
 
 _STEP_NAMES = {
-    "gate": "gate", "router": "router", "research": "answer", "fallback": "research",
-    "ticket": "ticket", "ticket_status": "ticket", "approval": "approval",
+    "gate": "gate",
+    "router": "router",
+    "research": "answer",
+    "fallback": "research",
+    "ticket": "ticket",
+    "ticket_status": "ticket",
+    "approval": "approval",
 }
 _PUBLIC_TOOLS = frozenset(_TOOLS) | frozenset(_TICKET_TOOLS)
 
@@ -878,7 +1131,9 @@ def stream_chat_graph(graph, context, inputs, config=None, *, thread_id=None):
     state = {}
     interrupts = ()
     active = set()
-    chunks = graph.stream(inputs, config, context=context, stream_mode=["updates", "custom", "values"])
+    chunks = graph.stream(
+        inputs, config, context=context, stream_mode=["updates", "custom", "values"]
+    )
     with closing(chunks):
         for mode, data in chunks:
             if mode == "values":
@@ -888,9 +1143,12 @@ def stream_chat_graph(graph, context, inputs, config=None, *, thread_id=None):
                 if isinstance(node, str) and node in _STEP_NAMES:
                     active.add(node)
                     yield {"type": "step", "name": _STEP_NAMES[node], "state": "start"}
-                elif (data.get("type") == "tool" and isinstance(data.get("name"), str)
-                      and data["name"] in _PUBLIC_TOOLS
-                      and isinstance(data.get("ok"), bool)):
+                elif (
+                    data.get("type") == "tool"
+                    and isinstance(data.get("name"), str)
+                    and data["name"] in _PUBLIC_TOOLS
+                    and isinstance(data.get("ok"), bool)
+                ):
                     yield {"type": "tool", "name": data["name"], "ok": data["ok"]}
             elif mode == "updates":
                 if "__interrupt__" in data:
@@ -912,7 +1170,10 @@ def stream_chat_graph(graph, context, inputs, config=None, *, thread_id=None):
                         event["path"] = "research" if update["result"].get("fallback") else "direct"
                     yield event
     # Internal only. The API applies its normal reply projection before sending anything.
-    yield {"type": "result", "state": {**state, "thread_id": thread_id, "__interrupt__": interrupts}}
+    yield {
+        "type": "result",
+        "state": {**state, "thread_id": thread_id, "__interrupt__": interrupts},
+    }
 
 
 def stream_agentic_turn(connection_string, context, **options):

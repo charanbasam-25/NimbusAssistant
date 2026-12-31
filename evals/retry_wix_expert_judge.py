@@ -64,15 +64,11 @@ class CompactChatLLM(ChatLLM):
 
 def retry(row, *, model, url, max_tokens=1536, compact=False):
     client = CompactChatLLM if compact else ChatLLM
-    llm = client(
-        model, url, "", timeout=360, max_tokens=max_tokens, response_format=FORMAT
-    )
+    llm = client(model, url, "", timeout=360, max_tokens=max_tokens, response_format=FORMAT)
     payload = {
         "question": row["query"],
         "answer": row["answer"],
-        "passages": [
-            {"number": hit["number"], "text": hit["text"]} for hit in row["passages"]
-        ],
+        "passages": [{"number": hit["number"], "text": hit["text"]} for hit in row["passages"]],
     }
     try:
         label, reason = judge(llm, payload)
@@ -102,9 +98,7 @@ def main():
     if len(answers) != 200 or answers.keys() != original.keys():
         raise ValueError("Expected the complete expert answer and verdict checkpoints")
     pending = [
-        (key, answers[key])
-        for key, row in original.items()
-        if row["judge_label"] == "invalid"
+        (key, answers[key]) for key, row in original.items() if row["judge_label"] == "invalid"
     ]
     if len(pending) != 43:
         raise ValueError("Expected exactly 43 original invalid verdicts")
@@ -117,8 +111,7 @@ def main():
     truncated = [
         (row["question_id"], answers[row["question_id"]])
         for row in retries
-        if row["judge_label"] == "invalid"
-        and row["judge_usage"].get("completion_tokens") == 1536
+        if row["judge_label"] == "invalid" and row["judge_usage"].get("completion_tokens") == 1536
     ]
     if truncated:
         recovered = collect(

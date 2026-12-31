@@ -42,20 +42,12 @@ def rank_articles(hits, *, aggregate=False):
     for id_, group in grouped.items():
         best = sorted(group, key=lambda entry: (-entry[1]["score"], entry[0]))
         representative = best[0][1]
-        value = (
-            sum(hit["score"] for _, hit in best[:2])
-            if aggregate
-            else representative["score"]
-        )
+        value = sum(hit["score"] for _, hit in best[:2]) if aggregate else representative["score"]
         ranked.append(Article(id_, representative["chunk_id"], value, group[0][0]))
-    return sorted(
-        ranked, key=lambda article: (-article.score, article.first_rank, article.id)
-    )
+    return sorted(ranked, key=lambda article: (-article.score, article.first_rank, article.id))
 
 
-def diversified_top_k(
-    articles, normalized_vectors, *, k=K, relevance_weight=MMR_LAMBDA
-):
+def diversified_top_k(articles, normalized_vectors, *, k=K, relevance_weight=MMR_LAMBDA):
     """Choose distinct articles using normalized relevance and maximum cosine redundancy."""
     if not articles:
         return []
@@ -178,9 +170,7 @@ def evaluate(db, cases, spec, settings, corpus_ids):
         ):
             started = perf_counter()
             ids = [article.id for article in diversified_top_k(rank, vectors)]
-            elapsed = (
-                retrieval_ms + rank_ms + vector_ms + (perf_counter() - started) * 1000
-            )
+            elapsed = retrieval_ms + rank_ms + vector_ms + (perf_counter() - started) * 1000
             rows[name].append(case_row(case, name, ids, elapsed))
         if index % 50 == 0:
             print(f"Scored {index}/{len(cases)} questions", flush=True)
@@ -189,9 +179,7 @@ def evaluate(db, cases, spec, settings, corpus_ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/wix-articles"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/wix-articles")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
 

@@ -50,9 +50,7 @@ def test_v3_wrong_sha_rejected(tmp_path):
     path = tmp_path / "wix-holdout-v3.jsonl"
     path.write_text("{}\n")
     path.with_suffix(".lock.json").write_text(
-        json.dumps(
-            {"sha256": "0" * 64, "dataset_revision": "revision", "answerable": 28}
-        )
+        json.dumps({"sha256": "0" * 64, "dataset_revision": "revision", "answerable": 28})
     )
     with pytest.raises(ValueError, match="Holdout lock"):
         load_locked({"revision": "revision"}, path)

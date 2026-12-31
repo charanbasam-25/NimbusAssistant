@@ -113,9 +113,7 @@ def main():
         try:
             rows, info = evaluate(torch, pools, setting)
         except (RuntimeError, ValueError) as error:
-            print(
-                f"{setting[0]} failed with {type(error).__name__}: {error}", flush=True
-            )
+            print(f"{setting[0]} failed with {type(error).__name__}: {error}", flush=True)
             details.append({"name": setting[0], "error": type(error).__name__})
             gc.collect()
             torch.mps.empty_cache()

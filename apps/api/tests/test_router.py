@@ -5,7 +5,7 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-
+from nimbus_api import llm as transport
 from nimbus_api.agent.router import (
     RouterContext,
     RouterDecision,
@@ -13,7 +13,6 @@ from nimbus_api.agent.router import (
     route_query,
 )
 from nimbus_api.llm import ChatServiceError, FakeLLM
-from nimbus_api import llm as transport
 
 
 def reply(intent="how_to", *, query="How do I publish a site?", clarify=False, question=None):
@@ -37,7 +36,9 @@ def test_router_settings_are_scoped_to_the_router_call(monkeypatch, effort):
 
     def respond(request, *, timeout):
         requests.append(json.loads(request.data))
-        return BytesIO(json.dumps({"choices": [{"message": {"content": reply("troubleshoot")}}]}).encode())
+        return BytesIO(
+            json.dumps({"choices": [{"message": {"content": reply("troubleshoot")}}]}).encode()
+        )
 
     monkeypatch.setattr(transport, "urlopen", respond)
     assert route_query(client, "My site is broken").intent == "troubleshoot"
@@ -115,7 +116,9 @@ def test_hosted_reply_shape_with_nullable_clarification_is_valid():
     raw = '{"intent":"how_to","needs_clarification":false,"clarification_question":null,"standalone_query":"How do I connect my domain to Wix?","decline_reason":null}'
     decision = route_query(FakeLLM(raw), "How do I connect my domain to Wix?")
     assert decision == RouterDecision(
-        intent="how_to", needs_clarification=False, clarification_question=None,
+        intent="how_to",
+        needs_clarification=False,
+        clarification_question=None,
         standalone_query="How do I connect my domain to Wix?",
     )
 
@@ -239,9 +242,14 @@ def test_clarification_after_rewrite(version, has_history, rewrite, expected_que
 
 def test_v2_compares_masked_queries_before_suppressing_clarification():
     llm = FakeLLM(reply(query="Email [EMAIL]?", clarify=True, question="About what?"))
-    decision = route_query(llm, "Email owner@example.test?", [
-        {"role": "user", "content": "I need help."},
-    ], version="v2")
+    decision = route_query(
+        llm,
+        "Email owner@example.test?",
+        [
+            {"role": "user", "content": "I need help."},
+        ],
+        version="v2",
+    )
     assert decision.needs_clarification
     assert decision.clarification_question == "About what?"
 
@@ -258,10 +266,17 @@ def test_fallback_logs_only_error_class(caplog):
 
 def test_validation_fallback_logs_field_name_only(caplog):
     secret = "PRIVATE-QUERY-VALUE"
-    llm = FakeLLM(json.dumps({
-        "intent": "how_to", "needs_clarification": False,
-        "clarification_question": None, "standalone_query": "x", "decline_reason": 42,
-    }))
+    llm = FakeLLM(
+        json.dumps(
+            {
+                "intent": "how_to",
+                "needs_clarification": False,
+                "clarification_question": None,
+                "standalone_query": "x",
+                "decline_reason": 42,
+            }
+        )
+    )
     decision = route_query(llm, "How do I publish a site?")
     assert decision.intent == "how_to"
     assert "decline_reason" in caplog.text
@@ -361,7 +376,10 @@ def test_router_drops_invalid_history_content_without_logging_it(caplog, bad):
             return self.reply
 
     llm = RecordingLLM(reply())
-    valid = [{"role": "user", "content": "My site"}, {"role": "assistant", "content": "Which page?"}]
+    valid = [
+        {"role": "user", "content": "My site"},
+        {"role": "assistant", "content": "Which page?"},
+    ]
     route_query(llm, "The home page", [valid[0], {"role": "assistant", "content": bad}, valid[1]])
     assert llm.payload["recent_turns"] == valid
     assert "Dropped invalid router history entry" in caplog.text

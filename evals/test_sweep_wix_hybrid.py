@@ -45,9 +45,7 @@ def test_development_selection_ignores_dense_and_breaks_ties_by_recall_then_dept
         (0.66, 0.80, True),
     ],
 )
-def test_promotion_requires_recall_at_5_gain_without_recall_at_20_drop(
-    r5, r20, decision
-):
+def test_promotion_requires_recall_at_5_gain_without_recall_at_20_drop(r5, r20, decision):
     assert (
         promote(
             {"recall_at_5": 0.65, "recall_at_20": 0.80},

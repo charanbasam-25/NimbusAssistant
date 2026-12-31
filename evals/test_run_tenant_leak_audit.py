@@ -25,8 +25,13 @@ def test_server_error_and_unexpected_success_fail():
 
     checks = audit.Audit()
     for status in (500, 200, 404):
-        checks.check("A → B", "Draft", "foreign", lambda status=status: Response(status, json={}),
-                     refusal="HTTP")
+        checks.check(
+            "A → B",
+            "Draft",
+            "foreign",
+            lambda status=status: Response(status, json={}),
+            refusal="HTTP",
+        )
     assert checks.summary()["failures"] == 2
 
 
@@ -35,8 +40,11 @@ def test_known_issue_search_only_returns_own_tenant(monkeypatch):
     monkeypatch.setattr(dense, "model_spec", lambda: audit.SPEC)
     monkeypatch.setattr(dense, "embed", lambda inputs: [audit.VECTOR for _ in inputs])
     config = load_tenant_config("nimbus-cloud")
-    config = config.model_copy(update={"retrieval": config.retrieval.model_copy(
-        update={"known_issue_min_similarity": 0.5})})
+    config = config.model_copy(
+        update={
+            "retrieval": config.retrieval.model_copy(update={"known_issue_min_similarity": 0.5})
+        }
+    )
     term = f"nimbus{uuid4().hex}"
     tenants = [f"test-{uuid4().hex}" for _ in range(2)]
     with psycopg.connect(database_url()) as db, db.transaction(force_rollback=True):

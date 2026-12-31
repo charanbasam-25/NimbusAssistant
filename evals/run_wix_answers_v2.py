@@ -100,9 +100,7 @@ def answer_case(case, *, model, credential, settings, profile="v1-direct-frozen"
     retrieval_ms = round((perf_counter() - started) * 1000, 1)
     if profile == "direct-tuned":
         row["retrieval_ms"] = retrieval_ms
-    row["candidate_ids"] = [
-        item["source_path"] for item in top_k_documents(candidates, 20)
-    ]
+    row["candidate_ids"] = [item["source_path"] for item in top_k_documents(candidates, 20)]
     row["selected_ids"] = list(dict.fromkeys(item["source_path"] for item in selected))
     llm = ChatLLM(model, "https://api.openai.com/v1", credential)
     try:
@@ -113,9 +111,7 @@ def answer_case(case, *, model, credential, settings, profile="v1-direct-frozen"
             PERSONA,
             prompt=settings.prompts.answer,
             answer_prompt=settings.retrieval.answer_prompt,
-            max_tokens=settings.retrieval.answer_max_tokens
-            if profile == "direct-tuned"
-            else None,
+            max_tokens=settings.retrieval.answer_max_tokens if profile == "direct-tuned" else None,
         )
     except RuntimeError as error:
         return {
@@ -129,9 +125,7 @@ def answer_case(case, *, model, credential, settings, profile="v1-direct-frozen"
     references = citation_references(released["answer"])
     sources = raw["sources"]
     row["cited_ids"] = list(
-        dict.fromkeys(
-            item["source_path"] for item in sources if str(item["number"]) in references
-        )
+        dict.fromkeys(item["source_path"] for item in sources if str(item["number"]) in references)
     )
     return {
         **row,
@@ -171,9 +165,7 @@ def judge_case(row, model, base_url=LOCAL_URL, timeout=120):
     payload = {
         "question": row["query"],
         "answer": row["answer"],
-        "passages": [
-            {"number": item["number"], "text": item["text"]} for item in row["passages"]
-        ],
+        "passages": [{"number": item["number"], "text": item["text"]} for item in row["passages"]],
     }
     try:
         label, reason = judge(llm, payload)
@@ -253,8 +245,7 @@ def summarize(rows):
             row["gold_cited"] == len(row["gold_ids"]) for row in rows
         ),
         "retrieval": {
-            name: fmean(row[name] for row in rows)
-            for name in ("recall_at_5", "mrr", "ndcg_at_10")
+            name: fmean(row[name] for row in rows) for name in ("recall_at_5", "mrr", "ndcg_at_10")
         },
     }
 
@@ -273,9 +264,7 @@ def collect(path, items, process, workers=1):
         private_append(path) as stream,
         ThreadPoolExecutor(max_workers=workers) as pool,
     ):
-        for number, row in enumerate(
-            pool.map(process, [item[1] for item in pending]), 1
-        ):
+        for number, row in enumerate(pool.map(process, [item[1] for item in pending]), 1):
             private_write(stream, row)
             saved[row["question_id"]] = row
             if number % 20 == 0:
@@ -318,18 +307,11 @@ def main():
     args = parser.parse_args()
     legacy_dir = ROOT / "evals/traces/wix-m19"
     if args.profile == "direct-tuned" and args.limit is not None:
-        parser.error(
-            "The final direct-tuned profile requires the full frozen expert set"
-        )
+        parser.error("The final direct-tuned profile requires the full frozen expert set")
     args.run_dir = args.run_dir or (
-        legacy_dir
-        if args.profile == "v1-direct-frozen"
-        else ROOT / "evals/traces/wix-m117"
+        legacy_dir if args.profile == "v1-direct-frozen" else ROOT / "evals/traces/wix-m117"
     )
-    if (
-        args.profile == "direct-tuned"
-        and args.run_dir.resolve() == legacy_dir.resolve()
-    ):
+    if args.profile == "direct-tuned" and args.run_dir.resolve() == legacy_dir.resolve():
         parser.error("Use a separate checkpoint for direct-tuned")
     judge_url = f"http://127.0.0.1:{args.judge_port}/v1"
     settings = load_tenant_config(TENANT)
@@ -362,10 +344,7 @@ def main():
             }
         )
     metadata = args.run_dir / "run.json"
-    if (
-        metadata.exists()
-        and json.loads(metadata.read_text(encoding="utf-8")) != manifest
-    ):
+    if metadata.exists() and json.loads(metadata.read_text(encoding="utf-8")) != manifest:
         raise ValueError("Run configuration changed. Use a fresh run directory.")
     metadata.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     trace_path = args.run_dir / "answers.jsonl"
@@ -378,9 +357,7 @@ def main():
                 entry["files"]["wix_kb_corpus/wix_kb_corpus.jsonl"]["rows"],
             )
         credential = os.getenv("OPENAI_API_KEY") or (
-            dotenv_values(args.answer_env).get("OPENAI_API_KEY")
-            if args.answer_env
-            else None
+            dotenv_values(args.answer_env).get("OPENAI_API_KEY") if args.answer_env else None
         )
         if not credential:
             raise ValueError("Set OPENAI_API_KEY or provide --answer-env")
@@ -417,10 +394,7 @@ def main():
         )
         if local_judge_spec(args.judge_model, judge_url) != manifest["judge"]:
             raise ValueError("Local judge model changed during the run")
-        rows = [
-            public_case(row, verdict)
-            for row, verdict in zip(answers, verdicts, strict=True)
-        ]
+        rows = [public_case(row, verdict) for row, verdict in zip(answers, verdicts, strict=True)]
         (args.run_dir / "per-question.jsonl").write_text(
             "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),
             encoding="utf-8",

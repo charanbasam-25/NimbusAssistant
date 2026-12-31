@@ -59,15 +59,11 @@ def evaluate(cases, modes, config, allowed):
         query = mask_pii(case.question).text
         started = perf_counter()
         with psycopg.connect(database_url()) as db:
-            dense = dense_candidates(
-                db, query, "R1", "wix", limit=config.hybrid_candidate_depth
-            )
+            dense = dense_candidates(db, query, "R1", "wix", limit=config.hybrid_candidate_depth)
             dense_ms = (perf_counter() - started) * 1000
             lexical = lookup(db, query, "R1", config.hybrid_candidate_depth)
             if lexical is None:
-                raise ValueError(
-                    "Refresh the Wix postings snapshot before the benchmark"
-                )
+                raise ValueError("Refresh the Wix postings snapshot before the benchmark")
             hybrid_ms = (perf_counter() - started) * 1000
         for hit in dense + lexical:
             cls = hit["classification"]
@@ -81,9 +77,7 @@ def evaluate(cases, modes, config, allowed):
                 ids = [hit["source_path"] for hit in top_k_documents(dense, 20)]
                 shared_ms = dense_ms
             else:
-                ids, _ = rank_answer_articles(
-                    query, dense, lexical, config.weights, mode=mode
-                )
+                ids, _ = rank_answer_articles(query, dense, lexical, config.weights, mode=mode)
                 shared_ms = hybrid_ms
             latency = shared_ms + (perf_counter() - before) * 1000
             rows.append(
@@ -128,9 +122,7 @@ def latency_replay(cases, config, allowed, output, winner):
         with ThreadPoolExecutor(max_workers=concurrency) as executor:
             list(executor.map(run, ([case] for case in cases[:4])))
             batch = [
-                row
-                for result in executor.map(run, ([case] for case in cases))
-                for row in result
+                row for result in executor.map(run, ([case] for case in cases)) for row in result
             ]
         if {row["case"]: row["ids"] for row in batch} != saved:
             raise ValueError("Latency replay differs from the frozen holdout ranking")
@@ -159,9 +151,7 @@ def main():
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     report = args.output_dir / f"{args.stage}.json"
-    if report.exists() or (
-        args.stage == "latency" and report.with_suffix(".jsonl").exists()
-    ):
+    if report.exists() or (args.stage == "latency" and report.with_suffix(".jsonl").exists()):
         raise SystemExit("This run already has a report")
     _, _, _, entry, simulated = load_cases(ROOT, "simulated")
     config = load_tenant_config("wix").retrieval.model_copy(update={"answer_mode": "hybrid"})
@@ -196,9 +186,7 @@ def main():
     if args.stage == "simulated":
         metadata["winner"] = max(
             CANDIDATES,
-            key=lambda m: tuple(
-                stats[m][k] for k in ("recall_at_5", "mrr", "ndcg_at_10")
-            ),
+            key=lambda m: tuple(stats[m][k] for k in ("recall_at_5", "mrr", "ndcg_at_10")),
         )
     result = {**metadata, "cases": len(cases), "scope_violations": 0, "metrics": stats}
     report.with_suffix(".jsonl").write_text(

@@ -163,15 +163,22 @@ def test_sibling_can_add_a_later_explanation_from_a_different_section():
     ]
 
 
-@pytest.mark.parametrize("options, expected", [
-    ({}, answers.SYSTEM),
-    ({"answer_prompt": "v2"}, answers.SYSTEM_V2),
-])
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ({}, answers.SYSTEM),
+        ({"answer_prompt": "v2"}, answers.SYSTEM_V2),
+    ],
+)
 def test_answer_system_prompt(options, expected):
     model = RecordingLLM("An example [1].")
     source = {
-        "chunk_id": "chunk", "score": 1.0, "source_path": "example.md",
-        "source_url": "example", "heading": None, "content": "An example.",
+        "chunk_id": "chunk",
+        "score": 1.0,
+        "source_path": "example.md",
+        "source_url": "example",
+        "heading": None,
+        "content": "An example.",
     }
     generate_answer(model, "example question", [source], **options)
     assert model.messages[0] == {"role": "system", "content": expected}

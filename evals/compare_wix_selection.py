@@ -106,9 +106,7 @@ def run_cases(db, cases, spec, configurations, prepared):
         }
         for depth, selector in configurations:
             hits, search_ms = ranked[depth]
-            rows.append(
-                measure_case(case, hits, selector, depth, embedding_ms, search_ms)
-            )
+            rows.append(measure_case(case, hits, selector, depth, embedding_ms, search_ms))
         if (index + 1) % 50 == 0:
             print(f"Scored {index + 1}/{len(cases)}", flush=True)
     return rows
@@ -117,15 +115,9 @@ def run_cases(db, cases, spec, configurations, prepared):
 def by_config(rows):
     return {
         f"{depth}:{selector}": summarize(
-            [
-                row
-                for row in rows
-                if row["depth"] == depth and row["selector"] == selector
-            ]
+            [row for row in rows if row["depth"] == depth and row["selector"] == selector]
         )
-        for depth, selector in dict.fromkeys(
-            (row["depth"], row["selector"]) for row in rows
-        )
+        for depth, selector in dict.fromkeys((row["depth"], row["selector"]) for row in rows)
     }
 
 
@@ -141,9 +133,7 @@ def recommend_depth(stats, selector):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/wix-selection"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/wix-selection")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     spec = model_spec()
@@ -163,15 +153,11 @@ def main():
             raise ValueError("Development gold articles absent from the pinned corpus")
         prepared = {}
         print("Development: selection at depth 20", flush=True)
-        selection = run_cases(
-            db, dev, spec, [(BASE_DEPTH, s) for s in SELECTORS], prepared
-        )
+        selection = run_cases(db, dev, spec, [(BASE_DEPTH, s) for s in SELECTORS], prepared)
         all_rows["development-selection"] = selection
         stats = by_config(selection)
         # Ties keep the earlier selector, starting with the serving baseline.
-        winner = max(
-            SELECTORS, key=lambda s: stats[f"{BASE_DEPTH}:{s}"]["context_recall"]
-        )
+        winner = max(SELECTORS, key=lambda s: stats[f"{BASE_DEPTH}:{s}"]["context_recall"])
         recommended = BASE_DEPTH
         if stats[f"{BASE_DEPTH}:{winner}"]["candidate_any_gold"] < 1:
             print("Development: paired depth 20 vs 40", flush=True)

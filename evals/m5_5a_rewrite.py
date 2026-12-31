@@ -65,9 +65,7 @@ def evaluate(db, case, arms, allowed, cache, *, live=False):
         start = perf_counter()
         order, fused = rank_queries(query, rewritten, settings, search)
         hits = promote_article_heads(fused, order, settings.top_k)
-        selected = select_answer_evidence(
-            hits, settings.top_k, selection=settings.answer_selection
-        )
+        selected = select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
         retrieval = (perf_counter() - start) * 1000
         # Charge a shared search once per arm, including both searches for q2.
         retrieval += reused_ms
@@ -117,20 +115,14 @@ def run_set(db, name, cases, arms, allowed, cache, *, prefix="rewrite", live=Fal
     if path.exists():
         rows = [json.loads(line) for line in path.read_text().splitlines()]
         if [(r["question_id"], r["arm"]) for r in rows] != [
-            (case.row_id, arm)
-            for case in cases[: len(rows) // len(arms)]
-            for arm in arms
+            (case.row_id, arm) for case in cases[: len(rows) // len(arms)] for arm in arms
         ]:
             raise ValueError("Existing results do not match the locked run")
     with path.open("a") as target:
-        for index, case in enumerate(
-            cases[len(rows) // len(arms) :], len(rows) // len(arms) + 1
-        ):
+        for index, case in enumerate(cases[len(rows) // len(arms) :], len(rows) // len(arms) + 1):
             batch = list(evaluate(db, case, arms, allowed, cache, live=live))
             rows.extend(batch)
-            target.write(
-                "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in batch)
-            )
+            target.write("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in batch))
             target.flush()
             if index % 10 == 0:
                 print(name, index, flush=True)

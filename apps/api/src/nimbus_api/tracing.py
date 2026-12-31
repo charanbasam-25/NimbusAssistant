@@ -17,10 +17,26 @@ from nimbus_api.access import persona_from_claims, tenant_from_claims
 from nimbus_api.pii import mask_pii
 
 _FIELDS = {
-    "openinference.span.kind", "tenant_id", "persona", "intent", "status", "path",
-    "answer_flow", "ticket_mode", "tool.name", "tool.ok", "llm.model_name",
-    "llm.token_count.prompt", "llm.token_count.completion", "llm.token_count.total",
-    "llm.finish_reason", "llm.duration_ms", "error.class", "retrieval.mode", "retrieval.limit", "retrieval.hit_count",
+    "openinference.span.kind",
+    "tenant_id",
+    "persona",
+    "intent",
+    "status",
+    "path",
+    "answer_flow",
+    "ticket_mode",
+    "tool.name",
+    "tool.ok",
+    "llm.model_name",
+    "llm.token_count.prompt",
+    "llm.token_count.completion",
+    "llm.token_count.total",
+    "llm.finish_reason",
+    "llm.duration_ms",
+    "error.class",
+    "retrieval.mode",
+    "retrieval.limit",
+    "retrieval.hit_count",
 }
 _PROCESS_KEY = secrets.token_bytes(32)
 _tracer = trace.NoOpTracer()
@@ -34,7 +50,7 @@ class SafeExporter(SpanExporter):
     def export(self, spans):
         try:
             return self.exporter.export(spans)
-        except Exception:
+        except Exception:  # noqa: BLE001 — Tracing failures must not interrupt requests.
             return SpanExportResult.FAILURE
 
     def shutdown(self):
@@ -57,21 +73,32 @@ def configure(exporter=None):
         provider.add_span_processor(BatchSpanProcessor(SafeExporter(exporter)))
         _tracer = provider.get_tracer("nimbus-api")
         return provider
-    except Exception:
+    except Exception:  # noqa: BLE001 — Tracing failures must not interrupt requests.
         return None
 
 
 def turn(name, claims, query, *, thread_id=None, config=None):
-    return span(name, "CHAIN", tenant_id=tenant_from_claims(claims),
-                persona=persona_from_claims(claims), user_id=claims.get("sub") if claims else None,
-                thread_id=thread_id, answer_flow=config.answer_flow if config else None,
-                **{"input.value": query})
+    return span(
+        name,
+        "CHAIN",
+        tenant_id=tenant_from_claims(claims),
+        persona=persona_from_claims(claims),
+        user_id=claims.get("sub") if claims else None,
+        thread_id=thread_id,
+        answer_flow=config.answer_flow if config else None,
+        **{"input.value": query},
+    )
 
 
 def outcome(current, result, **fields):
     result = result or {}
-    annotate(current, status=result.get("status", "error"), path=result.get("answer_path"),
-             **{"output.value": result.get("answer")}, **fields)
+    annotate(
+        current,
+        status=result.get("status", "error"),
+        path=result.get("answer_path"),
+        **{"output.value": result.get("answer")},
+        **fields,
+    )
 
 
 def annotate(span, **fields):
@@ -82,11 +109,18 @@ def annotate(span, **fields):
             continue
         if key in ("user_id", "thread_id"):
             secret = os.getenv("TRACE_HASH_KEY", "").encode() or _PROCESS_KEY
-            span.set_attribute(key + "_hash", hmac.digest(secret, str(value).encode(), "sha256").hex())
+            span.set_attribute(
+                key + "_hash", hmac.digest(secret, str(value).encode(), "sha256").hex()
+            )
         elif key in ("input.value", "output.value") and _masked and isinstance(value, str):
             span.set_attribute(key, mask_pii(value).text[:300])
         elif key == "llm.finish_reason" and value not in (
-            "stop", "length", "tool_calls", "function_call", "content_filter", "error"
+            "stop",
+            "length",
+            "tool_calls",
+            "function_call",
+            "content_filter",
+            "error",
         ):
             continue
         elif key in _FIELDS and isinstance(value, (str, bool, int, float)):
@@ -96,7 +130,11 @@ def annotate(span, **fields):
 @contextmanager
 def span(name, kind, *, parent_context=None, **fields):
     # Exception events can contain the original request and stack trace.
-    context = trace.set_span_in_context(trace.NonRecordingSpan(parent_context)) if parent_context else None
+    context = (
+        trace.set_span_in_context(trace.NonRecordingSpan(parent_context))
+        if parent_context
+        else None
+    )
     with _tracer.start_as_current_span(
         name, context=context, record_exception=False, set_status_on_exception=False
     ) as current:
@@ -116,9 +154,14 @@ def node(name, function):
             result = function(*args, **kwargs)
             if isinstance(result, dict):
                 output = result.get("result") or {}
-                annotate(current, intent=result.get("intent"), status=result.get("status", output.get("status")),
-                         path=output.get("answer_path"))
+                annotate(
+                    current,
+                    intent=result.get("intent"),
+                    status=result.get("status", output.get("status")),
+                    path=output.get("answer_path"),
+                )
             return result
+
     return wrapped
 
 
@@ -132,11 +175,18 @@ def search(mode, limit="limit"):
                 return function(*args, **kwargs)
             bound = parameters.bind(*args, **kwargs)
             bound.apply_defaults()
-            with span(function.__name__, "RETRIEVER", **{
-                "retrieval.mode": mode, "retrieval.limit": bound.arguments[limit],
-            }) as current:
+            with span(
+                function.__name__,
+                "RETRIEVER",
+                **{
+                    "retrieval.mode": mode,
+                    "retrieval.limit": bound.arguments[limit],
+                },
+            ) as current:
                 hits = function(*args, **kwargs)
                 annotate(current, **{"retrieval.hit_count": len(hits)})
                 return hits
+
         return wrapped
+
     return decorate

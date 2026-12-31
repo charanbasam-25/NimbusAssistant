@@ -6,7 +6,6 @@ import psycopg
 import pytest
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-
 from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.config import database_url
 

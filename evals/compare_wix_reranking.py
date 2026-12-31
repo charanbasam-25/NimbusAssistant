@@ -37,9 +37,7 @@ def metrics_for_ids(ids, gold):
     return {
         "ranked_ids": ids,
         "recall_at_5": len(gold & set(ids[:5])) / len(gold),
-        "mrr_at_20": next(
-            (1 / rank for rank, id_ in enumerate(ids, 1) if id_ in gold), 0.0
-        ),
+        "mrr_at_20": next((1 / rank for rank, id_ in enumerate(ids, 1) if id_ in gold), 0.0),
     }
 
 
@@ -70,9 +68,7 @@ def evaluate_case(db, case, settings, spec, scorer, corpus_ids):
     started = perf_counter()
     vector = embed([query])[0]
     dense, _ = sql_search(db, query, vector, spec, settings.hybrid_candidate_depth)
-    bm25 = search_bm25(
-        db, query, "guest", settings.hybrid_candidate_depth, tenant_id="wix"
-    )
+    bm25 = search_bm25(db, query, "guest", settings.hybrid_candidate_depth, tenant_id="wix")
     fused = weighted_rrf(dense, bm25, settings.weights)
     if {hit["source_path"] for hit in fused} - corpus_ids:
         raise ValueError("Retriever returned a passage outside Wix public scope")
@@ -107,10 +103,7 @@ def evaluate_case(db, case, settings, spec, scorer, corpus_ids):
 
 def evaluate(db, cases, settings, spec, scorer, corpus_ids, path):
     existing = (
-        {
-            row["id"]: row
-            for row in map(json.loads, path.read_text(encoding="utf-8").splitlines())
-        }
+        {row["id"]: row for row in map(json.loads, path.read_text(encoding="utf-8").splitlines())}
         if path.exists()
         else {}
     )
@@ -130,9 +123,7 @@ def main():
     import torch
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/wix-reranker"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/wix-reranker")
     parser.add_argument("--batch-size", type=int, choices=(4, 8, 12, 16), default=8)
     args = parser.parse_args()
     if not torch.backends.mps.is_available():
@@ -175,9 +166,7 @@ def main():
     setup = args.output_dir / "run.json"
     encoded = json.dumps(info, indent=2) + "\n"
     if setup.exists() and setup.read_text(encoding="utf-8") != encoded:
-        raise ValueError(
-            "Reranker benchmark settings changed. Use a fresh output directory."
-        )
+        raise ValueError("Reranker benchmark settings changed. Use a fresh output directory.")
     setup.write_text(encoded, encoding="utf-8")
     report = dict(info)
     with psycopg.connect(database_url()) as db:
@@ -200,12 +189,8 @@ def main():
                 ids,
                 args.output_dir / f"{name}.jsonl",
             )
-            report[name] = {
-                mode: summarize(rows, mode) for mode in ("plain", "mmr", "bge")
-            }
-            report[name]["bge_stage_p95_ms"] = percentile(
-                [r["bge_stage_ms"] for r in rows], 0.95
-            )
+            report[name] = {mode: summarize(rows, mode) for mode in ("plain", "mmr", "bge")}
+            report[name]["bge_stage_p95_ms"] = percentile([r["bge_stage_ms"] for r in rows], 0.95)
             report[name]["plain_top5_cutoff_changes"] = sum(
                 r["live_plain_top5_differs"] for r in rows
             )
@@ -213,18 +198,13 @@ def main():
     if model_spec() != spec:
         raise ValueError("Embedding model changed while running the benchmark")
     report["reranker"] = scorer.metadata()
-    report["decision"] = promotion(
-        report["simulated"]["plain"], report["simulated"]["bge"]
-    )
+    report["decision"] = promotion(report["simulated"]["plain"], report["simulated"]["bge"])
     (args.output_dir / "summary.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )
     print(
         json.dumps(
-            {
-                k: report[k]
-                for k in ("development", "simulated", "reranker", "decision")
-            },
+            {k: report[k] for k in ("development", "simulated", "reranker", "decision")},
             indent=2,
         )
     )

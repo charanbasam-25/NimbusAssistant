@@ -1,17 +1,16 @@
 """Agent research tool validation, result shaping, and access boundaries."""
 
-from uuid import uuid4
-from dataclasses import replace
 from contextlib import contextmanager
+from dataclasses import replace
+from uuid import uuid4
 
 import psycopg
 import pytest
-from psycopg.types.json import Jsonb
-
 from nimbus_api import dense
 from nimbus_api.agent import tools
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.tickets import TicketOwner
+from psycopg.types.json import Jsonb
 
 
 def context(connection=None, *, tenant="nimbus-cloud", persona="guest", owner=None, store=None):
@@ -86,7 +85,9 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
         return [hit(other, "wrong"), hit(wanted, "w" * 400)]
 
     monkeypatch.setattr(tools, "rank_answer_candidates", fake_rank)
-    db = FakeConnection([(str(wanted), "source-wanted", "known_issue"), (str(other), "source-other", "article")])
+    db = FakeConnection(
+        [(str(wanted), "source-wanted", "known_issue"), (str(other), "source-other", "article")]
+    )
     result = tools.run_tool(
         "search_kb", {"query": "booking", "article_type": "known_issue", "limit": 1}, context(db)
     )
@@ -109,7 +110,9 @@ def test_search_kb_filters_type_caps_snippets_and_populates_evidence(monkeypatch
 
 def test_search_kb_database_error_is_generic(monkeypatch):
     monkeypatch.setattr(tools, "rank_answer_candidates", lambda *args: [hit(uuid4())])
-    result = tools.search_kb(tools.SearchKbArgs(query="booking"), context(FakeConnection(error=RuntimeError("secret"))))
+    result = tools.search_kb(
+        tools.SearchKbArgs(query="booking"), context(FakeConnection(error=RuntimeError("secret")))
+    )
     assert result.ok is False
     assert result.error == "search unavailable"
     assert "secret" not in result.error
@@ -118,7 +121,8 @@ def test_search_kb_database_error_is_generic(monkeypatch):
 def test_tool_database_error_does_not_break_next_tool_call(monkeypatch):
     article_id = uuid4()
     db = FakeConnection(
-        [("A", "https://example.test", "article", "path-a", 0, "content")], error=RuntimeError("db down")
+        [("A", "https://example.test", "article", "path-a", 0, "content")],
+        error=RuntimeError("db down"),
     )
     monkeypatch.setattr(tools, "rank_answer_candidates", lambda *args: [hit(uuid4())])
     ctx = context(db)
@@ -130,8 +134,12 @@ def test_tool_database_error_does_not_break_next_tool_call(monkeypatch):
 
 def test_read_article_caps_text_and_applies_tenant_persona_scope():
     article_id = uuid4()
-    db = FakeConnection([("A", "https://example.test", "article", "path-a", 0, "z" * 5000),
-                         ("A", "https://example.test", "article", "path-a", 1, "y" * 5000)])
+    db = FakeConnection(
+        [
+            ("A", "https://example.test", "article", "path-a", 0, "z" * 5000),
+            ("A", "https://example.test", "article", "path-a", 1, "y" * 5000),
+        ]
+    )
     result = tools.read_article(tools.ReadArticleArgs(article_id=article_id), context(db))
     assert len(result.data["text"]) == 8000
     assert result.data["source_path"] == "path-a"
@@ -166,7 +174,9 @@ def test_unset_known_issue_threshold_keeps_legacy_search(monkeypatch):
 def test_known_issue_threshold_bounds(value):
     settings = context().config.retrieval.model_dump()
     with pytest.raises(ValueError, match="known_issue_min_similarity"):
-        type(context().config.retrieval).model_validate({**settings, "known_issue_min_similarity": value})
+        type(context().config.retrieval).model_validate(
+            {**settings, "known_issue_min_similarity": value}
+        )
 
 
 @pytest.mark.integration
@@ -176,8 +186,17 @@ def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
     monkeypatch.setattr(dense, "model_spec", lambda: spec)
     monkeypatch.setattr(dense, "embed", lambda inputs: [[1] + [0] * 1023])
     with psycopg.connect(database_url()) as db, db.transaction(force_rollback=True):
-        def insert(name, vectors, *, scope=tenant, kind="known_issue", region="global",
-                   audience="public", flagged=False):
+
+        def insert(
+            name,
+            vectors,
+            *,
+            scope=tenant,
+            kind="known_issue",
+            region="global",
+            audience="public",
+            flagged=False,
+        ):
             doc = db.execute(
                 """INSERT INTO documents (tenant_id, source_url, source_commit, source_path, title,
                        audience, region, content_hash, metadata)
@@ -190,8 +209,16 @@ def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
                     """INSERT INTO chunks (tenant_id, document_id, ordinal, content, token_count,
                            embedding_input, content_hash, embedding, embedding_spec, flagged)
                        VALUES (%s, %s, %s, %s, 2, 'fixture', %s, %s::vector, %s, %s)""",
-                    (scope, doc, ordinal, str(vector), str(uuid4()),
-                     str(vector + [0] * 1022), Jsonb(spec), flagged),
+                    (
+                        scope,
+                        doc,
+                        ordinal,
+                        str(vector),
+                        str(uuid4()),
+                        str(vector + [0] * 1022),
+                        Jsonb(spec),
+                        flagged,
+                    ),
                 )
             return str(doc)
 
@@ -206,9 +233,13 @@ def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
         ctx = context(db, tenant=tenant)
 
         def check(threshold):
-            settings = ctx.config.retrieval.model_copy(update={"known_issue_min_similarity": threshold})
+            settings = ctx.config.retrieval.model_copy(
+                update={"known_issue_min_similarity": threshold}
+            )
             config = ctx.config.model_copy(update={"retrieval": settings})
-            result = tools.check_known_issues(tools.CheckKnownIssuesArgs(topic="booking"), replace(ctx, config=config))
+            result = tools.check_known_issues(
+                tools.CheckKnownIssuesArgs(topic="booking"), replace(ctx, config=config)
+            )
             assert result.ok
             assert result.evidence_ids == [item["id"] for item in result.data["items"]]
             return result.data["items"]
@@ -216,7 +247,7 @@ def test_known_issue_search_scopes_and_ranks_distinct_articles(monkeypatch):
         items = check(0)
         assert [item["id"] for item in items] == [best, second]
         assert items[0]["snippet"] == "[1, 0]"
-        assert items[1]["score"] == pytest.approx(2 ** -0.5)
+        assert items[1]["score"] == pytest.approx(2**-0.5)
         assert check(1) == items[:1]
         monkeypatch.setattr(dense, "embed", lambda inputs: [[0, -1] + [0] * 1022])
         assert check(0.5) == []
@@ -229,19 +260,30 @@ def test_tool_specs_require_every_property():
 
 
 def test_ticket_tool_args_reject_identity_scope_fields_and_specs_are_separate():
-    for model in (tools.LookupCatalogArgs, tools.GetMyTicketsArgs, tools.QueryMyTicketsArgs, tools.DraftTicketArgs):
+    for model in (
+        tools.LookupCatalogArgs,
+        tools.GetMyTicketsArgs,
+        tools.QueryMyTicketsArgs,
+        tools.DraftTicketArgs,
+    ):
         with pytest.raises(ValueError):
             model.model_validate({"owner_user_id": "x"})
         with pytest.raises(ValueError):
             model.model_validate({"tenant_id": "x"})
-    assert not ({spec["function"]["name"] for spec in tools.TOOL_SPECS} &
-                {spec["function"]["name"] for spec in tools.TICKET_TOOL_SPECS})
+    assert not (
+        {spec["function"]["name"] for spec in tools.TOOL_SPECS}
+        & {spec["function"]["name"] for spec in tools.TICKET_TOOL_SPECS}
+    )
 
 
 def test_guest_ticket_tools_require_sign_in():
     ctx = context(tenant="wix")
-    for name, args in (("lookup_catalog", {}), ("get_my_tickets", {}),
-                       ("query_my_tickets", {}), ("draft_ticket", {"topic_id": "other"})):
+    for name, args in (
+        ("lookup_catalog", {}),
+        ("get_my_tickets", {}),
+        ("query_my_tickets", {}),
+        ("draft_ticket", {"topic_id": "other"}),
+    ):
         result = tools.run_tool(name, args, ctx)
         assert result.ok is False and result.error == "sign in required"
 
@@ -280,12 +322,18 @@ def test_query_my_tickets_forces_owner_tenant_and_read_only():
 
 def test_ticket_draft_is_private_and_never_submits():
     class Store:
-        def __init__(self): self.values = {}
-        def set(self, key, value, **kwargs): self.values[key] = value; return True
+        def __init__(self):
+            self.values = {}
+
+        def set(self, key, value, **kwargs):
+            self.values[key] = value
+            return True
 
     store = Store()
     owner = TicketOwner(uuid4(), "R1", "test@example.com", "wix")
-    ctx = tools.ToolContext(FakeConnection(), "wix", "guest", load_tenant_config("wix"), owner, store)
+    ctx = tools.ToolContext(
+        FakeConnection(), "wix", "guest", load_tenant_config("wix"), owner, store
+    )
     before = ctx.connection.calls
     result = tools.run_tool("draft_ticket", {"topic_id": "plans_billing", "fields": {}}, ctx)
     assert result.ok and result.data["draft_id"] and result.data["revision"]
@@ -304,7 +352,13 @@ def test_read_article_rejects_other_tenant_and_region_ids():
                        audience, region, content_hash, metadata)
                    VALUES (%s, 'test://article', 'fixture', %s, 'Fixture', 'public', %s, %s, %s)
                    RETURNING id""",
-                (doc_tenant, str(uuid4()), region, str(uuid4()), Jsonb({"article_type": "article"})),
+                (
+                    doc_tenant,
+                    str(uuid4()),
+                    region,
+                    str(uuid4()),
+                    Jsonb({"article_type": "article"}),
+                ),
             ).fetchone()[0]
             connection.execute(
                 """INSERT INTO chunks (tenant_id, document_id, ordinal, content, token_count,

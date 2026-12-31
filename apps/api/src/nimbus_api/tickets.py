@@ -108,8 +108,15 @@ def catalog(tenant_id=DEFAULT_TENANT):
         for field in group:
             if "hint" in field:
                 hint = field["hint"]
-                if field["type"] != "text" or not isinstance(hint, str) or not hint.strip() or len(hint) > 160:
-                    raise TenantConfigError("Ticket hints must be nonempty text of at most 160 characters on text fields")
+                if (
+                    field["type"] != "text"
+                    or not isinstance(hint, str)
+                    or not hint.strip()
+                    or len(hint) > 160
+                ):
+                    raise TenantConfigError(
+                        "Ticket hints must be nonempty text of at most 160 characters on text fields"
+                    )
     return data, {entry["id"]: entry for entry in data["topics"]}
 
 

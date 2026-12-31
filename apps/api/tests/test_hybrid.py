@@ -1,7 +1,6 @@
 from types import SimpleNamespace
 
 import pytest
-
 from nimbus_api import hybrid, main
 from nimbus_api.config import RetrievalWeights, load_tenant_config
 

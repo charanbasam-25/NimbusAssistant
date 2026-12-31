@@ -34,10 +34,7 @@ def split_cases():
     for name in ("dev", "verify"):
         data = (SPLIT / f"{name}-ids.txt").read_bytes()
         ids = data.decode().splitlines()
-        if (
-            len(set(ids)) != 100
-            or hashlib.sha256(data).hexdigest() != lock[f"{name}_ids_sha256"]
-        ):
+        if len(set(ids)) != 100 or hashlib.sha256(data).hexdigest() != lock[f"{name}_ids_sha256"]:
             raise ValueError("Split lock mismatch")
         sets[name] = [by_id.pop(key) for key in ids]
     if by_id or lock["seed"] != 55:
@@ -108,10 +105,7 @@ def measure(db, cases, arms, settings, allowed):
             start = perf_counter()
             passages = select(db, hits, arm, settings.top_k)
             elapsed = (shared + perf_counter() - start) * 1000
-            if (
-                list(dict.fromkeys(p["source_path"] for p in passages))
-                != order[: settings.top_k]
-            ):
+            if list(dict.fromkeys(p["source_path"] for p in passages)) != order[: settings.top_k]:
                 raise ValueError("Selection changed the top articles")
             metrics = score(order, case.gold_ids)
             rows.append(
@@ -166,10 +160,7 @@ def experiment(db, copy, sets, settings, allowed, entry, serving, counts):
             cases, _ = load_locked(entry)
         else:
             cases = sets[name]
-        if (
-            len(cases)
-            != {"dev": 100, "verify": 100, "expert": 200, "holdout-v2": 40}[name]
-        ):
+        if len(cases) != {"dev": 100, "verify": 100, "expert": 200, "holdout-v2": 40}[name]:
             raise ValueError("Unexpected set size")
         if any(set(case.gold_ids) - allowed for case in cases):
             raise ValueError("Unknown gold article")
@@ -182,9 +173,7 @@ def experiment(db, copy, sets, settings, allowed, entry, serving, counts):
             winner = max(ARMS, key=lambda arm: dev_rank(rows, arm))
             arms = (winner,)
             print("Dev winner:", winner, flush=True)
-        results[name] = {
-            arm: summary(rows, arm) for arm in dict.fromkeys(r["arm"] for r in rows)
-        }
+        results[name] = {arm: summary(rows, arm) for arm in dict.fromkeys(r["arm"] for r in rows)}
         print(name, results[name], flush=True)
         path = REPORTS / f"m5-5a-{name}.jsonl"
         path.write_text("".join(json.dumps(row) + "\n" for row in rows))

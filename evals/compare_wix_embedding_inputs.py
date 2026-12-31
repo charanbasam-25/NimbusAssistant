@@ -108,10 +108,7 @@ def stage_alternative(db, chunks, cache, spec):
         with db.cursor() as cursor:
             cursor.executemany(
                 "UPDATE pg_temp.chunks SET embedding = %s::vector, embedding_input = %s WHERE id = %s",
-                [
-                    (vector, text, id_)
-                    for (id_, text), vector in zip(batch, vectors, strict=True)
-                ],
+                [(vector, text, id_) for (id_, text), vector in zip(batch, vectors, strict=True)],
             )
         done = offset + len(batch)
         if done % 120 == 0 or done == len(changed):
@@ -153,9 +150,7 @@ def retrieve(db, cohorts, prepared, spec, config, profile, lexical_cache):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/wix-input-pilot"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/wix-input-pilot")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     spec = model_spec()
@@ -180,23 +175,17 @@ def main():
             entry["revision"],
             entry["files"]["wix_kb_corpus/wix_kb_corpus.jsonl"]["rows"],
         )
-        ids, prepared = prepare(
-            db, cohorts, spec, config.hybrid_candidate_depth, corpus_ids
-        )
+        ids, prepared = prepare(db, cohorts, spec, config.hybrid_candidate_depth, corpus_ids)
         chunks = stage(db, ids, entry["revision"])
         print(
             f"Temporary Wix pool: {len(ids)} articles, {len(chunks)} passages",
             flush=True,
         )
         lexical_cache = {}
-        baseline = retrieve(
-            db, cohorts, prepared, spec, config, BASELINE, lexical_cache
-        )
+        baseline = retrieve(db, cohorts, prepared, spec, config, BASELINE, lexical_cache)
         cache = EmbeddingCache(local)
         changed = stage_alternative(db, chunks, cache, spec)
-        alternate = retrieve(
-            db, cohorts, prepared, spec, config, VARIANT, lexical_cache
-        )
+        alternate = retrieve(db, cohorts, prepared, spec, config, VARIANT, lexical_cache)
         repeated = stage_alternative(db, chunks, cache, spec)
     if repeated["new_model_inputs"] or model_spec() != spec:
         raise ValueError("Cache replay or pinned model verification failed")

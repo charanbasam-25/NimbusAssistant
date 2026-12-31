@@ -44,10 +44,14 @@ def request(client, transcript, label, path, payload=None):
     pending = (data.get("pending") or {}).get("kind", "none")
     answer = data.get("answer", "")
     if payload is None:
-        answer = next((t["content"] for t in reversed(data["history"]) if t["role"] == "assistant"), "")
+        answer = next(
+            (t["content"] for t in reversed(data["history"]) if t["role"] == "assistant"), ""
+        )
     status = data.get("status", "history")
     intent = data.get("intent") or "none"
-    transcript.append(f"- {label} | {status} | {intent} | {pending} | {elapsed:.2f} s | {excerpt(answer)}")
+    transcript.append(
+        f"- {label} | {status} | {intent} | {pending} | {elapsed:.2f} s | {excerpt(answer)}"
+    )
     if not data.get("thread_id"):
         raise RuntimeError("Missing thread ID")
     return data
@@ -58,26 +62,47 @@ def ticket_reply(question):
     if "domain name" in text:
         return "The domain is bakerylane-shop.com"
     prompt, _, options = text.partition(":")
-    if prompt == "which fits best" and "connect" in {option.strip() for option in options.split(",")}:
+    if prompt == "which fits best" and "connect" in {
+        option.strip() for option in options.split(",")
+    }:
         return "connect"
     return None
 
 
 def exercise(client, transcript):
-    first = request(client, transcript, "Domain", CHAT, {
-        "message": "How do I connect a domain I bought elsewhere to my Wix site?",
-    })
+    first = request(
+        client,
+        transcript,
+        "Domain",
+        CHAT,
+        {
+            "message": "How do I connect a domain I bought elsewhere to my Wix site?",
+        },
+    )
     thread = first["thread_id"]
     if (first.get("pending") or {}).get("kind") == "ticket_offer":
         request(client, transcript, "Decline offer", f"{CHAT}/{thread}/resume", {"decision": False})
-    followup = request(client, transcript, "Mobile", CHAT, {
-        "message": "Can I do that from the mobile app?", "thread_id": thread,
-    })
+    followup = request(
+        client,
+        transcript,
+        "Mobile",
+        CHAT,
+        {
+            "message": "Can I do that from the mobile app?",
+            "thread_id": thread,
+        },
+    )
     if followup["thread_id"] != thread:
         raise RuntimeError("Follow-up changed threads")
-    ticket = request(client, transcript, "Ticket", CHAT, {
-        "message": "Please open a ticket: my domain still shows the old site after two days",
-    })
+    ticket = request(
+        client,
+        transcript,
+        "Ticket",
+        CHAT,
+        {
+            "message": "Please open a ticket: my domain still shows the old site after two days",
+        },
+    )
     ticket_thread = ticket["thread_id"]
     for attempt in range(1, 4):
         if ticket["status"] != "needs_info":
@@ -87,18 +112,31 @@ def exercise(client, transcript):
         if reply is None:
             transcript.append(f"- Unrecognized ticket question | {excerpt(question)}")
             raise RuntimeError("Unrecognized ticket question")
-        ticket = request(client, transcript, f"Ticket follow-up {attempt}", CHAT, {
-            "message": reply, "thread_id": ticket_thread,
-        })
+        ticket = request(
+            client,
+            transcript,
+            f"Ticket follow-up {attempt}",
+            CHAT,
+            {
+                "message": reply,
+                "thread_id": ticket_thread,
+            },
+        )
         if ticket["thread_id"] != ticket_thread:
             raise RuntimeError("Ticket follow-up changed threads")
     card = ticket.get("pending") or {}
     if card.get("kind") != "approval":
         raise RuntimeError("Missing approval card")
     path = f"{CHAT}/{ticket['thread_id']}"
-    rejected = request(client, transcript, "Reject approval", path + "/resume", {
-        "decision": {"approved": False, "revision": card.get("revision")},
-    })
+    rejected = request(
+        client,
+        transcript,
+        "Reject approval",
+        path + "/resume",
+        {
+            "decision": {"approved": False, "revision": card.get("revision")},
+        },
+    )
     if rejected["status"] != "rejected" or rejected["pending"] is not None:
         raise RuntimeError("Approval was not rejected")
     reloaded = request(client, transcript, "Reload", path)
@@ -109,8 +147,11 @@ def exercise(client, transcript):
 def delete_fixture(db, owner):
     uid = owner.user_id
     with db.transaction():
-        db.execute("DELETE FROM events WHERE event_type = 'ticket_comment' "
-                   "AND attributes->>'owner_user_id' = %s", (str(uid),))
+        db.execute(
+            "DELETE FROM events WHERE event_type = 'ticket_comment' "
+            "AND attributes->>'owner_user_id' = %s",
+            (str(uid),),
+        )
         db.execute("DELETE FROM ticket_approval_results WHERE owner_user_id = %s", (uid,))
         db.execute("DELETE FROM tickets WHERE owner_user_id = %s", (uid,))
         db.execute("DELETE FROM users WHERE id = %s", (uid,))
@@ -128,7 +169,9 @@ def run(model, transcript):
     config = load_tenant_config("wix")
     # Like the multi-turn evaluation, enable approval proposals only in this process.
     if "submit_ticket" not in config.enabled_tools:
-        config = config.model_copy(update={"enabled_tools": (*config.enabled_tools, "submit_ticket")})
+        config = config.model_copy(
+            update={"enabled_tools": (*config.enabled_tools, "submit_ticket")}
+        )
     url = database_url()
     with ExitStack() as stack:
         db = stack.enter_context(psycopg.connect(url, autocommit=True))
@@ -140,14 +183,26 @@ def run(model, transcript):
         stack.callback(_delete_drafts, store, owner.tenant_id, owner.user_id)
         digest = sha256(str(owner.user_id).encode()).hexdigest()
         stack.callback(store.delete, f"nimbus:answer-limit:v1:signed_in:{digest}")
-        token = issue_token(settings, owner.user_id, "user", owner.region, tenant_id=owner.tenant_id)
+        token = issue_token(
+            settings, owner.user_id, "user", owner.region, tenant_id=owner.tenant_id
+        )
         stack.enter_context(patch.object(main, "get_token_settings", lambda: settings))
         stack.enter_context(patch.object(main, "load_tenant_config", lambda tenant: config))
-        stack.enter_context(patch.dict(main.app.dependency_overrides, {
-            ChatLLM.from_env: lambda: replace(model),
-        }))
-        client = stack.enter_context(TestClient(main.app, raise_server_exceptions=False,
-                                               headers={"Authorization": f"Bearer {token}"}))
+        stack.enter_context(
+            patch.dict(
+                main.app.dependency_overrides,
+                {
+                    ChatLLM.from_env: lambda: replace(model),
+                },
+            )
+        )
+        client = stack.enter_context(
+            TestClient(
+                main.app,
+                raise_server_exceptions=False,
+                headers={"Authorization": f"Bearer {token}"},
+            )
+        )
         users = [owner.user_id]
         before = snapshot(db, users)
         try:
@@ -164,7 +219,12 @@ def main_cli():
     parser.add_argument("--allow-hosted", action="store_true", required=True)
     args = parser.parse_args()
     model, _ = model_endpoint(parser, args.allow_hosted)
-    transcript = ["# M5.1b chat smoke test", "", "Step | Status | Intent | Pending | Latency | Answer", ""]
+    transcript = [
+        "# M5.1b chat smoke test",
+        "",
+        "Step | Status | Intent | Pending | Latency | Answer",
+        "",
+    ]
     failed = False
     try:
         run(model, transcript)

@@ -111,8 +111,7 @@ def measure(db, query, strategy, depth=40):
         pairs = db.execute(DYNAMIC_SQL, (query, depth)).fetchall()
     else:
         pairs = [
-            (hit["chunk_id"], hit["score"])
-            for hit in precomputed_candidates(db, query, depth)
+            (hit["chunk_id"], hit["score"]) for hit in precomputed_candidates(db, query, depth)
         ]
     return (perf_counter() - start) * 1000, pairs
 
@@ -161,10 +160,7 @@ def main():
         encoding="utf-8",
     )
     (args.output_dir / "lexical-snapshot.json").write_text(
-        json.dumps(
-            {"wix_revision": entry["revision"], "temporary_tables": sizes}, indent=2
-        )
-        + "\n",
+        json.dumps({"wix_revision": entry["revision"], "temporary_tables": sizes}, indent=2) + "\n",
         encoding="utf-8",
     )
     print(

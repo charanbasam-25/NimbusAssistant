@@ -104,10 +104,7 @@ def test_legacy_imports_assign_document_and_chunk_tenants(monkeypatch, tmp_path)
         db.execute("CREATE TEMP TABLE chunks (LIKE public.chunks INCLUDING ALL)")
         monkeypatch.setattr(psycopg, "connect", lambda _: nullcontext(db))
         assert ingest(tmp_path, fixture)["documents_loaded"] == 1
-        assert (
-            ingest_synthetic(ROOT / "data/synthetic/manifest.json")["documents_loaded"]
-            > 0
-        )
+        assert ingest_synthetic(ROOT / "data/synthetic/manifest.json")["documents_loaded"] > 0
         assert db.execute(
             """
             SELECT DISTINCT c.tenant_id, d.tenant_id

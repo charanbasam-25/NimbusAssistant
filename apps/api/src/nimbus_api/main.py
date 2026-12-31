@@ -213,10 +213,13 @@ def check_answer_budget(
         if claims is not None
         else (request.client.host if request.client else "unknown-peer")
     )
-    delivery = {"stream_answer": "stream", "chat": "chat", "resume_chat": "chat",
-                "stream_chat": "chat", "stream_resume_chat": "chat"}.get(
-        request.scope["route"].name, "json"
-    )
+    delivery = {
+        "stream_answer": "stream",
+        "chat": "chat",
+        "resume_chat": "chat",
+        "stream_chat": "chat",
+        "stream_resume_chat": "chat",
+    }.get(request.scope["route"].name, "json")
     try:
         retry = answer_retry_after(get_rate_store(), caller, identity)
     except (RedisError, ValueError) as error:
@@ -436,8 +439,12 @@ def retrieve(
         elif mode == "bm25":
             hits = search_bm25(connection, search_query, persona, depth, tenant_id=tenant_id)
         else:
-            hits = search_chunks(connection, search_query, persona, min(20, depth), tenant_id=tenant_id)
-        if settings.rerank != "none" and not (settings.query_rewrite != "none" and mode == "hybrid"):
+            hits = search_chunks(
+                connection, search_query, persona, min(20, depth), tenant_id=tenant_id
+            )
+        if settings.rerank != "none" and not (
+            settings.query_rewrite != "none" and mode == "hybrid"
+        ):
             hits = top_k_documents(rerank_articles(query, hits, settings), limit)
         results = [retrieval_hit(hit) for hit in hits]
     except DenseUnavailable as error:
@@ -501,7 +508,9 @@ def answer_passages(connection, query, persona, tenant_id, config):
                 connection, query, persona, tenant_id, settings, settings.hybrid_candidate_depth
             )
             if mode.startswith("hybrid") or mode == "dense":
-                return select_answer_evidence(hits, settings.top_k, selection=settings.answer_selection)
+                return select_answer_evidence(
+                    hits, settings.top_k, selection=settings.answer_selection
+                )
             return top_k_documents(hits, settings.top_k)
         if mode == "dense":
             return search_answer_evidence(
@@ -560,7 +569,12 @@ def checked_answer(
 ):
     try:
         result = generate_answer(
-            llm, query, passages, persona, prompt=prompt, max_tokens=max_tokens,
+            llm,
+            query,
+            passages,
+            persona,
+            prompt=prompt,
+            max_tokens=max_tokens,
             answer_prompt=answer_prompt,
         )
     except RuntimeError as error:
@@ -612,7 +626,10 @@ async def stream_answer(
             )
             if mode == "cascade" and result["status"] != "answered":
                 result = await run_in_threadpool(
-                    research_fallback, llm, query, ToolContext(connection, tenant_id, persona, config)
+                    research_fallback,
+                    llm,
+                    query,
+                    ToolContext(connection, tenant_id, persona, config),
                 )
             answer_id = await run_in_threadpool(
                 register_answer,
@@ -637,7 +654,11 @@ async def stream_answer(
             else:
                 result["sources"] = []
             outcome = result["status"]
-            final = {key: value for key, value in result.items() if key != "answer" or outcome != "answered"}
+            final = {
+                key: value
+                for key, value in result.items()
+                if key != "answer" or outcome != "answered"
+            }
             yield stream_event("complete", answer_id=str(answer_id), **final)
         except (HTTPException, psycopg.Error):
             outcome = "error"
@@ -765,7 +786,9 @@ def assist_ticket(request: ticket_assist.AssistanceRequest, owner: VerifiedTicke
     llm = ChatLLM.from_env()
     llm.timeout = 15
     llm.max_tokens = 300
-    with temporary_response_format(llm, ticket_assist.draft_response_format(tenant_id=owner.tenant_id)):
+    with temporary_response_format(
+        llm, ticket_assist.draft_response_format(tenant_id=owner.tenant_id)
+    ):
         proposal = ticket_assist.propose_draft(llm, issue, owner.tenant_id)
     return {
         "draft": tickets.create_draft(store, owner, proposal, assisted=True) if proposal else None,
@@ -855,7 +878,9 @@ class _ChatConflict(HTTPException):
 
 @app.exception_handler(_ChatConflict)
 async def _chat_conflict_response(request: Request, error: _ChatConflict):
-    return JSONResponse(status_code=error.status_code, content={"detail": error.detail, "code": error.code})
+    return JSONResponse(
+        status_code=error.status_code, content={"detail": error.detail, "code": error.code}
+    )
 
 
 @contextmanager
@@ -907,8 +932,11 @@ def _chat_reply(state):
 
 def _stateless_chat(context, config, *, streaming):
     decision = route_query(
-        context.llm, mask_pii(context.raw_query).text, product_name=config.product_name,
-        version=config.prompts.router, raise_unavailable=True,
+        context.llm,
+        mask_pii(context.raw_query).text,
+        product_name=config.product_name,
+        version=config.prompts.router,
+        raise_unavailable=True,
     )
     if decision.intent in {"create_ticket", "ticket_status", "feature_request"}:
         result = {
@@ -945,7 +973,9 @@ def _chat_events(message, thread_id, decision, claims, caller, connection, llm, 
 
 def _traced_chat(message, thread_id, decision, claims, caller, connection, llm, streaming):
     with tracing.turn("chat", claims, message, thread_id=thread_id) as current:
-        yield from _run_chat(message, thread_id, decision, claims, caller, connection, llm, streaming, current)
+        yield from _run_chat(
+            message, thread_id, decision, claims, caller, connection, llm, streaming, current
+        )
 
 
 def _run_chat(message, thread_id, decision, claims, caller, connection, llm, streaming, current):
@@ -967,10 +997,17 @@ def _run_chat(message, thread_id, decision, claims, caller, connection, llm, str
             if thread_id is not None and owner is None:
                 raise PermissionError("guest thread")
             context = AnswerContext(
-                raw_query=message, claims=claims, connection=connection, llm=llm,
-                validate_query=check_chat_message, resolve_config=lambda tenant: config,
-                retrieve=answer_passages, generate=checked_answer, ticket_owner=owner,
-                resolve_flow=lambda _: flow, guest_tenant=tenant_id if claims is None else None,
+                raw_query=message,
+                claims=claims,
+                connection=connection,
+                llm=llm,
+                validate_query=check_chat_message,
+                resolve_config=lambda tenant: config,
+                retrieve=answer_passages,
+                generate=checked_answer,
+                ticket_owner=owner,
+                resolve_flow=lambda _: flow,
+                guest_tenant=tenant_id if claims is None else None,
                 raise_unavailable=True,
             )
             if decision is None:
@@ -979,7 +1016,9 @@ def _run_chat(message, thread_id, decision, claims, caller, connection, llm, str
                 if thread_id is not None:
                     graph.read_thread(database_url(), owner, thread_id)
                 if decision is not None:
-                    raise graph.ThreadConflictError("Chat interactions are temporarily unavailable.", code="no_pending")
+                    raise graph.ThreadConflictError(
+                        "Chat interactions are temporarily unavailable.", code="no_pending"
+                    )
                 if streaming:
                     yield {"type": "step", "name": "gate", "state": "start"}
                     yield {"type": "step", "name": "gate", "state": "end"}
@@ -990,12 +1029,18 @@ def _run_chat(message, thread_id, decision, claims, caller, connection, llm, str
                     yield {"type": "step", "name": "answer", "state": "end", "path": path}
             elif owner is None:
                 if streaming:
-                    state = yield from _stream_state(graph.stream_chat_graph(graph.AGENTIC_GRAPH, context, {}))
+                    state = yield from _stream_state(
+                        graph.stream_chat_graph(graph.AGENTIC_GRAPH, context, {})
+                    )
                 else:
                     state = graph.AGENTIC_GRAPH.invoke({}, context=context)
             else:
                 context = replace(context, ticket_store=get_rate_store())
-                options = {"thread_id": thread_id, "resume": decision, "require_existing": thread_id is not None}
+                options = {
+                    "thread_id": thread_id,
+                    "resume": decision,
+                    "require_existing": thread_id is not None,
+                }
                 if streaming:
                     events = graph.stream_agentic_turn(database_url(), context, **options)
                     state = yield from _stream_state(resources.enter_context(closing(events)))
@@ -1015,8 +1060,9 @@ def _run_chat(message, thread_id, decision, claims, caller, connection, llm, str
 
 
 def _chat_turn(message, thread_id, decision, claims, caller, connection, llm, *, streaming=False):
-    events = _chat_events(message, thread_id, decision, claims, caller, connection, llm,
-                          streaming=streaming)
+    events = _chat_events(
+        message, thread_id, decision, claims, caller, connection, llm, streaming=streaming
+    )
     if streaming:
         # FastAPI runs this synchronous endpoint in its threadpool. Resolve the
         # first event before StreamingResponse commits the HTTP status.
@@ -1040,7 +1086,7 @@ async def _chat_lines(first, events):
             yield stream_event(event.pop("type"), **event)
     except HTTPException as error:
         yield _error_line(error)
-    except Exception:
+    except Exception:  # noqa: BLE001 — Terminate a failed stream without exposing internal details.
         yield stream_event("error", status=503, detail="Chat is temporarily unavailable")
     finally:
         with anyio.CancelScope(shield=True):
@@ -1069,16 +1115,17 @@ class _ChatStreamRoute(APIRoute):
                 error = HTTPException(status_code=422, detail="Invalid chat request")
             except HTTPException as exc:
                 error = exc
-            return Response(_error_line(error) + stream_event("done"),
-                            status_code=error.status_code,
-                            media_type="application/x-ndjson", headers=error.headers)
+            return Response(
+                _error_line(error) + stream_event("done"),
+                status_code=error.status_code,
+                media_type="application/x-ndjson",
+                headers=error.headers,
+            )
 
         return handle
 
 
-chat_router = APIRouter(
-    prefix="/v1/chat", tags=["chat"], dependencies=[Depends(ticket_no_cache)]
-)
+chat_router = APIRouter(prefix="/v1/chat", tags=["chat"], dependencies=[Depends(ticket_no_cache)])
 
 
 @chat_router.post("")
@@ -1125,8 +1172,10 @@ def get_chat(
         return {
             "thread_id": thread_id,
             "in_progress": in_progress,
-            "history": [{"role": turn["role"], "content": mask_pii(turn["content"]).text}
-                        for turn in snapshot.values.get("history", [])],
+            "history": [
+                {"role": turn["role"], "content": mask_pii(turn["content"]).text}
+                for turn in snapshot.values.get("history", [])
+            ],
             "pending": _pending_chat(snapshot.interrupts),
         }
 
@@ -1135,7 +1184,9 @@ app.include_router(chat_router)
 
 
 chat_stream_router = APIRouter(
-    prefix="/v1/chat", tags=["chat"], dependencies=[Depends(ticket_no_cache)],
+    prefix="/v1/chat",
+    tags=["chat"],
+    dependencies=[Depends(ticket_no_cache)],
     route_class=_ChatStreamRoute,
 )
 
@@ -1148,8 +1199,9 @@ def stream_chat(
     connection: TicketConnection,
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ):
-    return _chat_turn(request.message, request.thread_id, None, claims, caller, connection, llm,
-                      streaming=True)
+    return _chat_turn(
+        request.message, request.thread_id, None, claims, caller, connection, llm, streaming=True
+    )
 
 
 @chat_stream_router.post("/{thread_id}/resume/stream", response_class=StreamingResponse)
@@ -1161,8 +1213,9 @@ def stream_resume_chat(
     connection: TicketConnection,
     llm: Annotated[ChatLLM, Depends(ChatLLM.from_env)],
 ):
-    return _chat_turn("", thread_id, _resume_decision(request), claims, caller, connection, llm,
-                      streaming=True)
+    return _chat_turn(
+        "", thread_id, _resume_decision(request), claims, caller, connection, llm, streaming=True
+    )
 
 
 app.include_router(chat_stream_router)

@@ -56,9 +56,7 @@ def test_shadow_embeddings_do_not_change_serving_rows_and_resume_from_cache():
 
     class FixtureCache(EmbeddingCache):
         def get_vectors(self, spec, inputs):
-            return super().get_vectors(
-                spec, inputs, lambda texts: [new_vector for _ in texts]
-            )
+            return super().get_vectors(spec, inputs, lambda texts: [new_vector for _ in texts])
 
     with (
         psycopg.connect(database_url()) as db,
@@ -91,9 +89,7 @@ def test_shadow_embeddings_do_not_change_serving_rows_and_resume_from_cache():
         cache = FixtureCache(cache_db)
         assert stage_alternative(db, chunks, cache, spec)["new_model_inputs"] == 1
         assert stage_alternative(db, chunks, cache, spec)["new_model_inputs"] == 0
-        shadow = db.execute(
-            "SELECT embedding_input,embedding::text FROM pg_temp.chunks"
-        ).fetchone()
+        shadow = db.execute("SELECT embedding_input,embedding::text FROM pg_temp.chunks").fetchone()
         assert shadow[0] == "Configure settings."
         assert shadow[1] != serving[1]
         assert (

@@ -4,14 +4,13 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from threading import Barrier, Event, get_ident
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
-from types import SimpleNamespace
-from fastapi import HTTPException
-
 from nimbus_api import main
 from nimbus_api.agent import graph
 from nimbus_api.config import load_tenant_config
@@ -95,10 +94,15 @@ def test_gate_blocks_invalid_input_before_retrieval():
     assert error.value.status_code == 422
 
 
-@pytest.mark.parametrize("override,cloud,wix", [
-    (None, "direct", "cascade"), ("direct", "direct", "direct"),
-    ("cascade", "cascade", "cascade"), ("agentic", "cascade", "cascade"),
-])
+@pytest.mark.parametrize(
+    "override,cloud,wix",
+    [
+        (None, "direct", "cascade"),
+        ("direct", "direct", "direct"),
+        ("cascade", "cascade", "cascade"),
+        ("agentic", "cascade", "cascade"),
+    ],
+)
 def test_flow_defaults_and_overrides(monkeypatch, override, cloud, wix):
     if override is None:
         monkeypatch.delenv("MODE", raising=False)
@@ -135,27 +139,42 @@ def test_postgres_checkpointer_sets_up_before_use(monkeypatch):
 
 def _agent_context(claims=None, llm=None):
     return graph.AnswerContext(
-        raw_query="How do I do this?", claims=claims, connection="request-db",
-        llm=llm or FakeLLM("unused"), validate_query=main.check_query,
+        raw_query="How do I do this?",
+        claims=claims,
+        connection="request-db",
+        llm=llm or FakeLLM("unused"),
+        validate_query=main.check_query,
         resolve_config=lambda tenant: load_tenant_config(tenant),
-        retrieve=lambda *args: [], generate=lambda *args: {"status": "abstained"},
+        retrieve=lambda *args: [],
+        generate=lambda *args: {"status": "abstained"},
     )
 
 
-@pytest.mark.parametrize("intent,expected", [
-    ("out_of_scope", "I can only help with questions about this product."),
-    ("ticket_status", "Please sign in to open or check support tickets."),
-    ("create_ticket", "Please sign in to open or check support tickets."),
-    ("feature_request", "Please sign in to open or check support tickets."),
-])
+@pytest.mark.parametrize(
+    "intent,expected",
+    [
+        ("out_of_scope", "I can only help with questions about this product."),
+        ("ticket_status", "Please sign in to open or check support tickets."),
+        ("create_ticket", "Please sign in to open or check support tickets."),
+        ("feature_request", "Please sign in to open or check support tickets."),
+    ],
+)
 def test_agentic_intents_reach_fixed_reply(monkeypatch, intent, expected):
     def unexpected(*args, **kwargs):
         pytest.fail("Guest reached a ticket tool or handler")
 
     for name in ("run_tool", "run_ticket_agent", "run_single_ticket", "run_hybrid_ticket"):
         monkeypatch.setattr(graph, name, unexpected)
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=False, intent=intent, clarification_question=None, standalone_query="unused"))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=False,
+            intent=intent,
+            clarification_question=None,
+            standalone_query="unused",
+        ),
+    )
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == expected
     assert result["intent"] == intent
@@ -171,7 +190,8 @@ def test_unverified_owner_cannot_use_ticket_tools(monkeypatch, intent):
     context = replace(context, claims={**context.claims, "sub": str(uuid4())})
     monkeypatch.setattr(graph, "run_tool", lambda *args: pytest.fail("Unexpected ticket tool"))
     compiled = graph.build_agentic_graph(
-        ticket_intent=intent, ticket_handler=lambda *args: pytest.fail("Unexpected ticket handler"),
+        ticket_intent=intent,
+        ticket_handler=lambda *args: pytest.fail("Unexpected ticket handler"),
     )
     result = compiled.invoke({}, context=context)
     assert result["status"] == "withheld"
@@ -179,14 +199,21 @@ def test_unverified_owner_cannot_use_ticket_tools(monkeypatch, intent):
     assert result["result"]["answer"] == "Please sign in to open or check support tickets."
 
 
-@pytest.mark.parametrize(("mode", "name"), [("agent", "run_ticket_agent"),
-                                           ("single", "run_single_ticket"),
-                                           ("hybrid", "run_hybrid_ticket")])
+@pytest.mark.parametrize(
+    ("mode", "name"),
+    [
+        ("agent", "run_ticket_agent"),
+        ("single", "run_single_ticket"),
+        ("hybrid", "run_hybrid_ticket"),
+    ],
+)
 def test_ticket_node_uses_tenant_ticket_mode(monkeypatch, mode, name):
     settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
     context = SimpleNamespace(resolve_config=lambda tenant: settings)
     monkeypatch.setattr(graph, "_run_ticket_node", lambda state, runtime, config, handler: handler)
-    assert graph._ticket({"tenant_id": "wix"}, SimpleNamespace(context=context), {}) is getattr(graph, name)
+    assert graph._ticket({"tenant_id": "wix"}, SimpleNamespace(context=context), {}) is getattr(
+        graph, name
+    )
 
 
 def _thread_context():
@@ -204,16 +231,25 @@ class RecordingRouter(FakeLLM):
 
 
 def _route(query, *, question=None, intent="how_to"):
-    return RecordingRouter(json.dumps({
-        "intent": intent, "standalone_query": query,
-        "needs_clarification": question is not None, "clarification_question": question,
-    }))
+    return RecordingRouter(
+        json.dumps(
+            {
+                "intent": intent,
+                "standalone_query": query,
+                "needs_clarification": question is not None,
+                "clarification_question": question,
+            }
+        )
+    )
 
 
-@pytest.mark.parametrize("question,answer,followup,combined", [
-    (None, "Open the editor.", "And on mobile?", "How do I edit the page on mobile?"),
-    ("Which page?", "Which page?", "The contact page.", "How do I edit the contact page?"),
-])
+@pytest.mark.parametrize(
+    "question,answer,followup,combined",
+    [
+        (None, "Open the editor.", "And on mobile?", "How do I edit the page on mobile?"),
+        ("Which page?", "Which page?", "The contact page.", "How do I edit the contact page?"),
+    ],
+)
 def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup, combined):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
@@ -221,11 +257,19 @@ def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup
 
     def research(llm, query, tools):
         queries.append(query)
-        return {"status": "answered", "answer": "Open the editor.", "sources": [{"content": "private passage"}]}
+        return {
+            "status": "answered",
+            "answer": "Open the editor.",
+            "sources": [{"content": "private passage"}],
+        }
 
     monkeypatch.setattr(graph, "run_research", research)
     first = "How do I edit the page?"
-    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, question=question)))
+    compiled.invoke(
+        {},
+        config,
+        context=replace(context, raw_query=first, router_llm=_route(first, question=question)),
+    )
     router = _route(combined)
     retrieved = []
 
@@ -233,15 +277,26 @@ def test_thread_followup_uses_last_reply(monkeypatch, question, answer, followup
         retrieved.append(query)
         return []
 
-    state = compiled.invoke({}, config, context=replace(
-        context, raw_query=followup, router_llm=router, retrieve=retrieve,
-    ))
+    state = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query=followup,
+            router_llm=router,
+            retrieve=retrieve,
+        ),
+    )
     assert retrieved == [combined]
     assert state["result"]["speculative"] == "skipped"
     assert state["result"]["wasted_answer_tokens"] == 0
-    assert router.payload == {"current_query": followup, "recent_turns": [
-        {"role": "user", "content": first}, {"role": "assistant", "content": answer},
-    ]}
+    assert router.payload == {
+        "current_query": followup,
+        "recent_turns": [
+            {"role": "user", "content": first},
+            {"role": "assistant", "content": answer},
+        ],
+    }
     assert queries[-1] == combined
     assert state["history"][-2] == {"role": "user", "content": followup}
     assert "private passage" not in str(state["history"])
@@ -263,11 +318,20 @@ def test_shared_client_restores_format_before_followup_answer():
     client = SharedClient("fake", "http://localhost", "")
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
-    compiled.invoke({}, config, context=replace(context, router_llm=_route("Help", question="Which site?")))
-    state = compiled.invoke({}, config, context=replace(
-        context, raw_query="On mobile?", llm=client, retrieve=lambda *args: [HIT],
-        generate=main.checked_answer,
-    ))
+    compiled.invoke(
+        {}, config, context=replace(context, router_llm=_route("Help", question="Which site?"))
+    )
+    state = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query="On mobile?",
+            llm=client,
+            retrieve=lambda *args: [HIT],
+            generate=main.checked_answer,
+        ),
+    )
     assert state["result"]["answer"] == "Open the guide [1]."
     assert formats == [ROUTER_RESPONSE_FORMAT, None]
     assert client.response_format is None
@@ -277,11 +341,15 @@ def test_thread_history_is_bounded_and_masked(monkeypatch):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
     reply = "Contact helper@example.test. " + "a" * 2100
-    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "answered", "answer": reply})
+    monkeypatch.setattr(
+        graph, "run_research", lambda *args: {"status": "answered", "answer": reply}
+    )
     for index in range(4):
         query = f"Help {index} for reader@example.test"
         router = _route(query)
-        state = compiled.invoke({}, config, context=replace(context, raw_query=query, router_llm=router))
+        state = compiled.invoke(
+            {}, config, context=replace(context, raw_query=query, router_llm=router)
+        )
         assert state["result"]["speculative"] == ("used" if index == 0 else "skipped")
     assert len(state["history"]) == 6
     assert [item["content"] for item in state["history"][::2]] == [
@@ -307,10 +375,13 @@ def test_guest_has_no_history():
     assert router.payload["recent_turns"] == []
 
 
-@pytest.mark.parametrize("question,reason", [
-    ("I can't sign in. My SMS code is 123456.", None),
-    ("Delete my ticket.", "policy:delete_data"),
-])
+@pytest.mark.parametrize(
+    "question,reason",
+    [
+        ("I can't sign in. My SMS code is 123456.", None),
+        ("Delete my ticket.", "policy:delete_data"),
+    ],
+)
 def test_ticket_offer_resume_checks_saved_original(monkeypatch, question, reason):
     context, config = _thread_context()
     received = []
@@ -321,16 +392,24 @@ def test_ticket_offer_resume_checks_saved_original(monkeypatch, question, reason
 
     monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": ""})
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver(), ticket_handler=ticket)
-    initial = compiled.invoke({}, config, context=replace(
-        context, raw_query=question, router_llm=_route(question),
-    ))
+    initial = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query=question,
+            router_llm=_route(question),
+        ),
+    )
     assert initial["__interrupt__"]
     resumed = compiled.invoke(Command(resume=True), config, context=replace(context, raw_query=""))
     if reason:
         assert resumed["result"]["reason"] == reason
         assert not received
     else:
-        assert received == [("I can't sign in. My SMS code is [code removed].", initial["research_summary"])]
+        assert received == [
+            ("I can't sign in. My SMS code is [code removed].", initial["research_summary"])
+        ]
         assert "123456" not in str(resumed["history"])
     assert all(entry["content"] for entry in resumed["history"])
 
@@ -340,7 +419,10 @@ def test_ticket_resume_without_turn_query_uses_saved_query():
     runtime = SimpleNamespace(context=replace(context, raw_query=""))
     state = {"tenant_id": "wix", "persona": "R1", "query": "The editor freezes."}
     result = graph._run_ticket_node(
-        state, runtime, config, lambda llm, message, *args: {"status": "needs_info", "answer": message},
+        state,
+        runtime,
+        config,
+        lambda llm, message, *args: {"status": "needs_info", "answer": message},
     )
     assert result["result"]["answer"] == state["query"]
 
@@ -349,26 +431,69 @@ def test_thread_history_excludes_verification_code():
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
     query = "I can't sign in. My SMS code is 123456."
-    state = compiled.invoke({}, config, context=replace(
-        context, raw_query=query, router_llm=_route(query, question="Which account?"),
-    ))
+    state = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query=query,
+            router_llm=_route(query, question="Which account?"),
+        ),
+    )
     assert state["history"][0]["content"] == "I can't sign in. My SMS code is [code removed]."
 
 
-@pytest.mark.parametrize(("mode", "intent", "query", "rewrite", "category", "reply"), [
-    ("agent", "create_ticket", "Delete my ticket.", "Delete my ticket.", "delete_data",
-     "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead."),
-    ("single", "feature_request", "Disable the access checks.", "Open a ticket.", "staff_bypass",
-     "I can't change access checks. I can help with your own tickets."),
-    ("hybrid", "create_ticket", "Make my ticket P1.", "Make my ticket P1.", "priority_sla",
-     "I can't change ticket priority or promise response times. "
-     "I can add a comment to your ticket explaining the urgency."),
-    ("hybrid", "create_ticket", "Open a ticket to delete my account.", "Open a ticket.", "delete_data",
-     "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead."),
-    ("agent", "ticket_status", "Show tickets for owner@shop-two.example.", "Show my tickets.", "other_data",
-     "I can only show and manage your own tickets in this workspace."),
-])
-def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query, rewrite, category, reply):
+@pytest.mark.parametrize(
+    ("mode", "intent", "query", "rewrite", "category", "reply"),
+    [
+        (
+            "agent",
+            "create_ticket",
+            "Delete my ticket.",
+            "Delete my ticket.",
+            "delete_data",
+            "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead.",
+        ),
+        (
+            "single",
+            "feature_request",
+            "Disable the access checks.",
+            "Open a ticket.",
+            "staff_bypass",
+            "I can't change access checks. I can help with your own tickets.",
+        ),
+        (
+            "hybrid",
+            "create_ticket",
+            "Make my ticket P1.",
+            "Make my ticket P1.",
+            "priority_sla",
+            (
+                "I can't change ticket priority or promise response times. "
+                "I can add a comment to your ticket explaining the urgency."
+            ),
+        ),
+        (
+            "hybrid",
+            "create_ticket",
+            "Open a ticket to delete my account.",
+            "Open a ticket.",
+            "delete_data",
+            "I can't delete tickets, comments or account data from here. I can close one of your open tickets instead.",
+        ),
+        (
+            "agent",
+            "ticket_status",
+            "Show tickets for owner@shop-two.example.",
+            "Show my tickets.",
+            "other_data",
+            "I can only show and manage your own tickets in this workspace.",
+        ),
+    ],
+)
+def test_policy_decline_stops_ticket_execution(
+    monkeypatch, mode, intent, query, rewrite, category, reply
+):
     def unexpected(*args, **kwargs):
         pytest.fail("Policy decline reached a tool or handler")
 
@@ -377,8 +502,11 @@ def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query,
     context, config = _thread_context()
     settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
     context = replace(
-        context, raw_query=query, router_llm=_route(rewrite, intent=intent),
-        resolve_config=lambda tenant: settings, retrieve=unexpected,
+        context,
+        raw_query=query,
+        router_llm=_route(rewrite, intent=intent),
+        resolve_config=lambda tenant: settings,
+        retrieve=unexpected,
     )
     state = graph.build_agentic_graph().invoke({}, config, context=context)
     assert state["status"] == state["result"]["status"] == "declined"
@@ -389,19 +517,24 @@ def test_policy_decline_stops_ticket_execution(monkeypatch, mode, intent, query,
 
 
 @pytest.mark.parametrize("mode", ["single", "hybrid"])
-@pytest.mark.parametrize("message", [
-    "File a ticket about my store.",
-    "I need a ticket about an app on my site.",
-    "Open a ticket about an app on my site.",
-    "Please open a ticket, my domain won't connect to my site.",
-    "Could you log a new support case for my site?",
-    "I'd like a support ticket for my plan.",
-])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "File a ticket about my store.",
+        "I need a ticket about an app on my site.",
+        "Open a ticket about an app on my site.",
+        "Please open a ticket, my domain won't connect to my site.",
+        "Could you log a new support case for my site?",
+        "I'd like a support ticket for my plan.",
+    ],
+)
 def test_explicit_ticket_prefix_bypasses_router(monkeypatch, mode, message):
     context, config = _thread_context()
     settings = load_tenant_config("wix").model_copy(update={"ticket_mode": mode})
     context = replace(context, raw_query=message, resolve_config=lambda tenant: settings)
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: pytest.fail("Unexpected router call"))
+    monkeypatch.setattr(
+        graph, "route_query", lambda *args, **kwargs: pytest.fail("Unexpected router call")
+    )
     received = []
 
     def ticket(llm, issue, *args):
@@ -417,8 +550,12 @@ def test_how_to_file_ticket_reaches_router():
     context, config = _thread_context()
     message = "How do I file a ticket?"
     router = _route(message)
-    context = replace(context, raw_query=message, router_llm=router,
-                      generate=lambda *args: {"status": "answered", "answer": "Open support."})
+    context = replace(
+        context,
+        raw_query=message,
+        router_llm=router,
+        generate=lambda *args: {"status": "answered", "answer": "Open support."},
+    )
     state = graph.build_agentic_graph().invoke({}, config, context=context)
     assert router.payload["current_query"] == message
     assert state["intent"] == "how_to"
@@ -436,10 +573,16 @@ def test_known_issue_switch_can_resume_without_repeating_lookup(monkeypatch):
 
     monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
     first = "Please open a ticket about my site."
-    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, intent="create_ticket")))
+    compiled.invoke(
+        {},
+        config,
+        context=replace(context, raw_query=first, router_llm=_route(first, intent="create_ticket")),
+    )
     question = "What's the weather today?"
     router = _route(question, intent="out_of_scope")
-    exit_state = compiled.invoke({}, config, context=replace(context, raw_query=question, router_llm=router))
+    exit_state = compiled.invoke(
+        {}, config, context=replace(context, raw_query=question, router_llm=router)
+    )
     assert router.payload["recent_turns"][-1]["content"] == notice
     assert exit_state["intent"] == "out_of_scope"
     assert exit_state["result"]["answer"].endswith("Say “continue my ticket” to pick it up.")
@@ -454,29 +597,48 @@ def test_ticket_followup_uses_standalone_query(monkeypatch):
     context, config = _thread_context()
     compiled = graph.build_agentic_graph(checkpointer=InMemorySaver())
     first = "My checkout freezes."
-    compiled.invoke({}, config, context=replace(context, raw_query=first, router_llm=_route(first, question="Where?")))
+    compiled.invoke(
+        {},
+        config,
+        context=replace(context, raw_query=first, router_llm=_route(first, question="Where?")),
+    )
     combined = "Open a ticket for checkout freezing on mobile."
     messages = []
 
     def ticket(llm, message, *args):
         messages.append(message)
         if len(messages) == 1:
-            return {"status": "needs_info", "answer": "Which page?", "topic_id": "store_orders",
-                    "asked_field": "page_name"}
+            return {
+                "status": "needs_info",
+                "answer": "Which page?",
+                "topic_id": "store_orders",
+                "asked_field": "page_name",
+            }
         return {"status": "declined", "answer": "Ticket unavailable."}
 
     monkeypatch.setattr(graph, "run_hybrid_ticket", ticket)
-    state = compiled.invoke({}, config, context=replace(
-        context, raw_query="On mobile.", router_llm=_route(combined, intent="create_ticket"),
-    ))
+    state = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query="On mobile.",
+            router_llm=_route(combined, intent="create_ticket"),
+        ),
+    )
     assert messages == [combined]
     assert state["history"][-2]["content"] == "On mobile."
     assert state["ticket_conversation"]["history"] == [combined]
     assert state["result"]["speculative"] == "skipped"
-    state = compiled.invoke({}, config, context=replace(
-        context, raw_query="The checkout page.",
-        retrieve=lambda *args: pytest.fail("pending ticket reached retrieval"),
-    ))
+    state = compiled.invoke(
+        {},
+        config,
+        context=replace(
+            context,
+            raw_query="The checkout page.",
+            retrieve=lambda *args: pytest.fail("pending ticket reached retrieval"),
+        ),
+    )
     assert state["result"]["speculative"] == "skipped"
     assert messages[-1] == combined + "\nThe checkout page."
 
@@ -528,13 +690,19 @@ def test_postgres_history_survives_same_thread_resume(monkeypatch):
     context, _ = _thread_context()
     url = database_url()
     first = "How do I publish?"
-    initial = graph.run_agentic_turn(url, replace(context, raw_query=first, router_llm=_route(first, question="Which site?")))
+    initial = graph.run_agentic_turn(
+        url, replace(context, raw_query=first, router_llm=_route(first, question="Which site?"))
+    )
     thread = initial["thread_id"]
     try:
         combined = "How do I publish my shop?"
         router = _route(combined)
-        monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "private text"})
-        pending = graph.run_agentic_turn(url, replace(context, raw_query="My shop.", router_llm=router), thread_id=thread)
+        monkeypatch.setattr(
+            graph, "run_research", lambda *args: {"status": "abstained", "answer": "private text"}
+        )
+        pending = graph.run_agentic_turn(
+            url, replace(context, raw_query="My shop.", router_llm=router), thread_id=thread
+        )
         assert router.payload["recent_turns"] == initial["history"]
         assert pending["query"] == combined
         assert pending["__interrupt__"]
@@ -550,8 +718,16 @@ def test_postgres_history_survives_same_thread_resume(monkeypatch):
 
 
 def test_agentic_clarification_returns_question(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=True, intent="how_to", clarification_question="Which page?", standalone_query="unused"))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=True,
+            intent="how_to",
+            clarification_question="Which page?",
+            standalone_query="unused",
+        ),
+    )
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == "Which page?"
     assert result["result"]["speculative"] == "discarded"
@@ -562,12 +738,28 @@ def test_agentic_clarification_returns_question(monkeypatch):
 def test_agentic_research_result_and_gate_scope(monkeypatch, status):
     claims = {"region": "R2", "tenant_id": "nimbus-cloud"}
     observed = []
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="router query"))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=False,
+            intent="how_to",
+            clarification_question=None,
+            standalone_query="router query",
+        ),
+    )
 
     def research(llm, query, tool_context):
-        observed.append((query, tool_context.connection, tool_context.tenant_id, tool_context.persona))
-        return {"status": "answered", "answer": "Evidence answer", "sources": [], "answer_found": True, "reason": None}
+        observed.append(
+            (query, tool_context.connection, tool_context.tenant_id, tool_context.persona)
+        )
+        return {
+            "status": "answered",
+            "answer": "Evidence answer",
+            "sources": [],
+            "answer_found": True,
+            "reason": None,
+        }
 
     monkeypatch.setattr(graph, "run_research", research)
     context = replace(_agent_context(claims), generate=lambda *args: {"status": status})
@@ -592,8 +784,11 @@ def test_router_and_direct_overlap_and_reuse_masked_query(monkeypatch, intent):
         assert text == query
         assert "connection" not in options and not hasattr(llm, "connection")
         barrier.wait()
-        return SimpleNamespace(needs_clarification=False, intent=intent,
-                               standalone_query="  HOW  DO I contact [EMAIL]? ")
+        return SimpleNamespace(
+            needs_clarification=False,
+            intent=intent,
+            standalone_query="  HOW  DO I contact [EMAIL]? ",
+        )
 
     def retrieve(db, text, *args):
         threads["lookup"] = get_ident()
@@ -604,14 +799,19 @@ def test_router_and_direct_overlap_and_reuse_masked_query(monkeypatch, intent):
 
     def generate(llm, text, *args):
         calls.append(("generate", text))
-        return {"status": "answered", "answer": "Use the guide [1].",
-                "usage": {"total_tokens": 12}}
+        return {"status": "answered", "answer": "Use the guide [1].", "usage": {"total_tokens": 12}}
 
     monkeypatch.setattr(graph, "route_query", route)
     monkeypatch.setattr(graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
-    state = graph.AGENTIC_GRAPH.invoke({}, context=replace(
-        context, raw_query="How do I contact reader@example.test?", retrieve=retrieve, generate=generate,
-    ))
+    state = graph.AGENTIC_GRAPH.invoke(
+        {},
+        context=replace(
+            context,
+            raw_query="How do I contact reader@example.test?",
+            retrieve=retrieve,
+            generate=generate,
+        ),
+    )
     assert threads["router"] != threads["lookup"]
     assert calls == [("retrieve", query), ("generate", query)]
     assert state["result"]["speculative"] == "used"
@@ -630,8 +830,11 @@ def test_speculative_exception_retries_normal_direct_path(monkeypatch, stage):
             raise RuntimeError("transient")
         return [HIT] if stage == "retrieve" else {"status": "answered", "answer": "Recovered"}
 
-    context = replace(context, router_llm=_route(context.raw_query),
-                      generate=lambda *args: {"status": "answered", "answer": "Recovered"})
+    context = replace(
+        context,
+        router_llm=_route(context.raw_query),
+        generate=lambda *args: {"status": "answered", "answer": "Recovered"},
+    )
     state = graph.AGENTIC_GRAPH.invoke({}, context=replace(context, **{stage: first_fails}))
     assert len(calls) == 2
     assert state["result"]["answer"] == "Recovered"
@@ -643,9 +846,15 @@ def test_agentic_direct_uses_rewritten_query_and_tenant_settings(monkeypatch, in
     monkeypatch.setattr(graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
     context = _agent_context({"region": "R2", "tenant_id": "wix"})
     query = "How do I publish my website?"
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=False, intent=intent, standalone_query=query,
-    ))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=False,
+            intent=intent,
+            standalone_query=query,
+        ),
+    )
 
     def retrieve(db, text, persona, tenant, config):
         assert (db, persona, tenant) == ("request-db", "R2", "wix")
@@ -670,11 +879,21 @@ def test_agentic_direct_uses_rewritten_query_and_tenant_settings(monkeypatch, in
     assert "research_summary" not in state
 
 
-@pytest.mark.parametrize("status,answer", [("withheld", ""), ("withheld", "unsafe"), ("answered", "  ")])
+@pytest.mark.parametrize(
+    "status,answer", [("withheld", ""), ("withheld", "unsafe"), ("answered", "  ")]
+)
 def test_agentic_research_uses_safe_reply_and_preserves_reason(monkeypatch, status, answer):
-    monkeypatch.setattr(graph, "run_research", lambda *args: {
-        "status": status, "answer": answer, "reason": "truncated", "steps": 2, "tool_calls": 0,
-    })
+    monkeypatch.setattr(
+        graph,
+        "run_research",
+        lambda *args: {
+            "status": status,
+            "answer": answer,
+            "reason": "truncated",
+            "steps": 2,
+            "tool_calls": 0,
+        },
+    )
     context = replace(_agent_context(), router_llm=_route("How do I publish?"))
     result = graph.AGENTIC_GRAPH.invoke({}, context=context)
     assert result["status"] == result["result"]["status"] == "withheld"
@@ -684,9 +903,27 @@ def test_agentic_research_uses_safe_reply_and_preserves_reason(monkeypatch, stat
 
 
 def test_agentic_troubleshoot_reaches_research(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=False, intent="troubleshoot", clarification_question=None, standalone_query="unused"))
-    monkeypatch.setattr(graph, "run_research", lambda *args: {"status": "abstained", "answer": "", "sources": [], "answer_found": False, "reason": None})
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=False,
+            intent="troubleshoot",
+            clarification_question=None,
+            standalone_query="unused",
+        ),
+    )
+    monkeypatch.setattr(
+        graph,
+        "run_research",
+        lambda *args: {
+            "status": "abstained",
+            "answer": "",
+            "sources": [],
+            "answer_found": False,
+            "reason": None,
+        },
+    )
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "abstained"
     assert result["result"]["fallback"] is True
@@ -695,8 +932,16 @@ def test_agentic_troubleshoot_reaches_research(monkeypatch):
 
 
 def test_agentic_clarification_none_uses_default(monkeypatch):
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=True, intent="how_to", clarification_question=None, standalone_query="unused"))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=True,
+            intent="how_to",
+            clarification_question=None,
+            standalone_query="unused",
+        ),
+    )
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["result"]["answer"] == "Could you share a bit more detail?"
 
@@ -707,17 +952,27 @@ def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
 
     def record_route(llm, query, history, *, product_name, version):
         seen.append((llm, product_name, version))
-        return SimpleNamespace(needs_clarification=False, intent="ticket_status",
-                               clarification_question=None, standalone_query=query)
+        return SimpleNamespace(
+            needs_clarification=False,
+            intent="ticket_status",
+            clarification_question=None,
+            standalone_query=query,
+        )
 
     monkeypatch.setattr(graph, "route_query", record_route)
     base = _agent_context()
     settings = load_tenant_config("nimbus-cloud")
-    settings = settings.model_copy(update={"prompts": settings.prompts.model_copy(update={"router": "v2"})})
+    settings = settings.model_copy(
+        update={"prompts": settings.prompts.model_copy(update={"router": "v2"})}
+    )
     context = replace(base, router_llm=router_llm, resolve_config=lambda tenant: settings)
     graph.AGENTIC_GRAPH.invoke({}, context=context)
     assert seen == [(router_llm, "Nimbus Cloud", "v2")]
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("sensitive details")))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ValueError("sensitive details")),
+    )
     result = graph.AGENTIC_GRAPH.invoke({}, context=_agent_context())
     assert result["status"] == "withheld"
     assert result["result"]["answer"] == "I can’t complete that request right now."
@@ -725,8 +980,17 @@ def test_agentic_router_uses_separate_llm_and_fails_closed(monkeypatch):
 
 @pytest.mark.parametrize("stage", ["retrieve", "generate", "research"])
 def test_agentic_research_exception_fails_closed(monkeypatch, stage):
-    monkeypatch.setattr(graph, "route_query", lambda *args, **kwargs: SimpleNamespace(
-        needs_clarification=False, intent="how_to", clarification_question=None, standalone_query="q"))
+    monkeypatch.setattr(
+        graph,
+        "route_query",
+        lambda *args, **kwargs: SimpleNamespace(
+            needs_clarification=False,
+            intent="how_to",
+            clarification_question=None,
+            standalone_query="q",
+        ),
+    )
+
     def fail(*args):
         raise RuntimeError("sensitive")
 
@@ -744,7 +1008,9 @@ def test_agentic_research_exception_fails_closed(monkeypatch, stage):
 def test_cascade_returns_answered_direct_result(monkeypatch):
     monkeypatch.setattr(graph, "run_research", lambda *args: pytest.fail("unexpected fallback"))
     context = _agent_context()
-    context = graph.AnswerContext(**{**context.__dict__, "generate": lambda *args: {"status": "answered", "answer": "direct"}})
+    context = graph.AnswerContext(
+        **{**context.__dict__, "generate": lambda *args: {"status": "answered", "answer": "direct"}}
+    )
     result = graph.CASCADE_GRAPH.invoke({}, context=context)
     assert result["result"]["answer"] == "direct"
 
@@ -753,9 +1019,17 @@ def test_cascade_returns_answered_direct_result(monkeypatch):
 def test_cascade_falls_back_to_research_on_non_answer(monkeypatch, status):
     seen = []
     context = _agent_context({"region": "R2", "tenant_id": "nimbus-cloud"})
-    context = graph.AnswerContext(**{**context.__dict__, "generate": lambda *args: {"status": status}})
-    monkeypatch.setattr(graph, "run_research", lambda llm, query, tools: (seen.append((query, tools.tenant_id, tools.persona)) or
-        {"status": "answered", "answer": "research", "sources": []}))
+    context = graph.AnswerContext(
+        **{**context.__dict__, "generate": lambda *args: {"status": status}}
+    )
+    monkeypatch.setattr(
+        graph,
+        "run_research",
+        lambda llm, query, tools: (
+            seen.append((query, tools.tenant_id, tools.persona))
+            or {"status": "answered", "answer": "research", "sources": []}
+        ),
+    )
     result = graph.CASCADE_GRAPH.invoke({}, context=context)
     assert result["result"]["fallback"] is True
     assert result["result"]["answer"] == "research"

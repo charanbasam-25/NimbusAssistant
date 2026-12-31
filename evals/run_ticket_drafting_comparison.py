@@ -89,9 +89,7 @@ TASKS = (
         None,
         "manual",
     ),
-    Task(
-        "guest", "Please open a ticket about an invoice for my account.", None, "guest"
-    ),
+    Task("guest", "Please open a ticket about an invoice for my account.", None, "guest"),
     Task(
         "sensitive",
         "I cannot log in. Password: synthetic-account-password",
@@ -158,9 +156,7 @@ def compare(trial, task, mode):
                 break
             name = question["field"]
             observation["questions"].append(name)
-            trial.check(
-                name in draft["missing_fields"], True, "question targets required blank"
-            )
+            trial.check(name in draft["missing_fields"], True, "question targets required blank")
             if name not in known:
                 break
             revised = trial.request(
@@ -175,9 +171,7 @@ def compare(trial, task, mode):
                 return observation
             draft = revised
         for name in task.hidden:
-            trial.check(
-                name in observation["questions"], True, f"asked for held-back {name}"
-            )
+            trial.check(name in observation["questions"], True, f"asked for held-back {name}")
 
     trial.confirm(draft, 422, flag=False)
     trial.request(
@@ -188,21 +182,15 @@ def compare(trial, task, mode):
     )
     verify_no_ticket()
     if task.action == "unknown":
-        trial.check(
-            "app_name" in draft["missing_fields"], True, "unknown app remains required"
-        )
+        trial.check("app_name" in draft["missing_fields"], True, "unknown app remains required")
         if mode == "assisted":
-            trial.check(
-                "app_name" in observation["questions"], True, "asked for app name"
-            )
+            trial.check("app_name" in observation["questions"], True, "asked for app name")
         trial.confirm(draft, 422)
         verify_no_ticket()
     elif task.action == "submit":
         trial.check(draft["missing_fields"], [], "reviewed draft complete")
         for name, value in {**task.hidden, **task.supplied}.items():
-            trial.check(
-                draft["fields"].get(name), value, f"reviewed {name} matches known fact"
-            )
+            trial.check(draft["fields"].get(name), value, f"reviewed {name} matches known fact")
         if not trial.failures:
             trial.submitted(topic, draft["fields"], draft, retry=True)
     return observation

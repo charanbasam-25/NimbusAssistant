@@ -52,13 +52,9 @@ def main():
     kb = checked_file(ROOT, WIX, entry, "wix_kb_corpus/wix_kb_corpus.jsonl")
     article_types = {
         row["id"]: row["article_type"]
-        for row in (
-            json.loads(line) for line in kb.read_text(encoding="utf-8").splitlines()
-        )
+        for row in (json.loads(line) for line in kb.read_text(encoding="utf-8").splitlines())
     }
-    manual = [
-        json.loads(line) for line in MANUAL.read_text(encoding="utf-8").splitlines()
-    ]
+    manual = [json.loads(line) for line in MANUAL.read_text(encoding="utf-8").splitlines()]
     if (
         len(manual) != 30
         or len({row["id"] for row in manual}) != 30
@@ -66,9 +62,7 @@ def main():
         != {"ticket_status": 10, "create_ticket": 10, "out_of_scope": 10}
         or any(row.get("provenance") != "assistant-manual" for row in manual)
     ):
-        raise ValueError(
-            "Manual router labels must be 30 distinct assistant-authored cases"
-        )
+        raise ValueError("Manual router labels must be 30 distinct assistant-authored cases")
     rows = derived_rows(cases, article_types)
     EXPERT.write_text(
         "".join(json.dumps(row, ensure_ascii=False) + "\n" for row in rows),

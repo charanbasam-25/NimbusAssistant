@@ -1,5 +1,4 @@
 import pytest
-
 from nimbus_api import reranker
 from nimbus_api.config import load_tenant_config
 from nimbus_api.dense import DenseUnavailable

@@ -16,9 +16,9 @@ def test_fingerprint_includes_evidence_order_and_text():
 
 
 def test_cost_uses_cached_and_uncached_rates():
-    assert cost(
-        {"prompt_tokens": 100, "cached_prompt_tokens": 30, "completion_tokens": 20}
-    ) == (pytest.approx((70 * 0.40 + 30 * 0.10 + 20 * 1.60) / 1_000_000))
+    assert cost({"prompt_tokens": 100, "cached_prompt_tokens": 30, "completion_tokens": 20}) == (
+        pytest.approx((70 * 0.40 + 30 * 0.10 + 20 * 1.60) / 1_000_000)
+    )
 
 
 def test_public_row_filters_text_and_keeps_cost():

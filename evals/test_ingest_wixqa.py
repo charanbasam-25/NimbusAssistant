@@ -81,9 +81,7 @@ def test_cache_persists_and_distinguishes_model_digest_and_input(tmp_path):
 
     spec = {"model": "fixture", "digest": "first", "dimensions": 1}
     with closing(sqlite3.connect(path)) as db:
-        results, fresh = EmbeddingCache(db).get_vectors(
-            spec, ["title A: body"] * 2, encoder
-        )
+        results, fresh = EmbeddingCache(db).get_vectors(spec, ["title A: body"] * 2, encoder)
         assert len(results) == 2
         assert fresh == 1
     with closing(sqlite3.connect(path)) as db:

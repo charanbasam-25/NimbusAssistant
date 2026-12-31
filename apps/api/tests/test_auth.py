@@ -4,7 +4,6 @@ import time
 
 import jwt
 import pytest
-
 from nimbus_api.auth import (
     TokenSettings,
     authenticate,
@@ -185,6 +184,7 @@ def test_authenticate_normalizes_email_and_handles_wrong_or_unknown_password() -
 
 def test_seed_users_preserves_default_tenant_and_adds_wix_user():
     from nimbus_api.access import DEFAULT_TENANT
+
     from scripts.seed_users import USERS
 
     assert USERS == (

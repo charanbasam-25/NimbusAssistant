@@ -1,7 +1,6 @@
 import json
 
 import pytest
-
 import run_agent_vs_direct as runner
 import run_claim_audit as audit
 
@@ -20,13 +19,25 @@ def test_guard_and_private_capture(tmp_path, monkeypatch):
             runner.passage_path(path)
 
     content = "Contact reader@example.test for help."
-    monkeypatch.setattr(main, "answer_passages", lambda *args: [{
-        "chunk_id": "c1", "source_path": "guide", "source_url": "https://example.test",
-        "heading": "Guide", "content": content, "score": 1.0,
-    }])
+    monkeypatch.setattr(
+        main,
+        "answer_passages",
+        lambda *args: [
+            {
+                "chunk_id": "c1",
+                "source_path": "guide",
+                "source_url": "https://example.test",
+                "heading": "Guide",
+                "content": content,
+                "score": 1.0,
+            }
+        ],
+    )
 
     def execute(case, mode, **kwargs):
-        return runner.execute_case(case, mode, connection=object(), llm=FakeLLM("Get help [1]."), **kwargs)
+        return runner.execute_case(
+            case, mode, connection=object(), llm=FakeLLM("Get help [1]."), **kwargs
+        )
 
     path = traces / "nested/private.jsonl"
     out = tmp_path / "report"
@@ -35,21 +46,36 @@ def test_guard_and_private_capture(tmp_path, monkeypatch):
         runner.run(cases, ["cascade"], out, execute=execute, save_passages=path, resume=resume)
     assert path.stat().st_mode & 0o777 == 0o600
     assert json.loads(path.read_text()) == {
-        "id": "a", "mode": "cascade", "status": "answered", "question": "Help?",
-        "answer": "Get help [1].", "passages": [
-            {"number": 1, "chunk_id": "c1", "source_path": "guide", "content": mask_pii(content).text}
+        "id": "a",
+        "mode": "cascade",
+        "status": "answered",
+        "question": "Help?",
+        "answer": "Get help [1].",
+        "passages": [
+            {
+                "number": 1,
+                "chunk_id": "c1",
+                "source_path": "guide",
+                "content": mask_pii(content).text,
+            }
         ],
     }
     assert "passages" not in (out / "cascade.jsonl").read_text()
 
 
 def test_article_citations_use_observed_excerpts():
-    data = {"data": {"items": [
-        {"id": "a", "source_path": "one", "snippet": "first"},
-        {"id": "b", "source_path": "two", "snippet": "second"},
-    ]}}
+    data = {
+        "data": {
+            "items": [
+                {"id": "a", "source_path": "one", "snippet": "first"},
+                {"id": "b", "source_path": "two", "snippet": "second"},
+            ]
+        }
+    }
     raw = json.dumps(data)
-    messages = [{"role": "tool", "content": "<retrieved>" + raw[:raw.index("second") + 3] + "</retrieved>"}]
+    messages = [
+        {"role": "tool", "content": "<retrieved>" + raw[: raw.index("second") + 3] + "</retrieved>"}
+    ]
     passages = runner.research_passages(messages)
     assert audit.cited_passages({"passages": passages, "cited_article_ids": ["b"]}) == [
         {"number": 2, "text": "sec"}
@@ -69,7 +95,8 @@ def test_audit_reports_and_resume(tmp_path):
     }
 
     class FakeJudge:
-        usage = {"prompt_tokens": 100, "completion_tokens": 10, "cached_prompt_tokens": 20}
+        def __init__(self):
+            self.usage = {"prompt_tokens": 100, "completion_tokens": 10, "cached_prompt_tokens": 20}
 
         def chat(self, messages):
             calls.append(messages)
@@ -78,10 +105,19 @@ def test_audit_reports_and_resume(tmp_path):
                 raise RuntimeError(evidence)
             return responses[question]
 
-    cases = [{"id": key, "question": key, "answer": "Open [2] [2] and use x[1].",
-              "status": "withheld" if key == "f" else "answered",
-              "passages": [{"number": 1, "content": "uncited secret"}, {"number": 2, "content": evidence}]}
-             for key in "abcdef"]
+    cases = [
+        {
+            "id": key,
+            "question": key,
+            "answer": "Open [2] [2] and use x[1].",
+            "status": "withheld" if key == "f" else "answered",
+            "passages": [
+                {"number": 1, "content": "uncited secret"},
+                {"number": 2, "content": evidence},
+            ],
+        }
+        for key in "abcdef"
+    ]
     path = tmp_path / "private.jsonl"
     path.write_text("".join(json.dumps(c) + "\n" for c in cases))
     labels = tmp_path / "labels.csv"
@@ -101,7 +137,8 @@ def test_audit_reports_and_resume(tmp_path):
     assert summary["judge_usage"]["total_tokens"] == 550
     input_rate, cached_rate, output_rate = audit.RATES[audit.DEFAULT_MODEL]
     assert summary["judge_usage"]["cost_usd"] == pytest.approx(
-        (400 * input_rate + 100 * cached_rate + 50 * output_rate) / 1_000_000)
+        (400 * input_rate + 100 * cached_rate + 50 * output_rate) / 1_000_000
+    )
     assert summary["agreement"]["rate"] == 0.5
     for group, metrics in summary["by_split"].items():
         assert metrics["answers_all_supported"] == int(audit.split("a") == group)
@@ -113,8 +150,15 @@ def test_audit_reports_and_resume(tmp_path):
     assert len(audit.read_jsonl(out / "results.jsonl")) == 6
 
 
-@pytest.mark.parametrize("raw", ['{"claims":[{}]}', '{"claims":null}', '[]',
-                                '{"claims":[{"claim":"a","status":"pass","reason":"x"}]}'])
+@pytest.mark.parametrize(
+    "raw",
+    [
+        '{"claims":[{}]}',
+        '{"claims":null}',
+        "[]",
+        '{"claims":[{"claim":"a","status":"pass","reason":"x"}]}',
+    ],
+)
 def test_invalid_claim_shapes(raw):
     with pytest.raises(ValueError):
         audit.parse_claims(raw, [])
@@ -131,16 +175,39 @@ def test_rejudge_flagged_holdout(tmp_path, monkeypatch):
     cases = tmp_path / "cases.jsonl"
     prior = tmp_path / "prior.jsonl"
     labels = tmp_path / "labels.csv"
-    cases.write_text("".join(json.dumps({
-        "id": key, "question": key, "answer": "Open [1].", "status": "answered",
-        "passages": [{"number": 1, "content": "Open the page."}],
-    }) + "\n" for key in "ab"))
-    prior.write_text('{"id":"a","status":"judged","n_unsupported":0}\n'
-                     '{"id":"b","status":"judged","n_unsupported":1}\n')
+    cases.write_text(
+        "".join(
+            json.dumps(
+                {
+                    "id": key,
+                    "question": key,
+                    "answer": "Open [1].",
+                    "status": "answered",
+                    "passages": [{"number": 1, "content": "Open the page."}],
+                }
+            )
+            + "\n"
+            for key in "ab"
+        )
+    )
+    prior.write_text(
+        '{"id":"a","status":"judged","n_unsupported":0}\n'
+        '{"id":"b","status":"judged","n_unsupported":1}\n'
+    )
     labels.write_text("case,owner_label\na,PASS\nb,PASS\n")
     out = tmp_path / "report"
-    args = ["--passages", str(cases), "--out", str(out), "--allow-hosted",
-            "--prior-results", str(prior), "--flagged-only", "--owner-labels", str(labels)]
+    args = [
+        "--passages",
+        str(cases),
+        "--out",
+        str(out),
+        "--allow-hosted",
+        "--prior-results",
+        str(prior),
+        "--flagged-only",
+        "--owner-labels",
+        str(labels),
+    ]
     with pytest.raises(SystemExit):
         audit.main([*args, "--judge", "unlisted"])
 

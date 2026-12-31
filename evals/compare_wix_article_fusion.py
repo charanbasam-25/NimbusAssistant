@@ -112,9 +112,7 @@ def rank(arm, dense, lexical):
         return article_ids(weighted_rrf(dense, lexical, EQUAL))
     if arm.method == "score":
         return article_score_fusion(dense, lexical, dense_weight=arm.weight)
-    fused = article_rrf(
-        dense, lexical, rank_constant=arm.constant, dense_weight=arm.weight
-    )
+    fused = article_rrf(dense, lexical, rank_constant=arm.constant, dense_weight=arm.weight)
     if arm.method == "anchor":
         return list(dict.fromkeys(article_ids(dense)[:2] + fused))
     return fused
@@ -124,9 +122,7 @@ def splits(synthetic):
     permuted = random.Random(SEED).sample(synthetic, len(synthetic))
     # Preserve the same seeded development cohort as the previous sweep.
     development = random.Random(SEED).sample(synthetic, SIZE)
-    prior_answers = random.Random(ANSWER_SAMPLE_SEED).sample(
-        synthetic, ANSWER_SAMPLE_SIZE
-    )
+    prior_answers = random.Random(ANSWER_SAMPLE_SEED).sample(synthetic, ANSWER_SAMPLE_SIZE)
     used = {gold for case in development + prior_answers for gold in case.gold_ids}
     fresh = [case for case in permuted if used.isdisjoint(case.gold_ids)][:SIZE]
     if len(fresh) != SIZE:
@@ -162,8 +158,7 @@ def quality_row(case, name, dense, lexical):
         **score(results, set(case.gold_ids)),
         "recall_at_20": recall(results, case.gold_ids, 20),
         "context_recall_7_distinct": recall(results, case.gold_ids, 7),
-        "union_recall": len(set(case.gold_ids) & set(dense_ids + lexical_ids))
-        / len(case.gold_ids),
+        "union_recall": len(set(case.gold_ids) & set(dense_ids + lexical_ids)) / len(case.gold_ids),
         "dense_distinct": len(dense_ids),
         "lexical_distinct": len(lexical_ids),
         "lexical_used": lexical_used,
@@ -205,9 +200,7 @@ def quality_summary(rows):
         **{
             key: {
                 "questions": len(group),
-                "recall_at_5": fmean(row["recall_at_5"] for row in group)
-                if group
-                else None,
+                "recall_at_5": fmean(row["recall_at_5"] for row in group) if group else None,
             }
             for key, group in (
                 ("single", [row for row in rows if len(row["gold_ranks"]) == 1]),
@@ -236,9 +229,7 @@ def finalists(development):
 
 
 def paired_interval(challenger, baseline, samples=3000):
-    if [row["question_id"] for row in challenger] != [
-        row["question_id"] for row in baseline
-    ]:
+    if [row["question_id"] for row in challenger] != [row["question_id"] for row in baseline]:
         raise ValueError("Cannot bootstrap unpaired cases")
     changes = [
         after["recall_at_5"] - before["recall_at_5"]
@@ -280,9 +271,7 @@ def latency_case(case, name, spec, allowed_ids, connections):
         before_rank = perf_counter()
         ranked = rank(arm, dense, lexical)
         if not set(ranked).issubset(allowed_ids):
-            raise ValueError(
-                "Latency probe returned an article outside the pinned corpus"
-            )
+            raise ValueError("Latency probe returned an article outside the pinned corpus")
         fusion_ms = (perf_counter() - before_rank) * 1000
     finally:
         connections.put(db)
@@ -311,9 +300,7 @@ def latency_batch(probes, name, concurrency, spec, allowed_ids):
                 sample = mask_pii(probes[0].question).text
                 current = search_bm25(db, sample, "guest", DEPTH, tenant_id="wix")
                 trial = precomputed_candidates(db, sample, DEPTH)
-                if [hit["chunk_id"] for hit in current] != [
-                    hit["chunk_id"] for hit in trial
-                ]:
+                if [hit["chunk_id"] for hit in current] != [hit["chunk_id"] for hit in trial]:
                     raise ValueError("Lookup parity failed in the latency snapshot")
             connections.put(db)
         with ThreadPoolExecutor(max_workers=concurrency) as executor:
@@ -346,9 +333,7 @@ def save_rows(output, filename, rows):
 
 
 def save_summary(output, filename, summary):
-    (output / filename).write_text(
-        json.dumps(summary, indent=2) + "\n", encoding="utf-8"
-    )
+    (output / filename).write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
@@ -400,9 +385,7 @@ def main():
                 f"{key}.jsonl",
                 (row for rows in groups.values() for row in rows),
             )
-            summary[key] = {
-                name: quality_summary(rows) for name, rows in groups.items()
-            }
+            summary[key] = {name: quality_summary(rows) for name, rows in groups.items()}
             if key != "development":
                 summary[f"{key}_paired"] = {
                     name: {

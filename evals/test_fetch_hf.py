@@ -24,7 +24,9 @@ def test_fetch_records_pinned_download(tmp_path):
     entry = result["datasets"][dataset]
     assert (entry["license"], entry["revision"]) == ("MIT", revision)
     assert entry["files"]["kb/train.jsonl"] == {
-        "rows": 2, "bytes": len(content), "sha256": hashlib.sha256(content).hexdigest(),
+        "rows": 2,
+        "bytes": len(content),
+        "sha256": hashlib.sha256(content).hexdigest(),
     }
 
 

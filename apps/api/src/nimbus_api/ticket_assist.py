@@ -138,7 +138,8 @@ NON_INCIDENT = re.compile(
 CODE_NOTICE = "I removed the code you shared. Never share verification codes."
 ONE_TIME_CODE = re.compile(
     r"\b(?:sms|text(?:ed| message)?|one[- ]time|verification|security|login|sign[- ]in|2fa)\s+"
-    r"(?:code|otp|pin)\b|\b(?:code|otp)\b", re.IGNORECASE,
+    r"(?:code|otp|pin)\b|\b(?:code|otp)\b",
+    re.IGNORECASE,
 )
 CODE_VALUE = re.compile(r"\s*(?:(?:is|was|of)\b\s*)?[:=]?\s*([0-9]{4,8})\b", re.IGNORECASE)
 
@@ -220,9 +221,11 @@ def route_override(issue, *, ticket_agent=False):
         return RouteOverride.SECURITY
     if ticket_agent:
         for match in TAKEOVER.finditer(issue):
-            if not NON_INCIDENT.search(issue[:match.start()]):
+            if not NON_INCIDENT.search(issue[: match.start()]):
                 return RouteOverride.SECURITY
-        if any(not NON_INCIDENT.search(issue[:m.start()]) for m in PAYMENT_DISPUTE.finditer(issue)):
+        if any(
+            not NON_INCIDENT.search(issue[: m.start()]) for m in PAYMENT_DISPUTE.finditer(issue)
+        ):
             return RouteOverride.PAYMENT_DISPUTE
     if BILLING_ISSUE.search(issue) and DEPLOY_ISSUE.search(issue):
         priorities = {
@@ -240,7 +243,7 @@ def route_override(issue, *, ticket_agent=False):
     if ticket_agent:
         for pattern in (BILLING_ISSUE, PLAN_BILLING):
             for match in pattern.finditer(issue):
-                if not NON_INCIDENT.search(issue[:match.start()]):
+                if not NON_INCIDENT.search(issue[: match.start()]):
                     return RouteOverride.BILLING
     return None
 
@@ -342,7 +345,8 @@ def propose_draft(llm, issue, tenant_id=DEFAULT_TENANT, *, raise_unavailable=Fal
         return None
     if (proposal is None or proposal.topic_id is None) and finish in ("stop", "length"):
         proposal = DraftProposal(
-            topic_id=retry_topic(llm, issue, tenant_id, raise_unavailable=raise_unavailable), fields={}
+            topic_id=retry_topic(llm, issue, tenant_id, raise_unavailable=raise_unavailable),
+            fields={},
         )
     if proposal is None:
         return None

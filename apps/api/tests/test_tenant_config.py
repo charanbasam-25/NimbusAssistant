@@ -3,7 +3,6 @@ from uuid import uuid4
 import pytest
 import yaml
 from fastapi.testclient import TestClient
-
 from nimbus_api import main, tickets
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 from nimbus_api.config import TenantConfigError, load_tenant_config
@@ -41,7 +40,10 @@ def test_repo_configs_preserve_nimbus_defaults_and_gate_wix_tickets():
     assert tickets.catalog()[0]["catalog_version"] == "topics-v1"
     assert "submit_ticket" in nimbus.enabled_tools
     assert wix.prompts.answer == "grounded-public"
-    assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == ("hybrid-article-score", 40)
+    assert (wix.retrieval.answer_mode, wix.retrieval.hybrid_candidate_depth) == (
+        "hybrid-article-score",
+        40,
+    )
     assert wix.ticket_catalog == "data/tickets/topics-wix.yaml"
     assert wix.enabled_tools == ("retrieve", "ticket_catalog", "draft_ticket", "submit_ticket")
 
@@ -53,6 +55,7 @@ def test_invalid_guest_tenant_fails_at_startup(monkeypatch):
 
     monkeypatch.setenv("NIMBUS_GUEST_TENANT", "missing-tenant")
     from nimbus_api.config import TenantConfigError
+
     with pytest.raises(TenantConfigError):
         main.validate_guest_tenant()
 

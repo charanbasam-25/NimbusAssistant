@@ -1,7 +1,6 @@
 from uuid import uuid4
 
 import pytest
-
 from nimbus_api.retrieval import search_chunks
 
 

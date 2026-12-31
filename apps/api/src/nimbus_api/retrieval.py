@@ -5,8 +5,7 @@ from typing import Any, Literal
 
 import psycopg
 
-from nimbus_api import tracing
-from nimbus_api import bm25_postings
+from nimbus_api import bm25_postings, tracing
 from nimbus_api.access import DEFAULT_TENANT, PERSONA_ACCESS, Persona
 
 QueryMode = Literal["and", "or"]

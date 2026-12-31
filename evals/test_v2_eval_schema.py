@@ -23,9 +23,7 @@ def validator():
 
 def make_row(dataset, cohort, tenant, tier, index):
     row_id = f"fixture-{index}"
-    answerable = not (
-        index == 2 and dataset in {"nvidia/TechQA-RAG-Eval", "Nimbus Cloud"}
-    )
+    answerable = not (index == 2 and dataset in {"nvidia/TechQA-RAG-Eval", "Nimbus Cloud"})
     provenance = {
         "dataset": dataset,
         "cohort": cohort,

@@ -117,9 +117,7 @@ def evaluate(db, cases, configs, spec, corpus_ids):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/wix-hybrid-sweep"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/wix-hybrid-sweep")
     args = parser.parse_args()
     args.output_dir.mkdir(parents=True, exist_ok=True)
     configs = configurations()

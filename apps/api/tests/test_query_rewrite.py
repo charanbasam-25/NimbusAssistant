@@ -1,5 +1,4 @@
 import pytest
-
 from nimbus_api import hybrid, query_rewrite
 from nimbus_api.config import load_tenant_config
 from nimbus_api.llm import ChatServiceError

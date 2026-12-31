@@ -65,19 +65,15 @@ def test_committed_writes_invalidate_and_refresh(scoped_database):
         assert bm25_postings.refresh()
         assert len(bm25_postings.lookup(reader, "orchard", "guest", 20)) == 2
 
-        writer.execute(
-            "UPDATE chunks SET content = 'waterfall' WHERE document_id = %s", (changed,)
-        )
+        writer.execute("UPDATE chunks SET content = 'waterfall' WHERE document_id = %s", (changed,))
         assert len(bm25_postings.lookup(reader, "orchard", "guest", 20)) == 2
         writer.commit()
         assert bm25_postings.lookup(reader, "orchard", "guest", 20) is None
         assert [
-            hit["source_path"]
-            for hit in search_bm25(reader, "orchard", "guest", tenant_id="wix")
+            hit["source_path"] for hit in search_bm25(reader, "orchard", "guest", tenant_id="wix")
         ] == ["remaining"]
         assert [
-            hit["source_path"]
-            for hit in search_bm25(reader, "waterfall", "guest", tenant_id="wix")
+            hit["source_path"] for hit in search_bm25(reader, "waterfall", "guest", tenant_id="wix")
         ] == ["changed"]
 
         assert bm25_postings.refresh()
@@ -85,9 +81,7 @@ def test_committed_writes_invalidate_and_refresh(scoped_database):
             cached = bm25_postings.lookup(reader, query, "guest", 20)
             with pytest.MonkeyPatch.context() as mp:
                 mp.delenv("WIX_BM25_POSTINGS_ENABLED")
-                assert_parity(
-                    cached, search_bm25(reader, query, "guest", tenant_id="wix")
-                )
+                assert_parity(cached, search_bm25(reader, query, "guest", tenant_id="wix"))
 
 
 def test_writer_during_refresh_preserves_live_fallback(scoped_database, monkeypatch):
@@ -112,9 +106,7 @@ def test_writer_during_refresh_preserves_live_fallback(scoped_database, monkeypa
                 add_document(writer, "during", "orchard")
                 writer.commit()
                 assert bm25_postings.lookup(reader, "orchard", "guest", 20) is None
-                assert (
-                    len(search_bm25(reader, "orchard", "guest", tenant_id="wix")) == 3
-                )
+                assert len(search_bm25(reader, "orchard", "guest", tenant_id="wix")) == 3
 
         with monkeypatch.context() as mp:
             mp.setattr(bm25_postings, "build_scope", build_with_writer)
@@ -125,9 +117,7 @@ def test_writer_during_refresh_preserves_live_fallback(scoped_database, monkeypa
         assert len(bm25_postings.lookup(reader, "orchard", "guest", 20)) == 3
 
 
-def test_signed_scope_is_preserved_before_and_after_revocation(
-    scoped_database, monkeypatch
-):
+def test_signed_scope_is_preserved_before_and_after_revocation(scoped_database, monkeypatch):
     private, public = generate_keypair()
     keys = TokenSettings(private_key_pem=private, public_key_pem=public)
     monkeypatch.setattr(main, "get_token_settings", lambda: keys)
@@ -135,16 +125,12 @@ def test_signed_scope_is_preserved_before_and_after_revocation(
         psycopg.connect(scoped_database) as writer,
         psycopg.connect(scoped_database) as reader,
     ):
-        restricted = add_document(
-            writer, "wix-r1", "orchard", audience="internal", region="R1"
-        )
+        restricted = add_document(writer, "wix-r1", "orchard", audience="internal", region="R1")
         add_document(writer, "wix-public", "orchard")
         add_document(writer, "cloud-public", "orchard", tenant="nimbus-cloud")
         writer.commit()
         assert bm25_postings.refresh()
-        monkeypatch.setitem(
-            main.app.dependency_overrides, main.get_db_connection, lambda: reader
-        )
+        monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection, lambda: reader)
 
         def results(client, tenant, region):
             token = issue_token(keys, uuid4(), "user", region, tenant_id=tenant)
@@ -160,9 +146,7 @@ def test_signed_scope_is_preserved_before_and_after_revocation(
             assert results(client, "wix", "R1") == {"wix-r1", "wix-public"}
             assert results(client, "wix", "R2") == {"wix-public"}
             assert results(client, "nimbus-cloud", "R1") == {"cloud-public"}
-            writer.execute(
-                "UPDATE documents SET region = 'R2' WHERE id = %s", (restricted,)
-            )
+            writer.execute("UPDATE documents SET region = 'R2' WHERE id = %s", (restricted,))
             writer.commit()
             assert results(client, "wix", "R1") == {"wix-public"}
             assert results(client, "wix", "R2") == {"wix-r1", "wix-public"}
@@ -191,16 +175,12 @@ def test_article_score_answers_obey_signed_scopes(scoped_database, monkeypatch):
     )
     overrides = main.app.dependency_overrides
     monkeypatch.setitem(overrides, main.check_answer_budget, lambda: "signed_in")
-    monkeypatch.setitem(
-        overrides, ChatLLM.from_env, lambda: FakeLLM("Orchard guidance [1].")
-    )
+    monkeypatch.setitem(overrides, ChatLLM.from_env, lambda: FakeLLM("Orchard guidance [1]."))
     with (
         psycopg.connect(scoped_database) as writer,
         psycopg.connect(scoped_database) as reader,
     ):
-        restricted = add_document(
-            writer, "wix-r1", "orchard", audience="internal", region="R1"
-        )
+        restricted = add_document(writer, "wix-r1", "orchard", audience="internal", region="R1")
         add_document(writer, "wix-public", "orchard")
         add_document(writer, "cloud-public", "orchard", tenant="nimbus-cloud")
         writer.commit()
@@ -221,9 +201,7 @@ def test_article_score_answers_obey_signed_scopes(scoped_database, monkeypatch):
             assert results(client, "wix", "R1") == {"wix-r1", "wix-public"}
             assert results(client, "wix", "R2") == {"wix-public"}
             assert results(client, "nimbus-cloud", "R1") == {"cloud-public"}
-            writer.execute(
-                "UPDATE documents SET region = 'R2' WHERE id = %s", (restricted,)
-            )
+            writer.execute("UPDATE documents SET region = 'R2' WHERE id = %s", (restricted,))
             writer.commit()
             assert results(client, "wix", "R1") == {"wix-public"}
             assert results(client, "wix", "R2") == {"wix-r1", "wix-public"}

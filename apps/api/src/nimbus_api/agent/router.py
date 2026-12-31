@@ -12,8 +12,7 @@ from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.runtime import Runtime
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from nimbus_api import tracing
 from nimbus_api.config import RouterVersion
@@ -81,7 +80,11 @@ ROUTER_RESPONSE_FORMAT = {
                 },
                 "needs_clarification": {"type": "boolean"},
                 "clarification_question": {"type": ["string", "null"], "maxLength": 240},
-                "standalone_query": {"type": "string", "minLength": 3, "maxLength": MAX_INPUT_CHARS},
+                "standalone_query": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": MAX_INPUT_CHARS,
+                },
                 "decline_reason": {"type": ["string", "null"], "maxLength": 240},
             },
             "required": [
@@ -101,7 +104,9 @@ ROUTER_RESPONSE_FORMAT = {
 def router_prompt(product_name: str = "the product", version: RouterVersion = "v1") -> str:
     if version not in PROMPTS:
         raise ValueError("Unsupported router prompt version")
-    return f"You route questions for {product_name} support.\n\n" + PROMPTS[version].read_text(encoding="utf-8")
+    return f"You route questions for {product_name} support.\n\n" + PROMPTS[version].read_text(
+        encoding="utf-8"
+    )
 
 
 def _checked_text(text: str, *, max_chars: int = MAX_INPUT_CHARS) -> str:
@@ -113,8 +118,12 @@ def _checked_text(text: str, *, max_chars: int = MAX_INPUT_CHARS) -> str:
 
 
 def route_query(
-    llm, query: str, history: list[dict[str, str]] | None = None, *,
-    product_name: str = "the product", version: RouterVersion = "v1",
+    llm,
+    query: str,
+    history: list[dict[str, str]] | None = None,
+    *,
+    product_name: str = "the product",
+    version: RouterVersion = "v1",
     raise_unavailable: bool = False,
 ) -> RouterDecision:
     """Return a typed route from a masked query and bounded conversation history."""
@@ -152,7 +161,9 @@ def route_query(
     try:
         try:
             raw_decision = chat_with_span(
-                llm, messages, "llm.router",
+                llm,
+                messages,
+                "llm.router",
                 max_tokens=256,
                 response_format=ROUTER_RESPONSE_FORMAT,
                 temperature=0,
@@ -170,7 +181,10 @@ def route_query(
         raw_payload = json.loads(raw_decision)
         if isinstance(raw_payload, dict):
             raw_payload.setdefault("needs_clarification", False)
-        if isinstance(raw_payload, dict) and raw_payload.get("clarification_question") in (None, ""):
+        if isinstance(raw_payload, dict) and raw_payload.get("clarification_question") in (
+            None,
+            "",
+        ):
             raw_payload["clarification_question"] = None
             raw_payload["needs_clarification"] = False
         if isinstance(raw_payload, dict) and not recent:
@@ -179,7 +193,11 @@ def route_query(
     except ValidationError as error:
         first_error = error.errors()[0] if error.errors() else {}
         field_path = ".".join(str(part) for part in first_error.get("loc", ()))
-        logger.warning("Router validation failed at %s (%s)", field_path or "unknown", first_error.get("type", "unknown"))
+        logger.warning(
+            "Router validation failed at %s (%s)",
+            field_path or "unknown",
+            first_error.get("type", "unknown"),
+        )
         logger.warning("Router fallback to how_to: ValidationError")
         return RouterDecision(
             intent="how_to",

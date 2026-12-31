@@ -24,9 +24,7 @@ def build(db, entry, cache_path):
         for line in source:
             row = json.loads(line)
             article = map_article(row)
-            chunks = heading_chunks(
-                article.title, article.contents, row.get("html_content")
-            )
+            chunks = heading_chunks(article.title, article.contents, row.get("html_content"))
             changed += any(c["heading"] != article.title for c in chunks)
             write_article(
                 db,
@@ -51,12 +49,8 @@ def build(db, entry, cache_path):
         # Reuse only exact input and model matches from the local embedding cache.
         existing = ROOT / "data/processed/wixqa-embeddings.sqlite3"
         if existing.exists():
-            local.execute(
-                "ATTACH DATABASE ? AS original", (existing.as_uri() + "?mode=ro",)
-            )
-            local.execute(
-                "INSERT OR IGNORE INTO embeddings SELECT * FROM original.embeddings"
-            )
+            local.execute("ATTACH DATABASE ? AS original", (existing.as_uri() + "?mode=ro",))
+            local.execute("INSERT OR IGNORE INTO embeddings SELECT * FROM original.embeddings")
             local.commit()
         print(index_wix(db, cache, entry["revision"], model_spec()), flush=True)
     audiences, regions = PERSONA_ACCESS["guest"]

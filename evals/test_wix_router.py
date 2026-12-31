@@ -1,7 +1,7 @@
 """Router evaluation keeps expert source types separate from manual intent labels."""
 
-from hashlib import sha256
 import json
+from hashlib import sha256
 from pathlib import Path
 
 import pytest
@@ -20,15 +20,27 @@ def test_manual_replay_prompt_metadata_and_hosted_opt_in(monkeypatch, tmp_path, 
         return json.dumps({"intent": "how_to", "standalone_query": "How do I publish?"})
 
     monkeypatch.setattr(run_wix_router.ChatLLM, "chat", fake_chat)
-    args = ["--cohort", "manual", "--limit", "1", "--model-id", "fake",
-            "--base-url", "https://router.example.test/v1?key=private", "--output-dir", str(tmp_path)]
+    args = [
+        "--cohort",
+        "manual",
+        "--limit",
+        "1",
+        "--model-id",
+        "fake",
+        "--base-url",
+        "https://router.example.test/v1?key=private",
+        "--output-dir",
+        str(tmp_path),
+    ]
     if version == "v2":
         args += ["--router-prompt", "v2"]
     with pytest.raises(SystemExit):
         run_wix_router.main(args)
     assert not calls
     run_wix_router.main([*args, "--allow-hosted"])
-    prompt = Path(__file__).resolve().parents[1] / f"apps/api/src/nimbus_api/prompts/router.{version}.md"
+    prompt = (
+        Path(__file__).resolve().parents[1] / f"apps/api/src/nimbus_api/prompts/router.{version}.md"
+    )
     assert len(calls) == 1 and calls[0].endswith(prompt.read_text())
     for name in ("summary.json", "run.json", "cases.jsonl"):
         saved = json.loads((tmp_path / name).read_text())

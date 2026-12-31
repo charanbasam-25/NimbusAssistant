@@ -59,9 +59,7 @@ def test_length_sort_restores_passage_order(monkeypatch):
     scorer.max_length = 100
     scorer.sort_by_length = True
     scorer.encoder = SimpleNamespace(
-        tokenizer=lambda queries, texts, **kwargs: {
-            "length": [len(text) for text in texts]
-        },
+        tokenizer=lambda queries, texts, **kwargs: {"length": [len(text) for text in texts]},
     )
     objects = [("", "long"), ("", "a"), ("", "middle")]
     seen = []
@@ -83,9 +81,7 @@ def test_overflow_windows_use_configured_batch_size(monkeypatch):
 
     from rerank import PassageReranker
 
-    monkeypatch.setitem(
-        sys.modules, "torch", SimpleNamespace(inference_mode=nullcontext)
-    )
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(inference_mode=nullcontext))
 
     class Tokenizer:
         def __call__(self, queries, texts, *, truncation, **kwargs):
@@ -103,9 +99,7 @@ def test_overflow_windows_use_configured_batch_size(monkeypatch):
 
     def model(*, input_ids):
         return SimpleNamespace(
-            logits=SimpleNamespace(
-                flatten=lambda: SimpleNamespace(tolist=lambda: input_ids)
-            )
+            logits=SimpleNamespace(flatten=lambda: SimpleNamespace(tolist=lambda: input_ids))
         )
 
     scorer = PassageReranker.__new__(PassageReranker)

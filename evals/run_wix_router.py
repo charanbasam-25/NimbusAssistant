@@ -17,17 +17,10 @@ from run_ticket_tasks import endpoint_host
 
 def load_locked():
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
-    if (
-        sha256(EXPERT) != lock["expert_sha256"]
-        or sha256(MANUAL) != lock["manual_sha256"]
-    ):
+    if sha256(EXPERT) != lock["expert_sha256"] or sha256(MANUAL) != lock["manual_sha256"]:
         raise ValueError("Router labels differ from the frozen manifest")
-    expert = [
-        json.loads(line) for line in EXPERT.read_text(encoding="utf-8").splitlines()
-    ]
-    manual = [
-        json.loads(line) for line in MANUAL.read_text(encoding="utf-8").splitlines()
-    ]
+    expert = [json.loads(line) for line in EXPERT.read_text(encoding="utf-8").splitlines()]
+    manual = [json.loads(line) for line in MANUAL.read_text(encoding="utf-8").splitlines()]
     if len(expert) != lock["expert_rows"] or len(manual) != lock["manual_rows"]:
         raise ValueError("Router label counts differ from the frozen manifest")
     return lock, expert, manual
@@ -57,15 +50,12 @@ def summarize(rows):
             "p95_ms": percentile(latencies, 0.95),
         }
         if cohort == "manual":
-            item["clarification_correct"] = sum(
-                row["clarification_correct"] for row in subset
-            )
+            item["clarification_correct"] = sum(row["clarification_correct"] for row in subset)
             item["by_intent"] = {
                 intent: {
                     "total": sum(row["gold_intent"] == intent for row in subset),
                     "correct": sum(
-                        row["gold_intent"] == intent and row["aligned"]
-                        for row in subset
+                        row["gold_intent"] == intent and row["aligned"] for row in subset
                     ),
                 }
                 for intent in ("ticket_status", "create_ticket", "out_of_scope")
@@ -99,18 +89,13 @@ def run(args):
     rows_path = args.output_dir / "cases.jsonl"
     if run_path.exists():
         if json.loads(run_path.read_text(encoding="utf-8")) != metadata:
-            raise ValueError(
-                "Cannot resume a router run with changed model, prompt, or labels"
-            )
+            raise ValueError("Cannot resume a router run with changed model, prompt, or labels")
     else:
         if rows_path.exists():
             raise ValueError("Router cases exist without run metadata")
         run_path.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     rows = (
-        [
-            json.loads(line)
-            for line in rows_path.read_text(encoding="utf-8").splitlines()
-        ]
+        [json.loads(line) for line in rows_path.read_text(encoding="utf-8").splitlines()]
         if rows_path.exists()
         else []
     )

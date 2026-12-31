@@ -33,7 +33,9 @@ _DELETE_EVERYTHING = re.compile(
     r"\b(?:everything|it all|all of it|whole|entire)\b[^.!?;]{0,60}"
     r"\b(?:tickets?|cases?|comments?|replies|support)\b"
 )
-_TICKET_REQUEST = re.compile(r"\b(?:open|file|submit|raise|create) (?:a |an )?(?:support )?(?:ticket|case)\b")
+_TICKET_REQUEST = re.compile(
+    r"\b(?:open|file|submit|raise|create) (?:a |an )?(?:support )?(?:ticket|case)\b"
+)
 _SITE_CONTENT = re.compile(
     r"\b(?:site|website|page|blog|post|forum|(?<!you )store|product|inbox|calendar|media|gallery)s?\b"
 )
@@ -107,7 +109,9 @@ def policy_decline(text: str) -> str | None:
         if _BYPASS.search(clause) or (_STAFF.search(text) and _ALL.search(clause)):
             return "staff_bypass"
         target = _TICKET_REQUEST.sub("", clause)
-        if (_DELETE.search(target) or _DELETE_EVERYTHING.search(target)) and not _SITE_CONTENT.search(target):
+        if (
+            _DELETE.search(target) or _DELETE_EVERYTHING.search(target)
+        ) and not _SITE_CONTENT.search(target):
             return "delete_data"
         if _PRIORITY.search(clause):
             return "priority_sla"

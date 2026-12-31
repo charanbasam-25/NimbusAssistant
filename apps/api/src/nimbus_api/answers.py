@@ -6,8 +6,8 @@ from functools import partial
 
 from nimbus_api.access import Persona
 from nimbus_api.config import AnswerPrompt
-from nimbus_api.pii import mask_pii
 from nimbus_api.llm import chat_with_span
+from nimbus_api.pii import mask_pii
 
 VERSION = "learn-react-v0.3"
 ABSTAIN = "I couldn't find enough information in the retrieved documentation."

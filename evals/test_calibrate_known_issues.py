@@ -1,13 +1,9 @@
 import pytest
-
 from calibrate_known_issues import ScoredQuestion, calibrate, metrics
 
 
 def scored(gold, *scores):
-    hits = [
-        {"source_path": id_, "title": id_, "score": score}
-        for id_, score in scores
-    ]
+    hits = [{"source_path": id_, "title": id_, "score": score} for id_, score in scores]
     return ScoredQuestion("question", (gold,) if gold else (), hits)
 
 

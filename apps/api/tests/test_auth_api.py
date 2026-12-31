@@ -4,7 +4,6 @@ from uuid import uuid4
 import jwt
 import pytest
 from fastapi.testclient import TestClient
-
 from nimbus_api import main
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token
 
@@ -65,8 +64,11 @@ def client(monkeypatch):
 
 
 def test_guest_cannot_forget_data(client, monkeypatch):
-    monkeypatch.setitem(main.app.dependency_overrides, main.get_db_connection,
-                        lambda: pytest.fail("guest reached storage"))
+    monkeypatch.setitem(
+        main.app.dependency_overrides,
+        main.get_db_connection,
+        lambda: pytest.fail("guest reached storage"),
+    )
     response = client[0].delete("/v1/me/data")
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
@@ -89,7 +91,9 @@ def test_forget_data_uses_only_signed_identity(client, monkeypatch):
     monkeypatch.setattr(main, "get_rate_store", lambda: nullcontext(store))
     monkeypatch.setattr(main, "forget_user", forget)
     response = test_client.request(
-        "DELETE", "/v1/me/data", headers={"Authorization": f"Bearer {token}"},
+        "DELETE",
+        "/v1/me/data",
+        headers={"Authorization": f"Bearer {token}"},
         json={"tenant_id": "other", "user_id": str(uuid4())},
     )
     assert response.status_code == 200
@@ -114,11 +118,12 @@ def test_guest_search_uses_global_public_scope(client) -> None:
 
 
 def test_guest_search_uses_configured_wix_tenant(client, monkeypatch) -> None:
-    test_client, connection, _ = client
+    test_client, _connection, _ = client
     monkeypatch.setenv("NIMBUS_GUEST_TENANT", "wix")
     calls = []
-    monkeypatch.setattr(main, "hybrid_candidates", lambda *args, **kwargs:
-                        calls.append((args[2], args[3])) or [])
+    monkeypatch.setattr(
+        main, "hybrid_candidates", lambda *args, **kwargs: calls.append((args[2], args[3])) or []
+    )
 
     response = test_client.post("/v1/retrieval/search", json={"query": "domain setup"})
 
@@ -227,10 +232,13 @@ NIMBUS_SUGGESTIONS = [
 ]
 
 
-@pytest.mark.parametrize(("tenant", "flow", "product", "suggestions"), [
-    ("wix", "agentic", "Wix", ["How do I connect my domain?", "Why won't my site publish?"]),
-    ("nimbus-cloud", "direct", "Nimbus Cloud", NIMBUS_SUGGESTIONS),
-])
+@pytest.mark.parametrize(
+    ("tenant", "flow", "product", "suggestions"),
+    [
+        ("wix", "agentic", "Wix", ["How do I connect my domain?", "Why won't my site publish?"]),
+        ("nimbus-cloud", "direct", "Nimbus Cloud", NIMBUS_SUGGESTIONS),
+    ],
+)
 def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestions) -> None:
     test_client, _, settings = client
     token = issue_token(settings, "r2-user-id", "user", "R2", tenant_id=tenant)
@@ -248,8 +256,11 @@ def test_me_returns_r2_claims_and_guest(client, tenant, flow, product, suggestio
     assert authenticated.json()["role"] == "user"
     assert authenticated.json()["expires_at"]
     assert guest.json() == {
-        "persona": "guest", "product_name": "Nimbus Cloud", "suggestions": NIMBUS_SUGGESTIONS,
-        "home_topics": None, "attribution": None,
+        "persona": "guest",
+        "product_name": "Nimbus Cloud",
+        "suggestions": NIMBUS_SUGGESTIONS,
+        "home_topics": None,
+        "attribution": None,
     }
 
 
@@ -293,7 +304,13 @@ def test_guest_does_not_load_token_settings(client, monkeypatch) -> None:
     response = test_client.get("/me")
 
     assert response.status_code == 200
-    assert set(response.json()) == {"persona", "product_name", "suggestions", "home_topics", "attribution"}
+    assert set(response.json()) == {
+        "persona",
+        "product_name",
+        "suggestions",
+        "home_topics",
+        "attribution",
+    }
     assert response.json()["persona"] == "guest"
 
 
@@ -411,14 +428,17 @@ def test_answer_rejects_invalid_requests_before_search(client, monkeypatch, payl
 
 
 @pytest.mark.parametrize("path", ["/v1/answers", "/v1/answers/stream"])
-@pytest.mark.parametrize("tenant,flow,override,expected", [
-    ("nimbus-cloud", "direct", None, "abstained"),
-    ("wix", "cascade", None, "answered"),
-    ("wix", "agentic", None, "answered"),
-    ("wix", "agentic", "direct", "abstained"),
-    ("nimbus-cloud", "direct", "cascade", "answered"),
-    ("nimbus-cloud", "direct", "invalid", None),
-])
+@pytest.mark.parametrize(
+    "tenant,flow,override,expected",
+    [
+        ("nimbus-cloud", "direct", None, "abstained"),
+        ("wix", "cascade", None, "answered"),
+        ("wix", "agentic", None, "answered"),
+        ("wix", "agentic", "direct", "abstained"),
+        ("nimbus-cloud", "direct", "cascade", "answered"),
+        ("nimbus-cloud", "direct", "invalid", None),
+    ],
+)
 def test_stateless_answer_flow(client, monkeypatch, path, tenant, flow, override, expected):
     import json
     from contextlib import nullcontext
@@ -445,14 +465,17 @@ def test_stateless_answer_flow(client, monkeypatch, path, tenant, flow, override
 
     monkeypatch.setattr(graph, "run_research", research)
     token = issue_token(keys, uuid4(), "user", "R1", tenant_id=tenant)
-    response = test_client.post(path, headers={"Authorization": f"Bearer {token}"},
-                                json={"query": "How do I publish?"})
+    response = test_client.post(
+        path, headers={"Authorization": f"Bearer {token}"}, json={"query": "How do I publish?"}
+    )
     if expected is None:
         assert response.status_code == 503
         assert not calls
         return
     assert response.status_code == 200
-    result = json.loads(response.text.splitlines()[-1]) if path.endswith("stream") else response.json()
+    result = (
+        json.loads(response.text.splitlines()[-1]) if path.endswith("stream") else response.json()
+    )
     assert result["status"] == expected
     if expected == "answered":
         assert calls == [("How do I publish?", tenant, "R1")]

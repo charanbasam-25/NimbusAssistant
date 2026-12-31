@@ -39,7 +39,7 @@ def split_cases(issue_ids):
 def score_cases(db, spec, cases, issue_ids):
     scored = []
     for start in range(0, len(cases), 16):
-        batch = cases[start:start + 16]
+        batch = cases[start : start + 16]
         queries = [mask_pii(case.question).text for case in batch]
         for case, query, vector in zip(batch, queries, embed(queries), strict=True):
             hits = search_known_issues(db, query, "guest", TENANT, spec=spec, query_vector=vector)
@@ -88,7 +88,11 @@ def calibrate(dev, test):
         "selected_threshold": threshold,
         "test": metrics(test, threshold) if threshold is not None else None,
         "highest_scoring_negatives": [
-            {"question": row.question, "title": row.hits[0]["title"], "similarity": row.hits[0]["score"]}
+            {
+                "question": row.question,
+                "title": row.hits[0]["title"],
+                "similarity": row.hits[0]["score"],
+            }
             for row in negatives[:10]
         ],
     }
@@ -118,11 +122,15 @@ def markdown(summary):
         )
     else:
         lines.append("No threshold reached 90% dev precision.")
-    lines.extend([
-        "", "## Development sweep", "",
-        "| Threshold | Precision | Recall | False-positive rate |",
-        "| ---: | ---: | ---: | ---: |",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Development sweep",
+            "",
+            "| Threshold | Precision | Recall | False-positive rate |",
+            "| ---: | ---: | ---: | ---: |",
+        ]
+    )
     for row in summary["dev"]:
         lines.append(
             f"| {row['threshold']:.2f} | {row['precision']:.2%} | "

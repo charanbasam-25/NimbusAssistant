@@ -70,9 +70,7 @@ def main():
         if by_mode[True] != by_mode[False]:
             raise ValueError("Cached and live fusion disagree")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
-    )
+    args.output.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
 if __name__ == "__main__":

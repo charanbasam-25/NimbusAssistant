@@ -1,12 +1,12 @@
 """Bounded ticket conversation with server-controlled approval proposals."""
 
-from dataclasses import asdict, replace
-from functools import lru_cache
 import inspect
 import json
-from pathlib import Path
 import re
 import time
+from dataclasses import asdict, replace
+from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
@@ -16,45 +16,64 @@ from pydantic import Field
 from nimbus_api import ticket_assist, tickets
 from nimbus_api.agent import approval
 from nimbus_api.agent.tools import (
-    TICKET_TOOL_SPECS, DraftTicketArgs, ToolArgs, ToolResult, _ticket_enabled, _tool_spec, draft_question,
-    UNSURE_FIELD_REPLIES, fill_catalog_options, normalize_field_reply, run_tool, tool_error,
+    TICKET_TOOL_SPECS,
+    UNSURE_FIELD_REPLIES,
+    DraftTicketArgs,
+    ToolArgs,
+    ToolResult,
+    _ticket_enabled,
+    _tool_spec,
+    draft_question,
+    fill_catalog_options,
+    normalize_field_reply,
+    run_tool,
+    tool_error,
 )
-from nimbus_api.llm import ChatLLM, ChatServiceError, ToolCall, chat_with_tools_span, temporary_response_format, tool_result_message
+from nimbus_api.llm import (
+    ChatLLM,
+    ChatServiceError,
+    ToolCall,
+    chat_with_tools_span,
+    temporary_response_format,
+    tool_result_message,
+)
 from nimbus_api.pii import mask_pii
 
 MAX_STEPS = 8
 MAX_TOKENS = 16_000
 MAX_SECONDS = 45
-WITHHELD_REPLY = "I can't complete that right now. I can help with your own tickets or open a new one."
+WITHHELD_REPLY = (
+    "I can't complete that right now. I can help with your own tickets or open a new one."
+)
 PROMPT = Path(__file__).resolve().parents[1] / "prompts/ticket.v1.md"
 TICKET_REQUEST_PREFIX = re.compile(
     r"^(?:(?:(?:please|can you|could you|can i|i want to|i need to|i['’]d like to)\s+)?"
     r"(?:open|create|file|submit|raise|log)\s+(?:(?:a|an|new|support)\s+)*(?:ticket|support case)"
     r"|(?:i need|i want|i['’]d like|can i get|can i have)\s+a\s+(?:support\s+)?ticket)\b",
-    re.I,
+    re.IGNORECASE,
 )
 BARE_TICKET_REQUEST = re.compile(
     r"(?:(?:please|can (?:i|you)|could (?:i|you)|i (?:want|need) to)\s+)*"
     r"(?:open|create|file|submit|raise)\s+(?:(?:a|an|new|support)\s+)*"
     r"(?:ticket|support case)(?:\s+please)?[.!?]*",
-    re.I,
+    re.IGNORECASE,
 )
 CANCEL_TICKET = re.compile(
     r"(?:(?:ok|okay|actually|please)[,!.]?\s+)?"
     r"(?:cancel(?:\s+(?:it|the\s+ticket))?|stop|never\s*mind|forget\s+it|no\s+thanks|not\s+now"
     r"|i\s+don['’]t\s+need\s+a\s+ticket(?:\s+anymore)?|don['’]t\s+open\s+(?:a|the)\s+ticket)"
     r"[.!?,;:]*",
-    re.I,
+    re.IGNORECASE,
 )
 RESUME_TICKET = re.compile(
     r"(?:(?:ok|okay)[,!.]?\s+)?(?:continue my ticket|back to my ticket|resume the ticket|go back to the ticket)[.!?]*",
-    re.I,
+    re.IGNORECASE,
 )
 SUBMISSION_CONFIRMATION = re.compile(
     r"\b(?:confirm|approval|would you like|do you want|shall i|should i|can i)\b"
     r"[^.!?\n]{0,100}\b(?:submit|submission)\b"
     r"|\b(?:submit|submission)\b[^.!?\n]{0,100}\b(?:confirm|confirmation|approval)\b[^.!?\n]*\?",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -63,8 +82,11 @@ class FinishArgs(ToolArgs):
     status: Literal["needs_info", "pending_approval", "known_issue", "duplicate", "declined"]
 
 
-SPECS = [*TICKET_TOOL_SPECS, *approval.APPROVAL_TOOL_SPECS,
-         _tool_spec("finish", "Finish with one question or a brief reply.", FinishArgs)]
+SPECS = [
+    *TICKET_TOOL_SPECS,
+    *approval.APPROVAL_TOOL_SPECS,
+    _tool_spec("finish", "Finish with one question or a brief reply.", FinishArgs),
+]
 TICKET_NAMES = {spec["function"]["name"] for spec in TICKET_TOOL_SPECS}
 
 
@@ -101,7 +123,11 @@ def _fixed_topic(message, context):
     if route == ticket_assist.RouteOverride.PAYMENT_DISPUTE:
         if configured:
             return configured.payment_dispute
-        return "payments_payouts" if "payments_payouts" in tickets.catalog(context.tenant_id)[1] else "billing_refund"
+        return (
+            "payments_payouts"
+            if "payments_payouts" in tickets.catalog(context.tenant_id)[1]
+            else "billing_refund"
+        )
     if route == ticket_assist.RouteOverride.BILLING:
         if configured:
             return configured.billing
@@ -118,8 +144,10 @@ def is_field_reply(question, message, tenant_id):
         entry = tickets.get_topic(topic, tenant_id)
         rule = next((rule for rule in entry["fields"] if rule["name"] == field), None)
         if rule and rule["type"] == "select":
-            return any(re.search(rf"(?<!\w){re.escape(option)}(?!\w)", message, re.I)
-                       for option in rule["options"])
+            return any(
+                re.search(rf"(?<!\w){re.escape(option)}(?!\w)", message, re.IGNORECASE)
+                for option in rule["options"]
+            )
     return "?" not in message and len(message.split()) <= 6
 
 
@@ -153,8 +181,10 @@ def conversation_fields(topic, proposed, message, context):
 
 def _pending(result, topic=None):
     return _result(
-        "pending_approval", "Review the proposed action in the approval card.",
-        pending_approval=result.data["approval"], topic_id=topic,
+        "pending_approval",
+        "Review the proposed action in the approval card.",
+        pending_approval=result.data["approval"],
+        topic_id=topic,
     )
 
 
@@ -168,16 +198,25 @@ def propose_complete_draft(draft_id, revision, context, approval_context):
 
 
 def _duplicates(topic, message, context, approval_context):
-    result = run_tool("query_my_tickets", {
-        "topic_id": topic, "status": "open", "since_days": 14, "limit": 1,
-    }, context)
+    result = run_tool(
+        "query_my_tickets",
+        {
+            "topic_id": topic,
+            "status": "open",
+            "since_days": 14,
+            "limit": 1,
+        },
+        context,
+    )
     if not result.ok:
         return _result("withheld", reason=result.error)
     items = (result.data or {}).get("items", [])
     if not items:
         return None
     proposal = approval.request_approval(
-        approval.ApprovalArgs(action="add_comment", ticket_id=UUID(items[0]["id"]), comment=message[:2000]),
+        approval.ApprovalArgs(
+            action="add_comment", ticket_id=UUID(items[0]["id"]), comment=message[:2000]
+        ),
         approval_context,
     )
     if proposal.ok:
@@ -197,7 +236,9 @@ def _request_approval(raw, context, approval_context, fixed_topic, message):
         if fixed_topic and topic != fixed_topic:
             return ToolResult(False, error="draft must use the fixed topic"), None
         _, missing = tickets.validated_fields(
-            tickets.get_topic(topic, context.tenant_id), draft["fields"], tenant_id=context.tenant_id,
+            tickets.get_topic(topic, context.tenant_id),
+            draft["fields"],
+            tenant_id=context.tenant_id,
         )
         if missing:
             return ToolResult(False, error="draft is incomplete"), None
@@ -212,25 +253,41 @@ def _request_approval(raw, context, approval_context, fixed_topic, message):
 def _known_issues(message, context):
     args = {"topic": message[:200]}
     try:
-        known = (context.known_issue_lookup(args["topic"], context)
-                 if context.known_issue_lookup else run_tool("check_known_issues", args, context))
-    except Exception as error:
+        known = (
+            context.known_issue_lookup(args["topic"], context)
+            if context.known_issue_lookup
+            else run_tool("check_known_issues", args, context)
+        )
+    except Exception as error:  # noqa: BLE001 — Convert tool failures into safe ticket observations.
         known = tool_error(error, context)
     if context.raise_unavailable and known.error == "search unavailable":
         raise ChatServiceError("Retrieval unavailable")
     if known.ok:
-        items = [item for item in (known.data or {}).get("items", [])
-                 if item.get("id") not in context.shown_issues]
+        items = [
+            item
+            for item in (known.data or {}).get("items", [])
+            if item.get("id") not in context.shown_issues
+        ]
         known = ToolResult(True, data={"items": items})
-    sources = [{key: item.get(key) for key in ("id", "title", "url", "source_path")}
-               for item in (known.data or {}).get("items", [])] if known.ok else []
+    sources = (
+        [
+            {key: item.get(key) for key in ("id", "title", "url", "source_path")}
+            for item in (known.data or {}).get("items", [])
+        ]
+        if known.ok
+        else []
+    )
     return args, known, sources
 
 
 def _known_notice(result, sources):
     if sources and result["status"] != "withheld":
         titles = [str(source["title"]) for source in sources if source["title"]]
-        notice = f"Related known issues: {', '.join(titles)}." if titles else "I found related known issues."
+        notice = (
+            f"Related known issues: {', '.join(titles)}."
+            if titles
+            else "I found related known issues."
+        )
         reply = mask_pii(f"{notice} {result['reply']}".strip()).text
         result.update(reply=reply, answer=reply, sources=sources)
     return result
@@ -256,19 +313,35 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
     except HTTPException:
         return _result("declined", "Please remove passwords, card numbers or keys and try again.")
     if context.current_draft is None and BARE_TICKET_REQUEST.fullmatch(issue.strip()):
-        return _code_notice(_result(
-            "needs_info", "Sure. What's going wrong? Tell me what you were trying to do and what happened.",
-            asked_field="problem",
-        ), code_removed)
+        return _code_notice(
+            _result(
+                "needs_info",
+                "Sure. What's going wrong? Tell me what you were trying to do and what happened.",
+                asked_field="problem",
+            ),
+            code_removed,
+        )
     fixed = _fixed_topic(issue, context)
     sources = _known_issues(issue, context)[2] if hybrid else []
-    if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
-        return _code_notice(_result(
-            "known_issue", "I found a known issue that may help. You can still open a ticket.",
-            sources=sources, topic_id=None,
-        ), code_removed)
+    if (
+        sources
+        and fixed is None
+        and not (context.shown_issues or context.continue_after_known_issue)
+    ):
+        return _code_notice(
+            _result(
+                "known_issue",
+                "I found a known issue that may help. You can still open a ticket.",
+                sources=sources,
+                topic_id=None,
+            ),
+            code_removed,
+        )
     approval_context = approval.ApprovalContext(
-        context.connection, context.store, context.owner, context.tenant_id,
+        context.connection,
+        context.store,
+        context.owner,
+        context.tenant_id,
         context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id),
         context.approval_clock,
     )
@@ -282,14 +355,25 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
             schema = ticket_assist.draft_response_format(tenant_id=context.tenant_id)
             with temporary_response_format(llm, schema):
                 proposal = ticket_assist.propose_draft(
-                    llm, issue, context.tenant_id, raise_unavailable=context.raise_unavailable,
+                    llm,
+                    issue,
+                    context.tenant_id,
+                    raise_unavailable=context.raise_unavailable,
                 )
             if proposal is None:
-                return _code_notice(_known_notice(_result("declined", "I couldn't prepare a ticket."), sources), code_removed)
+                return _code_notice(
+                    _known_notice(_result("declined", "I couldn't prepare a ticket."), sources),
+                    code_removed,
+                )
             if fixed and fixed != proposal.topic_id:
-                proposal = tickets.DraftInput(topic_id=fixed, fields={
-                    name: value for name, value in proposal.fields.items() if name in {"subject", "description"}
-                })
+                proposal = tickets.DraftInput(
+                    topic_id=fixed,
+                    fields={
+                        name: value
+                        for name, value in proposal.fields.items()
+                        if name in {"subject", "description"}
+                    },
+                )
             if not (hybrid and fixed):
                 duplicate = _duplicates(proposal.topic_id, issue, context, approval_context)
                 if duplicate:
@@ -300,22 +384,42 @@ def _run_single_call_ticket(llm, message, context, *, hybrid):
         else:
             entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
             fields = conversation_fields(entry, draft["fields"], issue, context)
-            draft = tickets.edit_draft(context.store, context.owner, UUID(str(draft["id"])),
-                                       tickets.DraftEdit(revision=UUID(str(draft["revision"])), fields=fields))
+            draft = tickets.edit_draft(
+                context.store,
+                context.owner,
+                UUID(str(draft["id"])),
+                tickets.DraftEdit(revision=UUID(str(draft["revision"])), fields=fields),
+            )
     except HTTPException:
-        return _code_notice(_result("declined", "I couldn't prepare a ticket from those details."), code_removed)
+        return _code_notice(
+            _result("declined", "I couldn't prepare a ticket from those details."), code_removed
+        )
     entry = tickets.get_topic(draft["topic_id"], context.tenant_id)
-    question = draft_question(entry, draft["missing_fields"],
-                              counts=context.question_counts.get(entry["id"]),
-                              answers=context.field_answers.get(entry["id"]))
+    question = draft_question(
+        entry,
+        draft["missing_fields"],
+        counts=context.question_counts.get(entry["id"]),
+        answers=context.field_answers.get(entry["id"]),
+    )
     if question:
-        result = _result("needs_info", question["text"], topic_id=draft["topic_id"],
-                         asked_field=question["field"], draft=draft)
+        result = _result(
+            "needs_info",
+            question["text"],
+            topic_id=draft["topic_id"],
+            asked_field=question["field"],
+            draft=draft,
+        )
     elif draft["missing_fields"]:
-        result = _result("declined", "I can continue when you have the remaining ticket details.", draft=draft)
+        result = _result(
+            "declined", "I can continue when you have the remaining ticket details.", draft=draft
+        )
     else:
         proposal = propose_complete_draft(draft["id"], draft["revision"], context, approval_context)
-        result = _pending(proposal, draft["topic_id"]) if proposal.ok else _result("withheld", reason=proposal.error)
+        result = (
+            _pending(proposal, draft["topic_id"])
+            if proposal.ok
+            else _result("withheld", reason=proposal.error)
+        )
         result["draft"] = draft
     result["fixed_topic"] = fixed
     return _code_notice(_known_notice(result, sources), code_removed)
@@ -335,27 +439,45 @@ def run_ticket_agent(llm, message, context, research_summary=None):
 
     fixed = _fixed_topic(message, context)
     known_args, known, sources = _known_issues(message, context)
-    if sources and fixed is None and not (context.shown_issues or context.continue_after_known_issue):
-        return _code_notice(_result(
-            "known_issue", "I found a known issue that may help. You can still open a ticket.",
-            sources=sources, topic_id=None,
-        ), code_removed)
+    if (
+        sources
+        and fixed is None
+        and not (context.shown_issues or context.continue_after_known_issue)
+    ):
+        return _code_notice(
+            _result(
+                "known_issue",
+                "I found a known issue that may help. You can still open a ticket.",
+                sources=sources,
+                topic_id=None,
+            ),
+            code_removed,
+        )
 
-    result = _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started)
+    result = _run_ticket_loop(
+        llm, message, context, research_summary, fixed, known_args, known, started
+    )
     result["fixed_topic"] = fixed
     result = _known_notice(result, sources)
     return _code_notice(result, code_removed)
 
 
 def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args, known, started):
-    thread_id = context.thread_id or approval.new_thread_id(context.tenant_id, context.owner.user_id)
+    thread_id = context.thread_id or approval.new_thread_id(
+        context.tenant_id, context.owner.user_id
+    )
     approval_context = approval.ApprovalContext(
-        context.connection, context.store, context.owner, context.tenant_id, thread_id, context.approval_clock,
+        context.connection,
+        context.store,
+        context.owner,
+        context.tenant_id,
+        thread_id,
+        context.approval_clock,
     )
     if fixed:
         try:
             duplicate = _duplicates(fixed, message, context, approval_context)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 — Convert tool failures into safe ticket observations.
             observed = tool_error(error, context)
             duplicate = _result("withheld", reason=observed.error)
         if duplicate:
@@ -372,17 +494,21 @@ def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args,
     ]
     if research_summary:
         handoff = ToolCall("research-handoff", "research_summary", {})
-        messages.extend([
-            {"role": "assistant", "content": None, "tool_calls": [handoff.as_api_call()]},
-            _observation(handoff, ToolResult(True, data=research_summary)),
-        ])
+        messages.extend(
+            [
+                {"role": "assistant", "content": None, "tool_calls": [handoff.as_api_call()]},
+                _observation(handoff, ToolResult(True, data=research_summary)),
+            ]
+        )
 
     token_total = 0
     for _ in range(MAX_STEPS):
         remaining = MAX_SECONDS - (time.monotonic() - started)
         if remaining <= 0:
             return _result("withheld", reason="45 second wall time budget exceeded")
-        client = replace(llm, timeout=min(llm.timeout, 15, remaining)) if type(llm) is ChatLLM else llm
+        client = (
+            replace(llm, timeout=min(llm.timeout, 15, remaining)) if type(llm) is ChatLLM else llm
+        )
         method = client.chat_with_tools
         parameters = inspect.signature(method).parameters
         estimate = (len(json.dumps(messages, default=str)) + len(json.dumps(SPECS))) // 4
@@ -404,12 +530,16 @@ def _run_ticket_loop(llm, message, context, research_summary, fixed, known_args,
         terminal = None
         for index, call in enumerate(turn.tool_calls):
             result = ToolResult(False, error="ignored")
-            if index == 0 and token_total <= MAX_TOKENS and time.monotonic() - started < MAX_SECONDS:
+            if (
+                index == 0
+                and token_total <= MAX_TOKENS
+                and time.monotonic() - started < MAX_SECONDS
+            ):
                 try:
                     result, terminal = _handle_call(call, context, approval_context, fixed, message)
                 except (ValueError, TypeError):
                     result = ToolResult(False, error="invalid arguments")
-                except Exception as error:
+                except Exception as error:  # noqa: BLE001 — Convert tool failures into safe ticket observations.
                     result = tool_error(error, context)
             messages.append(_observation(call, result))
         if time.monotonic() - started >= MAX_SECONDS:
@@ -427,7 +557,10 @@ def _handle_call(call, context, approval_context, fixed, message):
         if SUBMISSION_CONFIRMATION.search(args.reply):
             return ToolResult(False, error="Complete the draft to open the approval card."), None
         if args.status == "needs_info" or "?" in args.reply:
-            return ToolResult(False, error="Use draft_ticket with the chosen topic; the server asks for missing fields."), None
+            return ToolResult(
+                False,
+                error="Use draft_ticket with the chosen topic; the server asks for missing fields.",
+            ), None
         if args.status != "declined":
             return ToolResult(False, error="status requires a verified tool result"), None
         return ToolResult(True), _result(args.status, args.reply, topic_id=fixed)
@@ -451,18 +584,28 @@ def _handle_call(call, context, approval_context, fixed, message):
         result = run_tool(call.name, {"topic_id": topic, "fields": fields}, context)
         question = (result.data or {}).get("next_question")
         if result.ok and question:
-            return result, _result("needs_info", question["text"], topic_id=topic,
-                                   asked_field=question["field"], draft=result.data)
+            return result, _result(
+                "needs_info",
+                question["text"],
+                topic_id=topic,
+                asked_field=question["field"],
+                draft=result.data,
+            )
         if result.ok and not result.data["missing_fields"]:
             proposal = propose_complete_draft(
-                result.data["draft_id"], result.data["revision"], context, approval_context,
+                result.data["draft_id"],
+                result.data["revision"],
+                context,
+                approval_context,
             )
             if proposal.ok:
                 return result, _pending(proposal, topic)
             return ToolResult(False, data=result.data, error=proposal.error), None
         if result.ok:
             return result, _result(
-                "declined", "I can continue when you have the remaining ticket details.", topic_id=topic,
+                "declined",
+                "I can continue when you have the remaining ticket details.",
+                topic_id=topic,
             )
         return result, None
     return run_tool(call.name, raw, context), None

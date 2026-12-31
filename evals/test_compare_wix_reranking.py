@@ -36,11 +36,7 @@ def test_scope_is_checked_before_any_reranking(monkeypatch):
     monkeypatch.setattr(experiment, "embed", lambda _: [[1.0]])
     monkeypatch.setattr(experiment, "sql_search", lambda *args: ([], 0))
     monkeypatch.setattr(experiment, "search_bm25", lambda *args, **kwargs: [])
-    monkeypatch.setattr(
-        experiment, "weighted_rrf", lambda *args: [{"source_path": "other-tenant"}]
-    )
-    monkeypatch.setattr(
-        experiment, "rerank", lambda *args: pytest.fail("reranker received a leak")
-    )
+    monkeypatch.setattr(experiment, "weighted_rrf", lambda *args: [{"source_path": "other-tenant"}])
+    monkeypatch.setattr(experiment, "rerank", lambda *args: pytest.fail("reranker received a leak"))
     with pytest.raises(ValueError, match="outside Wix public scope"):
         evaluate_case(None, case, settings, {}, object(), {"wix-source"})

@@ -4,14 +4,18 @@ import pytest
 from run_wix_answers_v2 import collect, public_case, summarize
 
 
-@pytest.mark.parametrize("model", ["gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17", "gpt-5.4-2026-03-05"])
+@pytest.mark.parametrize(
+    "model", ["gpt-4.1-mini-2025-04-14", "gpt-5.4-mini-2026-03-17", "gpt-5.4-2026-03-05"]
+)
 def test_pinned_answer_models_are_accepted(monkeypatch, capsys, model):
     import sys
 
     import run_wix_answers_v2 as replay
 
     monkeypatch.setattr(
-        sys, "argv", ["runner", "--answer-model", model, "--profile", "direct-tuned", "--limit", "1"]
+        sys,
+        "argv",
+        ["runner", "--answer-model", model, "--profile", "direct-tuned", "--limit", "1"],
     )
     with pytest.raises(SystemExit):
         replay.main()
@@ -60,10 +64,7 @@ def test_failure_triage_keeps_only_masked_public_evidence(updates, verdict, expe
 
 def test_summary_counts_ungraded_cases_separately():
     labels = ["pass", "fail", "invalid", "not_applicable"]
-    rows = [
-        public_case(row(), {"judge_label": label, "judge_usage": {}})
-        for label in labels
-    ]
+    rows = [public_case(row(), {"judge_label": label, "judge_usage": {}}) for label in labels]
     report = summarize(rows)
     assert report["questions"] == 4
     assert report["judge_scored"] == 2
@@ -73,9 +74,9 @@ def test_summary_counts_ungraded_cases_separately():
 
 def test_checkpoint_is_private_and_reuses_existing_rows(tmp_path):
     target = tmp_path / "answers.jsonl"
-    assert collect(
-        target, [("case", "case")], lambda value: {"question_id": value}
-    ) == [{"question_id": "case"}]
+    assert collect(target, [("case", "case")], lambda value: {"question_id": value}) == [
+        {"question_id": "case"}
+    ]
     assert stat.S_IMODE(target.stat().st_mode) == 0o600
     assert collect(
         target,

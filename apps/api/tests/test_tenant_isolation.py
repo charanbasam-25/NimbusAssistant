@@ -8,13 +8,12 @@ import jwt
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg.types.json import Jsonb
-
 from nimbus_api import dense, main, tickets, trace_review
 from nimbus_api.access import DEFAULT_TENANT
 from nimbus_api.auth import TokenSettings, generate_keypair, issue_token, verify_token
 from nimbus_api.config import database_url, load_tenant_config
 from nimbus_api.feedback import record_vote, register_answer
+from psycopg.types.json import Jsonb
 
 
 @pytest.fixture

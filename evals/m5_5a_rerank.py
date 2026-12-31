@@ -52,9 +52,7 @@ def evaluate(db, case, settings, arms, allowed):
         stage = perf_counter() - start if arm != "baseline" else 0
         start = perf_counter()
         hits = promote_article_heads(fused, ranked, config.top_k)
-        selected = select_answer_evidence(
-            hits, config.top_k, selection=config.answer_selection
-        )
+        selected = select_answer_evidence(hits, config.top_k, selection=config.answer_selection)
         retrieval = (shared + perf_counter() - start) * 1000
         if set(ranked) != set(order) or len(ranked) != len(order):
             raise ValueError("Candidate pool changed")
@@ -127,9 +125,7 @@ def main():
         if model.device.type != "mps":
             raise RuntimeError("MPS required")
         print(name, model.device, model.dtype, flush=True)
-    warm = [
-        {"source_path": str(i), "content": "Local warmup " * 150} for i in range(15)
-    ]
+    warm = [{"source_path": str(i), "content": "Local warmup " * 150} for i in range(15)]
     for arm in ARMS:
         rerank_articles("warmup", warm, arms[arm])
     torch.mps.synchronize()

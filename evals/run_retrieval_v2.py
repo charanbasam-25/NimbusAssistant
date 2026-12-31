@@ -51,9 +51,7 @@ def checked_file(root, dataset, entry, filename):
 
 def load_cases(root, cohort):
     dataset, filename, tier = COHORTS[cohort]
-    manifest = json.loads(
-        (root / "docs/corpus-manifest-v2.json").read_text(encoding="utf-8")
-    )
+    manifest = json.loads((root / "docs/corpus-manifest-v2.json").read_text(encoding="utf-8"))
     entry = manifest["datasets"][dataset]
     content = checked_file(root, dataset, entry, filename).read_text(encoding="utf-8")
     if cohort == "techqa":
@@ -62,9 +60,7 @@ def load_cases(root, cohort):
             Case(
                 row["id"],
                 row["question"],
-                tuple(
-                    dict.fromkeys(context["filename"] for context in row["contexts"])
-                ),
+                tuple(dict.fromkeys(context["filename"] for context in row["contexts"])),
                 not row["is_impossible"],
             )
             for row in raw
@@ -85,8 +81,7 @@ def load_cases(root, cohort):
         len(cases) != entry["files"][filename]["rows"]
         or len({case.row_id for case in cases}) != len(cases)
         or any(
-            not case.question.strip() or case.answerable != bool(case.gold_ids)
-            for case in cases
+            not case.question.strip() or case.answerable != bool(case.gold_ids) for case in cases
         )
     ):
         raise ValueError(f"Invalid pinned rows in {dataset}/{filename}")
@@ -100,15 +95,11 @@ def score(ranked_ids, gold_ids):
     if not gold:
         return dict.fromkeys(METRICS)
     relevant_ranks = [rank for rank, item in enumerate(ranked, 1) if item in gold]
-    ideal_dcg = sum(
-        1 / math.log2(rank + 1) for rank in range(1, min(10, len(gold)) + 1)
-    )
+    ideal_dcg = sum(1 / math.log2(rank + 1) for rank in range(1, min(10, len(gold)) + 1))
     return {
         "recall_at_5": sum(rank <= 5 for rank in relevant_ranks) / len(gold),
         "mrr": 1 / relevant_ranks[0] if relevant_ranks else 0.0,
-        "ndcg_at_10": sum(
-            1 / math.log2(rank + 1) for rank in relevant_ranks if rank <= 10
-        )
+        "ndcg_at_10": sum(1 / math.log2(rank + 1) for rank in relevant_ranks if rank <= 10)
         / ideal_dcg,
     }
 
@@ -143,13 +134,8 @@ def summarize(rows):
         "questions": len(rows),
         "scored_questions": len(scored),
         "unanswerable_questions": len(rows) - len(scored),
-        "questions_with_missing_gold": sum(
-            bool(row["missing_gold_ids"]) for row in scored
-        ),
-        **{
-            metric: fmean(row[metric] for row in scored) if scored else None
-            for metric in METRICS
-        },
+        "questions_with_missing_gold": sum(bool(row["missing_gold_ids"]) for row in scored),
+        **{metric: fmean(row[metric] for row in scored) if scored else None for metric in METRICS},
     }
 
 
@@ -201,9 +187,7 @@ def stage_techqa(connection, archive_path, revision, expected_documents):
                 if filename in ids or not filename.endswith(".txt"):
                     raise ValueError("Unexpected or repeated TechQA archive filename")
                 ids.add(filename)
-                copy.write_row(
-                    (number, "techqa", filename, revision, "public", "global")
-                )
+                copy.write_row((number, "techqa", filename, revision, "public", "global"))
         with connection.cursor().copy(
             "COPY pg_temp.chunks (id, document_id, tenant_id, content, token_count) FROM STDIN"
         ) as copy:
@@ -236,14 +220,10 @@ def stage_techqa(connection, archive_path, revision, expected_documents):
 def wix_search(connection, mode):
     # This is a benchmark of Wix public evidence, independent of a live user's account.
     if mode == "dense":
-        return lambda query: search_dense_pages(
-            connection, query, "guest", DEPTH, tenant_id="wix"
-        )
+        return lambda query: search_dense_pages(connection, query, "guest", DEPTH, tenant_id="wix")
     if mode == "hybrid":
         weights = load_tenant_config("wix").retrieval.weights
-        return lambda query: hybrid_candidates(
-            connection, query, "guest", "wix", weights
-        )
+        return lambda query: hybrid_candidates(connection, query, "guest", "wix", weights)
     ranker = search_bm25 if mode == "bm25" else search_chunks
     return lambda query: ranker(connection, query, "guest", DEPTH, tenant_id="wix")
 
@@ -256,32 +236,24 @@ def save_results(output, prefix, report, rows):
         encoding="utf-8",
     )
     report["per_question"] = filename
-    (output / f"{prefix}.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
-    )
+    (output / f"{prefix}.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tenant", choices=["wix", "techqa"], required=True)
     parser.add_argument("--set", dest="cohort", choices=COHORTS, required=True)
-    parser.add_argument(
-        "--mode", choices=["keyword", "dense", "bm25", "hybrid"], required=True
-    )
+    parser.add_argument("--mode", choices=["keyword", "dense", "bm25", "hybrid"], required=True)
     parser.add_argument(
         "--limit", type=int, help="Score only the first N questions for smoke testing"
     )
-    parser.add_argument(
-        "--output-dir", type=Path, default=ROOT / "data/processed/retrieval-v2"
-    )
+    parser.add_argument("--output-dir", type=Path, default=ROOT / "data/processed/retrieval-v2")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
     techqa = args.cohort == "techqa"
     if (args.tenant == "techqa") != techqa or (techqa and args.mode != "bm25"):
-        parser.error(
-            "Use --tenant wix with Wix sets, or --tenant techqa --set techqa --mode bm25"
-        )
+        parser.error("Use --tenant wix with Wix sets, or --tenant techqa --set techqa --mode bm25")
 
     dataset, filename, tier, entry, cases = load_cases(ROOT, args.cohort)
     picked = cases[: args.limit]
@@ -309,9 +281,7 @@ def main():
                 entry["files"]["corpus.zip"]["archive_files"],
             )
             available = corpus_ids
-            search = lambda query: search_bm25(
-                db, query, "guest", DEPTH, tenant_id="techqa"
-            )
+            search = lambda query: search_bm25(db, query, "guest", DEPTH, tenant_id="techqa")
             report["docs_with_decode_replacement"] = replaced
         else:
             db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
@@ -324,15 +294,11 @@ def main():
             if args.mode in {"dense", "hybrid"}:
                 report["embedding_model"] = model_spec()
             if args.mode == "hybrid":
-                report["hybrid_weights"] = load_tenant_config(
-                    "wix"
-                ).retrieval.weights.model_dump()
+                report["hybrid_weights"] = load_tenant_config("wix").retrieval.weights.model_dump()
 
         unknown_gold = {gold for case in cases for gold in case.gold_ids} - corpus_ids
         if unknown_gold:
-            raise ValueError(
-                f"{len(unknown_gold)} gold IDs are absent from the pinned corpus"
-            )
+            raise ValueError(f"{len(unknown_gold)} gold IDs are absent from the pinned corpus")
         print(
             f"Evaluating {len(picked)} {args.cohort} questions with {args.mode}",
             flush=True,

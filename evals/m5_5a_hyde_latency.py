@@ -17,8 +17,7 @@ LOCK = "5d049e772740dcba869df4790cbe56155d7ed49709839c47ebdecbd1eceab43d"
 
 def decision(results, winner):
     gains = {
-        name: 100 * (values[winner][0] - values["baseline"][0])
-        for name, values in results.items()
+        name: 100 * (values[winner][0] - values["baseline"][0]) for name, values in results.items()
     }
     peak = max(values[winner][-1] for values in results.values())
     win = (
@@ -42,10 +41,12 @@ def report(results, winner):
         "",
         "# M5.5a HyDE latency results",
         "",
-        ("The [plan](m5-5a-plan.md#part-4-hyde-latency-m55c) requires +3 points on both verify and holdout v3, "
-        "an expert drop of at most 1 point and total p95 at or below 2,000 ms. "
-        "Dev is on its second HyDE use, verify on its third and holdout v3 on its first. "
-        "The 28 answerable holdout cases are decisive. All tenants keep query rewriting off."),
+        (
+            "The [plan](m5-5a-plan.md#part-4-hyde-latency-m55c) requires +3 points on both verify and holdout v3, "
+            "an expert drop of at most 1 point and total p95 at or below 2,000 ms. "
+            "Dev is on its second HyDE use, verify on its third and holdout v3 on its first. "
+            "The 28 answerable holdout cases are decisive. All tenants keep query rewriting off."
+        ),
         "",
     ]
     labels = {
@@ -100,27 +101,31 @@ def report(results, winner):
         rate = 0.40 if row["model"] == MODEL else 0.10
         cached = usage.get("cached_prompt_tokens", 0)
         cost += (
-            rate
-            * (usage["prompt_tokens"] - 0.75 * cached + 4 * usage["completion_tokens"])
-            / 1e6
+            rate * (usage["prompt_tokens"] - 0.75 * cached + 4 * usage["completion_tokens"]) / 1e6
         )
     lines.extend(
         [
             "",
-            (f"Estimated API cost was **${cost:.6f}** for {tokens['prompt_tokens']:,} input and "
-            f"{tokens['completion_tokens']:,} output tokens. The [cache](m5-5a-rewrite-cache/outputs.jsonl) includes Part 3. "
-            "Cost includes only new rows with finish reasons. Rates per million input and output tokens were "
-            "$0.40 and $1.60 for mini, $0.10 and $0.40 for nano, with a 75% cached input discount."),
+            (
+                f"Estimated API cost was **${cost:.6f}** for {tokens['prompt_tokens']:,} input and "
+                f"{tokens['completion_tokens']:,} output tokens. The [cache](m5-5a-rewrite-cache/outputs.jsonl) includes Part 3. "
+                "Cost includes only new rows with finish reasons. Rates per million input and output tokens were "
+                "$0.40 and $1.60 for mini, $0.10 and $0.40 for nano, with a 75% cached input discount."
+            ),
             "",
-            (f"l1 used `{MODEL}` and l2 and l3 used `{NANO}`. All calls used temperature zero and the "
-            "same [HyDE prompt](../../prompts/hyde.v1.md). Truncation means the provider returned "
-            "`finish_reason=length`. The retrieval path uses usable partial passages and falls back to "
-            "the original query for empty or invalid output. Fallback counts include identical output."),
+            (
+                f"l1 used `{MODEL}` and l2 and l3 used `{NANO}`. All calls used temperature zero and the "
+                "same [HyDE prompt](../../prompts/hyde.v1.md). Truncation means the provider returned "
+                "`finish_reason=length`. The retrieval path uses usable partial passages and falls back to "
+                "the original query for empty or invalid output. Fallback counts include identical output."
+            ),
             "",
-            ("Each arm used a live rewrite of the masked question for dense retrieval and the original for BM25. "
-            "The serving path used guest access, 40 candidates per retriever, article scoring and 5+siblings. "
-            "Total p95 uses per-case sums, so the stage percentiles need not add up. "
-            "The timings cover retrieval through passage selection and exclude answer generation."),
+            (
+                "Each arm used a live rewrite of the masked question for dense retrieval and the original for BM25. "
+                "The serving path used guest access, 40 candidates per retriever, article scoring and 5+siblings. "
+                "Total p95 uses per-case sums, so the stage percentiles need not add up. "
+                "The timings cover retrieval through passage selection and exclude answer generation."
+            ),
             "",
         ]
     )

@@ -5,7 +5,6 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-
 from nimbus_api import llm as transport
 from nimbus_api.agent.cassette import ToolCassette
 
@@ -96,10 +95,14 @@ def test_chat_default_span_name_is_neutral(monkeypatch):
     monkeypatch.setattr(
         transport,
         "urlopen",
-        lambda request, timeout: BytesIO(json.dumps({
-            "choices": [{"message": {"content": "Hello."}, "finish_reason": "stop"}],
-            "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-        }).encode()),
+        lambda request, timeout: BytesIO(
+            json.dumps(
+                {
+                    "choices": [{"message": {"content": "Hello."}, "finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                }
+            ).encode()
+        ),
     )
 
     model = transport.ChatLLM("fixture", "http://localhost", "")
@@ -253,7 +256,9 @@ def test_gpt5_payload_and_reasoning_usage(monkeypatch, effort, expected):
         monkeypatch.setenv("LLM_REASONING_EFFORT", effort)
     model = transport.ChatLLM("gpt-5.4-mini-2026-03-17", "https://fixture.invalid", "")
     annotations = {}
-    monkeypatch.setattr(transport.tracing, "annotate", lambda span, **fields: annotations.update(fields))
+    monkeypatch.setattr(
+        transport.tracing, "annotate", lambda span, **fields: annotations.update(fields)
+    )
 
     def respond(request, *, timeout):
         assert json.loads(request.data) == {
@@ -263,10 +268,17 @@ def test_gpt5_payload_and_reasoning_usage(monkeypatch, effort, expected):
             "max_completion_tokens": 96,
             "reasoning_effort": expected,
         }
-        return BytesIO(json.dumps({
-            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
-            "usage": {"completion_tokens": 12, "completion_tokens_details": {"reasoning_tokens": 7}},
-        }).encode())
+        return BytesIO(
+            json.dumps(
+                {
+                    "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+                    "usage": {
+                        "completion_tokens": 12,
+                        "completion_tokens_details": {"reasoning_tokens": 7},
+                    },
+                }
+            ).encode()
+        )
 
     monkeypatch.setattr(transport, "urlopen", respond)
     assert model.chat(MESSAGES, max_tokens=96) == "ok"

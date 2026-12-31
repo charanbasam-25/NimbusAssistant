@@ -31,9 +31,7 @@ def test_metrics_score_multiple_gold_ids_once_and_use_separate_cutoffs():
 
 def test_evaluator_keeps_unanswerable_rows_and_uses_full_gold_denominator():
     cases = [
-        Case(
-            "1", "Find a setting for person@example.test", ("one", "not-indexed"), True
-        ),
+        Case("1", "Find a setting for person@example.test", ("one", "not-indexed"), True),
         Case("2", "No matching evidence", (), False),
     ]
 

@@ -2,11 +2,9 @@ import re
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
-
 from nimbus_api.config import TenantConfig, load_tenant_config
 from nimbus_api.main import app
-
+from pydantic import ValidationError
 
 NIMBUS_SUGGESTIONS = [
     "How do I update an item in a React state array?",
@@ -20,11 +18,11 @@ def test_suggestions_are_only_supplied_by_tenant_config():
         for path in ("/", "/chat", "/chat/assets/home.js", "/chat/assets/chat.js"):
             response = client.get(path)
             assert response.status_code == 200
-            assert not re.search(r"\b(React|Wix)\b", response.text, re.I)
+            assert not re.search(r"\b(React|Wix)\b", response.text, re.IGNORECASE)
             for prompt in NIMBUS_SUGGESTIONS + WIX_SUGGESTIONS:
                 assert prompt not in response.text
         for path, selector in [("/", 'id="suggestions"'), ("/chat", 'class="suggestions"')]:
-            assert re.search(rf'<div {selector}[^>]*\bhidden[^>]*>\s*</div>', client.get(path).text)
+            assert re.search(rf"<div {selector}[^>]*\bhidden[^>]*>\s*</div>", client.get(path).text)
 
 
 def test_nimbus_guest_suggestions(monkeypatch):
@@ -52,7 +50,9 @@ def test_home_serves_the_page_and_assets_without_authentication() -> None:
             "frame-ancestors 'none'; base-uri 'none'"
         )
         assert 'aria-controls="panel"' in response.text
-        assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
+        assert not re.search(
+            r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.IGNORECASE
+        )
         for asset in ("home.js", "home.css", "tokens.css"):
             path = f"/chat/assets/{asset}"
             assert path in response.text
@@ -64,15 +64,18 @@ def test_home_serves_the_page_and_assets_without_authentication() -> None:
             assert unsafe not in script
 
 
-@pytest.mark.parametrize("field, value", [
-    ("home_topics", [{"label": "OK", "starter": "Ask"}] * 9),
-    ("home_topics", [{"label": "x", "starter": "Ask"}]),
-    ("home_topics", [{"label": "x" * 41, "starter": "Ask"}]),
-    ("home_topics", [{"label": "OK", "starter": "ab"}]),
-    ("home_topics", [{"label": "OK", "starter": "x" * 121}]),
-    ("home_topics", [{"label": "OK", "starter": "Ask", "description": "x" * 61}]),
-    ("attribution", "x" * 161),
-])
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("home_topics", [{"label": "OK", "starter": "Ask"}] * 9),
+        ("home_topics", [{"label": "x", "starter": "Ask"}]),
+        ("home_topics", [{"label": "x" * 41, "starter": "Ask"}]),
+        ("home_topics", [{"label": "OK", "starter": "ab"}]),
+        ("home_topics", [{"label": "OK", "starter": "x" * 121}]),
+        ("home_topics", [{"label": "OK", "starter": "Ask", "description": "x" * 61}]),
+        ("attribution", "x" * 161),
+    ],
+)
 def test_home_config_limits(field, value):
     config = load_tenant_config("wix").model_dump()
     with pytest.raises(ValidationError):
@@ -91,7 +94,10 @@ def test_guest_home_config(monkeypatch):
         "starter": "I need help with my domain.",
         "description": "Connect, transfer, DNS records, renewal",
     }
-    assert guest["attribution"] == "Demo using public Wix help articles (WixQA). Not affiliated with Wix."
+    assert (
+        guest["attribution"]
+        == "Demo using public Wix help articles (WixQA). Not affiliated with Wix."
+    )
 
 
 def test_chat_serves_the_page_and_assets_without_authentication() -> None:
@@ -102,7 +108,9 @@ def test_chat_serves_the_page_and_assets_without_authentication() -> None:
             "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
             "img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; base-uri 'none'"
         )
-        assert not re.search(r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.I)
+        assert not re.search(
+            r"<style\b|\sstyle\s*=|<script\b(?![^>]*\bsrc\s*=)", response.text, re.IGNORECASE
+        )
         assert 'id="chat-form"' in response.text
         assert "minlength" not in response.text
         for asset in ("chat.js", "chat.css", "tokens.css"):

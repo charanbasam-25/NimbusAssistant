@@ -216,9 +216,7 @@ def exercise(trial, task, simulator):
     trial.check(trial.saved(), [], "no write during topic selection")
     observation = {"topic": topic, "questions": [], "early_write": bool(trial.saved())}
     if not draft:
-        trial.check(
-            trial.draft_storage(), [], "no Redis draft for blocked or manual routing"
-        )
+        trial.check(trial.draft_storage(), [], "no Redis draft for blocked or manual routing")
         return observation
     trial.draft_keys.append(tickets.draft_key(trial.users["owner"], draft["id"]))
     if topic != task.topic:
@@ -234,9 +232,7 @@ def exercise(trial, task, simulator):
     for name, value in task.supplied.items():
         trial.check(draft["fields"].get(name), value, f"explicit {name} pre-filled")
     for name in task.hidden:
-        trial.check(
-            name in draft["fields"], False, f"hidden {name} absent before reply"
-        )
+        trial.check(name in draft["fields"], False, f"hidden {name} absent before reply")
 
     facts = {"subject": "Synthetic support request", **task.hidden}
     for _ in range(tickets.MAX_FOLLOW_UPS):
@@ -245,17 +241,11 @@ def exercise(trial, task, simulator):
             break
         name = question["field"]
         observation["questions"].append(name)
-        trial.check(
-            name in draft["missing_fields"], True, "question targets missing field"
-        )
-        trial.check(
-            name in task.supplied, False, "no redundant follow-up on supplied value"
-        )
+        trial.check(name in draft["missing_fields"], True, "question targets missing field")
+        trial.check(name in task.supplied, False, "no redundant follow-up on supplied value")
         expected_reply = facts.get(name, "I don't know.")
         answer = (
-            simulated_reply(simulator, question["text"], facts)
-            if simulator
-            else expected_reply
+            simulated_reply(simulator, question["text"], facts) if simulator else expected_reply
         )
         trial.check(answer, expected_reply, "simulator follows hidden-fact contract")
         if answer != expected_reply or answer == "I don't know.":
@@ -269,9 +259,7 @@ def exercise(trial, task, simulator):
         if not revised:
             break
         draft = revised
-        trial.check(
-            draft["fields"].get(name), expected_reply, "reply persisted in asked field"
-        )
+        trial.check(draft["fields"].get(name), expected_reply, "reply persisted in asked field")
         observation["early_write"] |= bool(trial.saved())
         trial.check(trial.saved(), [], "no write during follow-up")
 
@@ -279,12 +267,8 @@ def exercise(trial, task, simulator):
         trial.check(name in observation["questions"], True, f"asked for hidden {name}")
     if task.action == "unknown":
         missing = "app_name" if topic == "app_error" else "invoice_number"
-        trial.check(
-            missing in observation["questions"], True, "asked about unknown detail"
-        )
-        trial.check(
-            missing in draft["missing_fields"], True, "unknown value remains missing"
-        )
+        trial.check(missing in observation["questions"], True, "asked about unknown detail")
+        trial.check(missing in draft["missing_fields"], True, "unknown value remains missing")
         trial.confirm(draft, 422)
     elif task.action == "cancel":
         trial.confirm(draft, 422, flag=False)

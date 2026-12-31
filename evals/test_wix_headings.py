@@ -15,9 +15,7 @@ def test_heading_boundaries():
 
 def test_no_headings_uses_published_text():
     body = "One\n\nTwo"
-    assert heading_chunks("Title", body, "<p>Other</p>") == make_synthetic_chunks(
-        "Title", body
-    )
+    assert heading_chunks("Title", body, "<p>Other</p>") == make_synthetic_chunks("Title", body)
 
 
 def test_nested_path_and_reset():

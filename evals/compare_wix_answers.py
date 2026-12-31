@@ -33,11 +33,7 @@ from run_wix_answers_v2 import (
 
 BUDGETS = (240, 512, 768)
 SELECTORS = {"current": BASE, "distinct": "7-distinct"}
-ARMS = {
-    f"{cap}-{name}": (cap, selector)
-    for cap in BUDGETS
-    for name, selector in SELECTORS.items()
-}
+ARMS = {f"{cap}-{name}": (cap, selector) for cap in BUDGETS for name, selector in SELECTORS.items()}
 SEED = 29
 SAMPLE_SIZE = 24
 QUALITY_VERSION = "wix-paired-quality-v1"
@@ -89,9 +85,7 @@ def prepare(cases, references, revision, expected, settings, challenger=None):
                 }
                 retrieval_ms = {}
             else:
-                options, retrieval_ms = retrieval_options(
-                    db, query, settings, challenger, allowed
-                )
+                options, retrieval_ms = retrieval_options(db, query, settings, challenger, allowed)
             prepared[case.row_id] = {
                 "query": query,
                 "reference": mask_pii(references[case.row_id]).text,
@@ -110,12 +104,8 @@ def retrieval_options(db, query, settings, challenger, allowed):
 
     config = settings.retrieval
     started = perf_counter()
-    dense = dense_candidates(
-        db, query, PERSONA, TENANT, limit=config.hybrid_candidate_depth
-    )
-    sparse = search_bm25(
-        db, query, PERSONA, config.hybrid_candidate_depth, tenant_id=TENANT
-    )
+    dense = dense_candidates(db, query, PERSONA, TENANT, limit=config.hybrid_candidate_depth)
+    sparse = search_bm25(db, query, PERSONA, config.hybrid_candidate_depth, tenant_id=TENANT)
     fused = weighted_rrf(dense, sparse, config.weights)
     if any(hit["source_path"] not in allowed for hit in fused):
         raise ValueError("Evidence escaped the pinned Wix corpus")
@@ -154,9 +144,7 @@ def generate_trial(item, credential, arms=ARMS):
         "gold_ids": case["gold_ids"],
         "selected_ids": list(dict.fromkeys(p["source_path"] for p in evidence)),
         "cited_ids": list(
-            dict.fromkeys(
-                p["source_path"] for p in evidence if str(p["number"]) in cited
-            )
+            dict.fromkeys(p["source_path"] for p in evidence if str(p["number"]) in cited)
         ),
         "status": response["status"],
         "detail": raw["citation_status"],
@@ -234,9 +222,7 @@ def public_trial(row, verdict):
 def summarize(rows):
     valid = [row for row in rows if row["quality"] in {"pass", "fail"}]
     released = [row for row in rows if row["status"] == "answered"]
-    gold_cited = sum(
-        bool(set(row["gold_ids"]) & set(row["cited_ids"])) for row in released
-    )
+    gold_cited = sum(bool(set(row["gold_ids"]) & set(row["cited_ids"])) for row in released)
     return {
         "questions": len(rows),
         "released": len(released),
@@ -271,9 +257,7 @@ def main():
             parser.error(
                 "Use the simulated cohort and a separate checkpoint for a retrieval comparison"
             )
-        contender_report = json.loads(
-            args.retrieval_comparison.read_text(encoding="utf-8")
-        )
+        contender_report = json.loads(args.retrieval_comparison.read_text(encoding="utf-8"))
         challenger = contender_report["finalists"][2]
         from compare_wix_article_fusion import FOLLOW_UP
 
@@ -310,9 +294,7 @@ def main():
     ):
         raise ValueError("Retrieval comparison does not match the pinned Wix setup")
     judge_model = {
-        k: v
-        for k, v in local_judge_spec(JUDGE_MODEL, judge_url).items()
-        if k != "rubric"
+        k: v for k, v in local_judge_spec(JUDGE_MODEL, judge_url).items() if k != "rubric"
     }
     manifest = {
         "dataset_revision": entry["revision"],
@@ -346,18 +328,14 @@ def main():
     )
     if model_spec() != spec:
         raise ValueError("Retrieval model changed while preparing the evidence")
-    print(
-        f"Prepared fixed evidence for {len(cases)} {args.cohort} questions", flush=True
-    )
+    print(f"Prepared fixed evidence for {len(cases)} {args.cohort} questions", flush=True)
     ordered = list(arms)
     orders = [ordered[i:] + ordered[:i] for i in range(len(ordered))]
     items = []
     for index, case in enumerate(cases):
         for arm in orders[index % len(orders)]:
             trial_id = f"{case.row_id}/{arm}"
-            items.append(
-                (trial_id, (trial_id, case.row_id, arm, prepared[case.row_id]))
-            )
+            items.append((trial_id, (trial_id, case.row_id, arm, prepared[case.row_id])))
     answers = collect(
         args.run_dir / "answers.jsonl",
         items,
@@ -373,15 +351,10 @@ def main():
     if local_judge_spec(JUDGE_MODEL, judge_url)["digest"] != judge_model["digest"]:
         raise ValueError("Local judge changed during the run")
 
-    rows = [
-        public_trial(row, verdict)
-        for row, verdict in zip(answers, verdicts, strict=True)
-    ]
+    rows = [public_trial(row, verdict) for row, verdict in zip(answers, verdicts, strict=True)]
     report = {
         **manifest,
-        "results": {
-            arm: summarize([row for row in rows if row["arm"] == arm]) for arm in arms
-        },
+        "results": {arm: summarize([row for row in rows if row["arm"] == arm]) for arm in arms},
     }
     (args.run_dir / "per-question.jsonl").write_text(
         "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows),

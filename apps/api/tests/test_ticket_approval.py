@@ -12,13 +12,12 @@ import psycopg
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy import create_engine
-
 from nimbus_api import tickets
 from nimbus_api.agent import approval, tools
 from nimbus_api.config import database_url
 from nimbus_api.rate_limit import get_rate_store
 from nimbus_api.tickets import TicketOwner
+from sqlalchemy import create_engine
 
 
 def test_request_approval_is_read_only_and_json_safe():
@@ -40,8 +39,14 @@ def test_request_approval_is_read_only_and_json_safe():
         for spec in (*tools.TOOL_SPECS, *tools.TICKET_TOOL_SPECS, *approval.APPROVAL_TOOL_SPECS)
     }
     assert names == {
-        "search_kb", "read_article", "check_known_issues", "lookup_catalog",
-        "get_my_tickets", "query_my_tickets", "draft_ticket", "request_approval",
+        "search_kb",
+        "read_article",
+        "check_known_issues",
+        "lookup_catalog",
+        "get_my_tickets",
+        "query_my_tickets",
+        "draft_ticket",
+        "request_approval",
     }
 
 
@@ -51,7 +56,10 @@ def test_resume_rejects_guest_wrong_prefix_and_invalid_expiry():
     pending = {"tenant_id": "wix", "owner_id": str(owner.user_id), "thread_id": ctx.thread_id}
     assert _resume(replace(ctx, owner=None), pending)["reason"] == "sign in required"
     wrong = replace(ctx, thread_id=approval.new_thread_id("wix", uuid4()))
-    assert _resume(wrong, {**pending, "thread_id": wrong.thread_id})["reason"] == "owner or tenant mismatch"
+    assert (
+        _resume(wrong, {**pending, "thread_id": wrong.thread_id})["reason"]
+        == "owner or tenant mismatch"
+    )
     for expiry in (None, 123, "2020-01-01", "2000-01-01T00:00:00+00:00"):
         assert _resume(ctx, {**pending, "expires_at": expiry})["reason"] == "approval expired"
 
@@ -101,7 +109,9 @@ def _ticket_status(ctx, target):
 
 def _draft(ctx):
     fields = {"subject": "Approved", "description": "Approval fixture"}
-    return tickets.create_draft(ctx.store, ctx.owner, tickets.DraftInput(topic_id="other", fields=fields))
+    return tickets.create_draft(
+        ctx.store, ctx.owner, tickets.DraftInput(topic_id="other", fields=fields)
+    )
 
 
 @pytest.mark.integration
@@ -116,11 +126,17 @@ def test_submit_rejects_wrong_owner_tenant_revision_and_real_draft_edit():
             pending = _request(ctx, "submit_ticket", draft_id=target, revision=draft["revision"])
             assert _resume(ctx, pending, approved=False)["reason"] == "owner declined"
             assert _resume(ctx, pending, revision=str(uuid4()))["reason"] == "stale revision"
-            assert _resume(replace(ctx, owner=peer), pending)["reason"] == "owner or tenant mismatch"
-            other_tenant = replace(ctx, tenant_id="nimbus-cloud", owner=replace(ctx.owner, tenant_id="nimbus-cloud"))
+            assert (
+                _resume(replace(ctx, owner=peer), pending)["reason"] == "owner or tenant mismatch"
+            )
+            other_tenant = replace(
+                ctx, tenant_id="nimbus-cloud", owner=replace(ctx.owner, tenant_id="nimbus-cloud")
+            )
             assert _resume(other_tenant, pending)["reason"] == "owner or tenant mismatch"
             edited = tickets.edit_draft(
-                store, ctx.owner, target,
+                store,
+                ctx.owner,
+                target,
                 tickets.DraftEdit(
                     revision=UUID(draft["revision"]),
                     fields={"subject": "Changed", "description": "Approval fixture"},
@@ -168,14 +184,19 @@ def test_comments_deduplicate_exact_text_and_recheck_owner():
         assert _resume(ctx, first)["status"] == "approved"
         assert _resume(ctx, first)["status"] == "already_approved"
         assert _resume(ctx, second)["status"] == "approved"
-        db.execute("UPDATE tickets SET owner_user_id = %s WHERE id = %s", (peer.owner.user_id, target))
+        db.execute(
+            "UPDATE tickets SET owner_user_id = %s WHERE id = %s", (peer.owner.user_id, target)
+        )
         assert _resume(ctx, stale)["reason"] == "ticket not found"
         assert _comments(ctx, target) == [("Review",), ("Review ",)]
-        assert db.execute(
-            "SELECT attributes->>'owner_user_id' FROM events WHERE tenant_id = %s "
-            "AND event_type = 'ticket_comment' AND attributes->>'ticket_id' = %s ORDER BY id",
-            (ctx.tenant_id, str(target)),
-        ).fetchall() == [(str(ctx.owner.user_id),)] * 2
+        assert (
+            db.execute(
+                "SELECT attributes->>'owner_user_id' FROM events WHERE tenant_id = %s "
+                "AND event_type = 'ticket_comment' AND attributes->>'ticket_id' = %s ORDER BY id",
+                (ctx.tenant_id, str(target)),
+            ).fetchall()
+            == [(str(ctx.owner.user_id),)] * 2
+        )
         assert _results(ctx) == 2
 
 
@@ -185,10 +206,15 @@ def test_close_rechecks_open_status_and_ownership():
         ctx = _ctx(db, None, _seed_user(db))
         peer = _ctx(db, None, _seed_user(db))
         closed, reassigned, normal = (_seed_ticket(ctx) for _ in range(3))
-        pending = [_request(ctx, "close_my_ticket", ticket_id=target) for target in (closed, reassigned, normal)]
+        pending = [
+            _request(ctx, "close_my_ticket", ticket_id=target)
+            for target in (closed, reassigned, normal)
+        ]
         assert all(_ticket_status(ctx, target) == "open" for target in (closed, reassigned, normal))
         db.execute("UPDATE tickets SET status = 'closed' WHERE id = %s", (closed,))
-        db.execute("UPDATE tickets SET owner_user_id = %s WHERE id = %s", (peer.owner.user_id, reassigned))
+        db.execute(
+            "UPDATE tickets SET owner_user_id = %s WHERE id = %s", (peer.owner.user_id, reassigned)
+        )
         for invalid in pending[:2]:
             assert _resume(ctx, invalid)["status"] == "rejected"
         assert _results(ctx) == 0
@@ -238,14 +264,20 @@ def test_concurrent_approvals_write_one_ticket_and_result():
                     (ctx.tenant_id, str(ctx.owner.user_id), str(target)),
                 )
             scope = (ctx.tenant_id, ctx.owner.user_id)
-            db.execute("DELETE FROM ticket_approval_results WHERE tenant_id = %s AND owner_user_id = %s", scope)
+            db.execute(
+                "DELETE FROM ticket_approval_results WHERE tenant_id = %s AND owner_user_id = %s",
+                scope,
+            )
             db.execute("DELETE FROM tickets WHERE tenant_id = %s AND owner_user_id = %s", scope)
             db.execute("DELETE FROM users WHERE tenant_id = %s AND id = %s", scope)
 
 
 @pytest.mark.integration
 def test_approval_migration_downgrade_and_upgrade():
-    path = Path(__file__).resolve().parents[1] / "migrations/versions/0014_ticket_approval_idempotency.py"
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "migrations/versions/0014_ticket_approval_idempotency.py"
+    )
     migration = run_path(str(path))
     url = database_url().replace("postgresql://", "postgresql+psycopg://", 1)
     engine = create_engine(url)
@@ -257,7 +289,10 @@ def test_approval_migration_downgrade_and_upgrade():
             with Operations.context(MigrationContext.configure(db)):
                 migration["upgrade"]()
                 migration["downgrade"]()
-                assert db.exec_driver_sql("SELECT to_regclass('ticket_approval_results')").scalar() is None
+                assert (
+                    db.exec_driver_sql("SELECT to_regclass('ticket_approval_results')").scalar()
+                    is None
+                )
                 migration["upgrade"]()
                 columns = db.exec_driver_sql(
                     "SELECT column_name FROM information_schema.columns WHERE table_schema = %s "
@@ -265,9 +300,12 @@ def test_approval_migration_downgrade_and_upgrade():
                     (schema,),
                 ).scalars()
                 assert {"tenant_id", "owner_user_id"} <= set(columns)
-                assert db.exec_driver_sql(
-                    "SELECT to_regclass('ticket_approval_results_tenant_thread_idx')"
-                ).scalar() is not None
+                assert (
+                    db.exec_driver_sql(
+                        "SELECT to_regclass('ticket_approval_results_tenant_thread_idx')"
+                    ).scalar()
+                    is not None
+                )
             transaction.rollback()
     finally:
         engine.dispose()

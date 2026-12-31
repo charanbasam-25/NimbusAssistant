@@ -86,9 +86,7 @@ def main():
     args.output_dir.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(2)
     torch.set_num_interop_threads(1)
-    model = SentenceTransformer(
-        MODEL, revision=REVISION, device="cpu", local_files_only=True
-    )
+    model = SentenceTransformer(MODEL, revision=REVISION, device="cpu", local_files_only=True)
     spec = model_spec()
     _, _, _, entry, synthetic = load_cases(ROOT, "synthetic")
     _, _, _, verification_entry, simulated = load_cases(ROOT, "simulated")
@@ -130,9 +128,7 @@ def main():
         raise ValueError("Encoder pilot pool does not match the Wix snapshot")
     lengths = [
         len(ids)
-        for ids in model.tokenizer(list(texts), truncation=False, verbose=False)[
-            "input_ids"
-        ]
+        for ids in model.tokenizer(list(texts), truncation=False, verbose=False)["input_ids"]
     ]
     started = perf_counter()
     if args.full_corpus:
@@ -146,12 +142,7 @@ def main():
         )
     index_ms = (perf_counter() - started) * 1000
     baseline = normalize(
-        np.stack(
-            [
-                np.fromstring(value[1:-1], sep=",", dtype=np.float32)
-                for value in m3_vectors
-            ]
-        )
+        np.stack([np.fromstring(value[1:-1], sep=",", dtype=np.float32) for value in m3_vectors])
     )
     if not np.isfinite(alternate).all():
         raise ValueError("Alternate encoder vectors are nonfinite")
@@ -206,11 +197,7 @@ def main():
     for cohort in cohorts:
         print(cohort, flush=True)
         for name in ("bge-m3", "bge-small"):
-            group = [
-                row
-                for row in rows
-                if row["cohort"] == cohort and row["encoder"] == name
-            ]
+            group = [row for row in rows if row["cohort"] == cohort and row["encoder"] == name]
             samples = [row["embedding_ms"] for row in group]
             print(
                 name,

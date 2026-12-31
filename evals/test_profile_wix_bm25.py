@@ -107,12 +107,8 @@ def test_snapshot_excludes_other_tenants_and_restricted_chunks_from_scores(db):
     assert_parity(snapshot(db, "orchard"), live(db, "orchard"))
 
 
-@pytest.mark.parametrize(
-    "mutation", ["delete", "flag", "internal", "regional", "move_tenant"]
-)
-def test_access_revocation_hides_old_match_but_requires_rebuild_for_scores(
-    db, mutation
-):
+@pytest.mark.parametrize("mutation", ["delete", "flag", "internal", "regional", "move_tenant"])
+def test_access_revocation_hides_old_match_but_requires_rebuild_for_scores(db, mutation):
     removed = add_document(db, "removed", "orchard orchard")
     add_document(db, "remaining", "orchard")
     add_document(db, "control", "harvest")
@@ -123,19 +119,13 @@ def test_access_revocation_hides_old_match_but_requires_rebuild_for_scores(
         db.execute("DELETE FROM chunks WHERE document_id = %s", (removed,))
         db.execute("DELETE FROM documents WHERE id = %s", (removed,))
     elif mutation == "flag":
-        db.execute(
-            "UPDATE chunks SET flagged = true WHERE document_id = %s", (removed,)
-        )
+        db.execute("UPDATE chunks SET flagged = true WHERE document_id = %s", (removed,))
     elif mutation == "internal":
-        db.execute(
-            "UPDATE documents SET audience = 'internal' WHERE id = %s", (removed,)
-        )
+        db.execute("UPDATE documents SET audience = 'internal' WHERE id = %s", (removed,))
     elif mutation == "regional":
         db.execute("UPDATE documents SET region = 'R2' WHERE id = %s", (removed,))
     else:
-        db.execute(
-            "UPDATE documents SET tenant_id = 'nimbus-cloud' WHERE id = %s", (removed,)
-        )
+        db.execute("UPDATE documents SET tenant_id = 'nimbus-cloud' WHERE id = %s", (removed,))
         db.execute(
             "UPDATE chunks SET tenant_id = 'nimbus-cloud' WHERE document_id = %s",
             (removed,),

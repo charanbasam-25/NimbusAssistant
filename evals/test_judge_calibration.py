@@ -28,9 +28,7 @@ RUN = "a" * 32
 def test_capstone_public_packet_matches_published_owner_labels():
     root = Path(__file__).resolve().parent
     packet = root / "datasets/capstone-judge"
-    development = load_cases(
-        packet / "development-owner-labels.jsonl", packet / "inputs"
-    )
+    development = load_cases(packet / "development-owner-labels.jsonl", packet / "inputs")
     heldout = load_cases(packet / "heldout-owner-labels.jsonl", packet / "inputs")
     assert len(development) == 62
     assert len(heldout) == 28
@@ -62,10 +60,7 @@ def test_render_labeled_capstone_packet_without_a_model(monkeypatch, tmp_path):
     )
     judge_cli()
     assert (
-        sum(
-            line.startswith("## ")
-            for line in output.read_text(encoding="utf-8").splitlines()
-        )
+        sum(line.startswith("## ") for line in output.read_text(encoding="utf-8").splitlines())
         == 28
     )
 
@@ -124,9 +119,7 @@ def test_load_labels_keeps_provenance_out_of_prompt_and_groups_variants(tmp_path
         load_cases(path, tmp_path)
 
 
-@pytest.mark.parametrize(
-    "reply", ['{"label":"unknown","reason":"x"}', '{"label":"pass"}', "[]"]
-)
+@pytest.mark.parametrize("reply", ['{"label":"unknown","reason":"x"}', '{"label":"pass"}', "[]"])
 def test_invalid_judge_response_is_rejected(reply):
     with pytest.raises(ValueError, match="Invalid judge claim audit"):
         judge(FakeLLM(reply), {"answer": "Claim [1]", "passages": [{"number": 1}]})
@@ -136,9 +129,7 @@ def test_judge_requires_numbered_citations_and_only_sees_cited_passages():
     class Judge:
         def chat(self, messages):
             assert json.loads(messages[-1]["content"])["passages"] == [{"number": 1}]
-            return (
-                '{"claims":[{"claim":"Claim","status":"supported","reason":"Cited"}]}'
-            )
+            return '{"claims":[{"claim":"Claim","status":"supported","reason":"Cited"}]}'
 
     passages = [{"number": 1}, {"number": 2}]
     assert judge(Judge(), {"answer": "Claim [1]", "passages": passages})[0] == "pass"
@@ -247,9 +238,7 @@ def test_quoted_meaning_owner_packet_is_unlabeled_and_disjoint():
     old = datasets / "capstone-judge"
     unedited = datasets / "capstone-judge-natural"
     prior_cases = [
-        *load_cases(
-            development / "assistant-labels.jsonl", development / "inputs", pilot=True
-        ),
+        *load_cases(development / "assistant-labels.jsonl", development / "inputs", pilot=True),
         *load_cases(old / "development-owner-labels.jsonl", old / "inputs"),
         *load_cases(old / "heldout-owner-labels.jsonl", old / "inputs"),
         *load_cases(unedited / "owner-labels.jsonl", unedited / "inputs"),
@@ -262,9 +251,7 @@ def test_quoted_meaning_owner_packet_is_unlabeled_and_disjoint():
     fresh_split(prior_cases, packet)
     rendered = StringIO()
     render_review_packet(packet, rendered)
-    assert rendered.getvalue() == (heldout / "OWNER_REVIEW.md").read_text(
-        encoding="utf-8"
-    )
+    assert rendered.getvalue() == (heldout / "OWNER_REVIEW.md").read_text(encoding="utf-8")
 
 
 def test_quoted_meaning_rejects_glossary_definition_alone_for_a_specific_name():
@@ -289,10 +276,7 @@ def test_quoted_meaning_rejects_glossary_definition_alone_for_a_specific_name():
         [{**glossary, "heading": "Pine archive"}],
     ):
         assert (
-            judge(llm, {**payload, "passages": sources}, rubric=QUOTED_MEANING_RUBRIC)[
-                0
-            ]
-            == "pass"
+            judge(llm, {**payload, "passages": sources}, rubric=QUOTED_MEANING_RUBRIC)[0] == "pass"
         )
     assert (
         judge(
@@ -359,9 +343,7 @@ def test_gate_requires_owner_review_and_both_rates():
             assert "reference" not in messages[-1]["content"]
             label = json.loads(messages[-1]["content"])["answer"].split()[0]
             status = "supported" if label == "pass" else "unsupported"
-            return json.dumps(
-                {"claims": [{"claim": label, "status": status, "reason": "Fixture"}]}
-            )
+            return json.dumps({"claims": [{"claim": label, "status": status, "reason": "Fixture"}]})
 
     cases = [
         {
@@ -379,9 +361,7 @@ def test_gate_requires_owner_review_and_both_rates():
     assert good["bias_corrected_pass_rate"] == pytest.approx(0.7)
     assert not evaluate(Judge(), cases[:20])["gate_passed"]
     assert not evaluate(Judge(), cases, pilot=True)["gate_passed"]
-    bad = [
-        {**case, "payload": {**case["payload"], "answer": "pass [1]"}} for case in cases
-    ]
+    bad = [{**case, "payload": {**case["payload"], "answer": "pass [1]"}} for case in cases]
     report = evaluate(Judge(), bad, observed_pass_rate=0.7)
     assert not report["gate_passed"]
     assert "bias_corrected_pass_rate" not in report

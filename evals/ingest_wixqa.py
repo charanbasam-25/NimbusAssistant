@@ -48,26 +48,18 @@ def map_article(row: dict) -> Article:
     if article_type not in ARTICLE_TYPES:
         raise ValueError(f"Unexpected Wix article type: {article_type}")
     address = urlsplit(url)
-    if (
-        address.scheme != "https"
-        or address.netloc != "support.wix.com"
-        or not address.path
-    ):
+    if address.scheme != "https" or address.netloc != "support.wix.com" or not address.path:
         raise ValueError("Wix article has an unexpected source URL")
     title = title.strip()
     contents = contents.strip()
     headline, newline, body = contents.partition("\n")
     if newline and headline.strip() == title and body.strip():
         contents = body.strip()
-    return Article(
-        article_id, url, mask_pii(title).text, mask_pii(contents).text, article_type
-    )
+    return Article(article_id, url, mask_pii(title).text, mask_pii(contents).text, article_type)
 
 
 def pinned_articles(root=REPOSITORY_ROOT):
-    manifest = json.loads(
-        (root / "docs/corpus-manifest-v2.json").read_text(encoding="utf-8")
-    )
+    manifest = json.loads((root / "docs/corpus-manifest-v2.json").read_text(encoding="utf-8"))
     entry = manifest["datasets"][DATASET]
     revision = entry["revision"]
     expected = entry["files"][KB_PATH]
@@ -75,12 +67,10 @@ def pinned_articles(root=REPOSITORY_ROOT):
     if hashlib.sha256(raw).hexdigest() != expected["sha256"]:
         raise ValueError("Wix KB file does not match the pinned checksum")
     articles = [map_article(json.loads(line)) for line in raw.splitlines()]
-    if len(articles) != expected["rows"] or len(
-        {article.id for article in articles}
-    ) != len(articles):
-        raise ValueError(
-            "Wix KB row count or article IDs do not match the expected snapshot"
-        )
+    if len(articles) != expected["rows"] or len({article.id for article in articles}) != len(
+        articles
+    ):
+        raise ValueError("Wix KB row count or article IDs do not match the expected snapshot")
     return revision, articles
 
 
@@ -135,9 +125,7 @@ def write_article(db, revision, article, chunks, *, parser_version="wixqa-publis
     rows = []
     for ordinal, chunk in enumerate(chunks):
         heading, text = chunk["heading"], chunk["content"]
-        context = " / ".join(
-            dict.fromkeys(part for part in (article.title, heading) if part)
-        )
+        context = " / ".join(dict.fromkeys(part for part in (article.title, heading) if part))
         model_input = f"{context}: {text}"
         rows.append(
             (

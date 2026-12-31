@@ -82,14 +82,18 @@ class TicketRuleTopics(ConfigModel):
 class HomeTopic(ConfigModel):
     label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
     starter: Suggestion
-    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = None
+    description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=60)] | None = (
+        None
+    )
 
 
 class TenantConfig(ConfigModel):
     product_name: str
     suggestions: tuple[Suggestion, ...] | None = Field(default=None, max_length=3, strict=False)
     home_topics: tuple[HomeTopic, ...] | None = Field(default=None, max_length=8, strict=False)
-    attribution: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = None
+    attribution: Annotated[str, StringConstraints(strip_whitespace=True, max_length=160)] | None = (
+        None
+    )
     answer_flow: Literal["direct", "cascade", "agentic"] = "direct"
     retrieval: RetrievalSettings
     prompts: PromptSettings
@@ -137,7 +141,8 @@ def load_tenant_config(tenant_id: str, root: Path = REPOSITORY_ROOT) -> TenantCo
         settings = TenantConfig.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
         catalog_path = (
             ticket_catalog_path(settings.ticket_catalog, root)
-            if settings.ticket_catalog is not None else None
+            if settings.ticket_catalog is not None
+            else None
         )
         if settings.ticket_rule_topics is not None:
             if catalog_path is None:
