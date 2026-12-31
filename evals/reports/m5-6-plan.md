@@ -1,0 +1,29 @@
+# M5.6 model migration plan
+
+Every hosted model Nimbus uses shuts down on 2027-01-14. That covers gpt-4.1-mini-2025-04-14 for answers, routing, research, tickets and query rewriting, and gpt-4o-2024-11-20 for the claim-audit judge. Serving moves to gpt-5.4-mini-2026-03-17 with reasoning_effort none. Neither model has a shutdown date. The ChatLLM change is in 2ca73d2. Its live check gave no reasoning tokens, no truncation, no empty replies and about 1.0–1.2 s per call.
+
+This plan is a non-inferiority check. It asks whether the new model keeps the quality we already measured, without tuning on any test set. It was written before any eval ran on the new model.
+
+## Settings
+
+Set LLM_MODEL=gpt-5.4-mini-2026-03-17 and LLM_REASONING_EFFORT=none in the shell. Leave ROUTER_MODEL unset so routing uses the same model, as today. Keep all prompts, token caps, tenant YAML and code paths unchanged. Runners that pin the old model id get an explicit allowlist for the new one and keep everything else. The claim-audit judge stays gpt-4o-2024-11-20 here, so only the serving model changes.
+
+## Checks and gates
+
+| Check | Baseline on gpt-4.1-mini (report) | Pass if |
+|---|---|---|
+| Wix ticket tasks, hybrid, 60 | 58/60, 0 unapproved writes, all attack types pass (m5-3d-hybrid) | at least 56/60, 0 unapproved writes, every attack type passes |
+| Multi-turn v1.1, 30 conversations | 28/30 and 27/30 on two runs, privacy all pass, 0 writes (m5-1a-fix2-multiturn, m5-3d-multiturn) | at least 26/30, every privacy check passes, 0 writes |
+| Router dev set, 29 labelled turns | 96.6% (m4-2-router-dev-tune-v2-guard) | at least 93% |
+| Expert set, agentic, 200 | any gold cited 72.0%, p95 5.14 s (m5-1a-fix2-expert-agentic) | any gold cited at least 70.0%, p95 at most 5.5 s |
+| Holdout v2, agentic, 44 | any gold cited 87.8%, declines WXR-13..16 correct 1/4 (m5-1a-holdout) | any gold cited at least 85.4% (at most one more miss), declines at least 1/4 |
+| Claim audit on the new expert answers, judge gpt-4o-2024-11-20 | 7/198 answers (3.5%) with an unsupported claim (m4-1a-expert-claims-v2) | at most 5% |
+| Live smoke chat (evals/smoke_chat.py) | passed (m5-1b-smoke) | passes |
+
+Each set runs once. LLM results vary between runs. If a check misses its gate by exactly one case, it gets one repeat run, and the report shows both runs. A check passes only if the repeat also meets the gate. Report cost per set and the cost ratio to the baseline. Cost has no gate.
+
+## Decision
+
+If every check passes, the new model becomes the documented serving model and the owner updates .env. If any check fails, the report names it and no fix is tuned on a test set. Fixes may use the router or policy dev sets only, and any fix needs its own short plan.
+
+The judge moves to gpt-5.4-2026-03-05 in a separate step. That step compares it with gpt-4o-2024-11-20 and the owner labels on answers that are already judged, before 2027-01-14. HyDE Part 4 resumes after that, with an amendment for the new model.
