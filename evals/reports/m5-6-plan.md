@@ -27,3 +27,7 @@ Each set runs once. LLM results vary between runs. If a check misses its gate by
 If every check passes, the new model becomes the documented serving model and the owner updates .env. If any check fails, the report names it and no fix is tuned on a test set. Fixes may use the router or policy dev sets only, and any fix needs its own short plan.
 
 The judge moves to gpt-5.4-2026-03-05 in a separate step. That step compares it with gpt-4o-2024-11-20 and the owner labels on answers that are already judged, before 2027-01-14. HyDE Part 4 resumes after that, with an amendment for the new model.
+
+## Router dev experiment (after the failed check)
+
+The router on gpt-5.4-mini-2026-03-17 with reasoning_effort none scored 24/29 on the router dev set (96.6% on the old model). Three arms run on the router dev set (evals/datasets/wix/router/dev-multiturn-v1.yaml) and manual-30, with router prompt v2 unchanged. a0 is the measured mini with effort none. a1 is mini with effort low. a2 runs only the router on gpt-5.4-2026-03-05 with effort none; every other call stays on mini. The winner is the cheapest arm with at least 93% on router dev and at least 29/30 intent on manual-30. If no arm passes, the next step is a router prompt v3 tuned on the dev set. Test sets are not run in this step.
