@@ -1,4 +1,4 @@
-# Nimbus v2 shortcuts. Commands match NIMBUS_BUILD_HANDOFF.txt (v1).
+# Nimbus v2 shortcuts. Setup steps are in README.md (Run locally).
 API := uv run --locked --project apps/api
 API_PORT ?= 8001
 

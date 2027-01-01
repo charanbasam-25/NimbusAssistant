@@ -60,7 +60,7 @@ Resolved
 - [x] V2 M1.3. Added the [data card and provenance tiers](data-card-v2.md) and verified the schema on three fixtures per set.
 - [x] V2 M1.2. Fetched and verified WixQA and TechQA-RAG-Eval.
   [Pinned corpus manifest](corpus-manifest-v2.json)
-- [x] V2 M1.1. Verified the isolated [Mac setup](../NIMBUS_BUILD_HANDOFF.txt),
+- [x] V2 M1.1. Verified the isolated [Mac setup](../README.md#run-locally),
   migrations, tests, local models, and the published capstone tag.
 - [x] V2 M1.0. Recorded orchestration, corpus and tenancy, and the Mac
   model budget in ADRs 005–007.

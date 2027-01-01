@@ -57,4 +57,4 @@ The original assisted benchmark found routing errors and generic app names suppr
 
 ## Reproduce
 
-Use the [fresh checkout handoff](../NIMBUS_BUILD_HANDOFF.txt) to configure local credentials, start the services, migrate and ingest the pinned corpus. Follow the [demo steps](DEMO.md) for the browser flow and the [evaluation commands](../evals/README.md) for the serving and access suites.
+Use the [local setup guide](../README.md#run-locally) to configure local credentials, start the services, migrate and ingest the pinned corpus. Follow the [demo steps](DEMO.md) for the browser flow and the [evaluation commands](../evals/README.md) for the serving and access suites.

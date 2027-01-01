@@ -1153,7 +1153,7 @@ review in the report. No labels were changed.
   index. BGE-M3 generated a 1,024-dimensional vector and both local chat models
   returned completions. Set Qwen2.5 7B as the local v2 development model.
 - Published the `v1-capstone` tag at `fa6d896` and verified the GitHub main
-  reference still points there. [V2 setup](../NIMBUS_BUILD_HANDOFF.txt)
+  reference still points there. [V2 setup](../README.md#run-locally)
   Local model digests for this setup:
   - `qwen2.5:7b` · `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`
   - `bge-m3:567m` · `7907646426070047a77226ac3e684fbbe8410524f7b4a74d02837e43f2146bab`

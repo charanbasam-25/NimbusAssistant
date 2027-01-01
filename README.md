@@ -313,6 +313,7 @@ make setup                    # install locked dependencies
 make up                       # start PostgreSQL and Redis
 make migrate
 make keys                     # local signing keys for signed-in users
+SEED_PASSWORD="local-demo-password" uv run --project apps/api python scripts/seed_users.py  # demo accounts, e.g. wix-user@wix.test (password from SEED_PASSWORD)
 uv run --project apps/api python evals/ingest_wixqa.py --help   # import the WixQA help centre
 make api                      # then open http://127.0.0.1:8001/
 ```

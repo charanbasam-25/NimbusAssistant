@@ -83,6 +83,6 @@ Next, review the disagreements with the owner before the January 14 judge retire
   reached 0009_trace_review, and 249 unit tests and 7 integration tests passed.
   BGE-M3, Llama 3.2, and Qwen2.5 passed local smoke checks. The chat route
   returned HTTP 200. Readiness reported the empty embedding index.
-  [Setup commands](../NIMBUS_BUILD_HANDOFF.txt)
+  [Setup commands](../README.md#run-locally)
 - M1.0 complete. ADRs 005–007 are linked from the
   plan and each fits the kit's 60-line limit.

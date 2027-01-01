@@ -105,7 +105,7 @@ M4: hybrid mode (rules and known issues in code + one model call) scored 56/60 a
 
 ## Run locally
 
-Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. For the Wix guest demo, set `NIMBUS_GUEST_TENANT=wix` in `.env`. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](../NIMBUS_BUILD_HANDOFF.txt)
+Use Python 3.12, uv, Docker Compose, and Ollama. Configure local credentials, migrate PostgreSQL, ingest the pinned corpus, and start the API. For the Wix guest demo, set `NIMBUS_GUEST_TENANT=wix` in `.env`. Open **`http://127.0.0.1:8000/chat`**. [Setup commands](../README.md#run-locally)
 
 For local tracing, run `make up-tracing` and start the API with
 `PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006 make api API_PORT=8000`.
