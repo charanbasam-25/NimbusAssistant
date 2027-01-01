@@ -308,7 +308,7 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 Requirements: Python 3.12, uv, Docker and an OpenAI API key.
 
 ```bash
-cp .env.example .env          # add OPENAI_API_KEY (guests use the Wix tenant by default)
+cp .env.example .env          # replace POSTGRES_PASSWORD and GRAFANA_ADMIN_PASSWORD in .env, then add OPENAI_API_KEY
 make setup                    # install locked dependencies
 make up                       # start PostgreSQL and Redis
 make migrate
