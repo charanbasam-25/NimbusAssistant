@@ -25,6 +25,10 @@ Every number in this README comes from a pre-registered evaluation on a locked t
 
 ## High-level design
 
+![Nimbus complete flow: user, FastAPI + LangGraph agent, data and models, offline ingestion and the quality loop](docs/images/nimbus-hld.png)
+
+*One-page view of the whole system. The sections below zoom into each part.*
+
 ### 1. System components
 
 ```mermaid
