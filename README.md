@@ -282,6 +282,7 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 | Heading-aware chunking | −3.67 / −1.00 | p95 150 → 430 ms | Rejected |
 | BGE reranker, top 10 | +2.67 / +0.50 | p95 1.16 s | Rejected: gain too small |
 | HyDE query rewriting | +8.17 / +4.50 (expert +9.42) | p95 2.9–3.6 s, limit 2.0 s | Rejected on latency; retest planned on faster models |
+
 ### How the system improved over the milestones
 
 | Milestone | Change | Measured effect |
