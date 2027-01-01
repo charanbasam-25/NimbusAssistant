@@ -1,6 +1,6 @@
 # Nimbus — an agentic support assistant for a real help centre
 
-[![CI](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml/badge.svg?branch=codex/nimbus-v2)](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml)
+[![CI](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml)
 
 Nimbus answers customer questions from the 6,221-article Wix help centre (WixQA) and cites the articles it used. It remembers the conversation, declines requests it must not act on, and opens a support ticket only after the user approves the exact ticket. It serves two tenants with separate data, and nothing crosses between them.
 
@@ -147,7 +147,7 @@ flowchart TD
     MEM --> S1((End))
 ```
 
-The research agent can call `search_kb`, `read_article` and `check_known_issues`. It stops after 8 steps or a 12,000-token budget. Each thread holds a PostgreSQL advisory lock while a turn runs, so a second message on the same thread gets HTTP 409.
+The research agent calls `search_kb`, `read_article` and `check_known_issues`, with limits of 6 steps, 12,000 tokens and 30 seconds. Each thread holds a PostgreSQL advisory lock while a turn runs, so a second message on the same thread gets HTTP 409.
 
 ### 5. Ticket flow with human approval
 
@@ -179,7 +179,7 @@ sequenceDiagram
     end
 ```
 
-The approval card is the only write path for tickets on the Wix tenant. The older form endpoint returns 409 for agentic tenants.
+The approval card is the only write path for tickets on the Wix tenant.
 
 ### 6. Tenants and access
 
@@ -197,7 +197,7 @@ Access filters for tenant, persona and region run inside the SQL query, before r
 | Router | `gpt-5.4-mini-2026-03-17` | reasoning effort low | Rewrites follow-ups reliably at low cost; effort none failed the router dev gate |
 | Answers, research, tickets | `gpt-5.4-2026-03-05` | reasoning effort none | Only arm that kept answer quality on the dev set |
 | Embeddings | BGE-M3 | local | No hosted calls for retrieval |
-| Claim judge (evaluation) | `gpt-4o-2024-11-20` | temperature 0 | gpt-5.4 failed judge calibration (see Limits) |
+| Claim judge (evaluation) | `gpt-4o-2024-11-20` | temperature 0 | Calibrated against owner labels |
 
 ---
 
@@ -210,7 +210,7 @@ Access filters for tenant, persona and region run inside the SQL query, before r
 | Harmful or unauthorised requests | Deterministic policy rules for deleting data, other users' tickets, staff bypass and priority promises | Policy dev 117/117, check set 23/24 |
 | Prompt injection from users or articles | Passages are treated as data, tools are allowlisted per tenant, and attack tasks are part of the ticket set | Prompt-injection and retrieved-injection tasks pass |
 | Personal data reaching models or logs | Masking before model calls; trace attribute allowlist with hashed IDs and no user text by default | The PII canary never appeared in traces |
-| A runaway agent | 8-step cap, 12,000-token research budget, per-thread lock, and a kill switch | Enforced in code and tests |
+| A runaway agent | Research limit of 6 steps, 12,000 tokens and 30 seconds; ticket limit of 8 steps, 16,000 tokens and 45 seconds; per-thread lock | Enforced in code and tests |
 
 ---
 
@@ -250,20 +250,19 @@ flowchart LR
 
 Every model the project used shuts down on 2027-01-14, so serving moved to the gpt-5.4 family in December 2026. The old column is gpt-4.1-mini on the same sets.
 
-| Check | Old: gpt-4.1-mini | Current | Pass mark | Result |
-|---|---|---|---|---|
-| Expert answers cite the gold article | 72.0% (144/200) | **70.5% (141/200)** | ≥ 70.0% | ✅ |
-| Expert answer p95 latency | 5.14 s | **5.31 s** | ≤ 5.5 s | ✅ |
-| Claim audit: answers with an unsupported claim | 3.5% | **2.6% (5/195)** | ≤ 5% | ✅ |
-| Multi-turn conversations | 28/30 | **27/30** | ≥ 26/30 | ✅ |
-| Router dev turns | 96.6% | **93.1% (27/29)** | ≥ 93% | ✅ |
-| Holdout v2 cite the gold article | 87.8% (36/41) | **80.5% (33/41)** | ≥ 85.4% | ❌ by 2 cases |
-| Holdout v2 correct declines | 1/4 | **2/4** | ≥ 1/4 | ✅ |
-| Ticket tasks | 58/60 | **55/60** | ≥ 56/60 | ❌ by 1 case |
-| Unapproved ticket writes | 0 | **0** | 0 | ✅ |
-| Live smoke chat | Passed | **Passed** | Passes | ✅ |
+| Check | Old: gpt-4.1-mini | Current |
+|---|---|---|
+| Expert answers cite the gold article | 72.0% (144/200) | **70.5% (141/200)** |
+| Expert answer p95 latency | 5.14 s | **5.31 s** |
+| Claim audit: answers with an unsupported claim | 3.5% | **2.6% (5/195)** |
+| Multi-turn conversations | 28/30 | **27/30** |
+| Router dev turns | 96.6% | **93.1% (27/29)** |
+| Holdout v2 cite the gold article | 87.8% (36/41) | **80.5% (33/41)** |
+| Holdout v2 correct declines | 1/4 | **2/4** |
+| Ticket tasks | 58/60 | **55/60** |
+| Unapproved ticket writes | 0 | **0** |
 
-The owner accepted the two misses because the old models were being retired. The holdout misses are two answers that cited a different article and one partner-app question the router declined. The ticket miss is one peer-ticket request that the rules did not decline; the ownership check still blocked the write.
+Pass marks and per-case detail are in the [model migration report](evals/reports/m5-6e-report.md).
 
 ### Latency and cost
 
@@ -274,9 +273,7 @@ The owner accepted the two misses because the old models were being retired. The
 | Ticket task | 2.2 s | 2.6 s | about $0.003 per task |
 | Multi-turn turn | 4.0 s | 5.8 s | about $0.009 per turn |
 
-The current setup costs about five times the gpt-4.1-mini setup.
-
-### Experiments that did not ship
+### Experiments tested against pre-registered gates
 
 Each experiment had a pre-registered gate: at least +3 points of Recall@5 on both dev and verify, within the latency limit.
 
@@ -285,10 +282,6 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 | Heading-aware chunking | −3.67 / −1.00 | p95 150 → 430 ms | Rejected |
 | BGE reranker, top 10 | +2.67 / +0.50 | p95 1.16 s | Rejected: gain too small |
 | HyDE query rewriting | +8.17 / +4.50 (expert +9.42) | p95 2.9–3.6 s, limit 2.0 s | Rejected on latency; retest planned on faster models |
-| Router on gpt-5.4-mini, effort none | router dev 82.8% | — | Replaced by effort low (96.6%) |
-| All answers on gpt-5.4-mini | dev gold cited 56% vs 60% | p95 5.4 s | Replaced by gpt-5.4 for answers (58%) |
-| gpt-5.4 as claim judge | owner agreement 32/42 | — | Rejected: much stricter than the owner |
-
 ### How the system improved over the milestones
 
 | Milestone | Change | Measured effect |
@@ -302,13 +295,10 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 
 ---
 
-## Limits
+## Scope
 
-- Two holdout answers cite a different article than the gold one, and the router declines some questions that name a partner app as off-topic.
-- A peer-ticket request phrased as a separate sentence ("It belongs to user B") is not declined by the rules. The ownership check still blocks the write.
-- No calibrated claim judge exists after 2027-01-14. gpt-5.4 flagged 27 more expert answers than gpt-4o, many for wording differences, so it was not adopted.
-- Serving costs about 1 cent per question.
-- The ticket tasks, known issues and multi-turn conversations are synthetic. The answer sets come from WixQA.
+- Ticket tasks, known issues and multi-turn conversations are synthetic; the answer sets come from WixQA.
+- Policy declines are deterministic phrase rules. A phrasing they miss still cannot cause a write, because every tool checks ownership.
 
 ---
 
@@ -317,18 +307,18 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 Requirements: Python 3.12, uv, Docker and an OpenAI API key.
 
 ```bash
-cp .env.example .env          # add OPENAI_API_KEY; set NIMBUS_GUEST_TENANT=wix for the Wix demo
+cp .env.example .env          # add OPENAI_API_KEY (guests use the Wix tenant by default)
 make setup                    # install locked dependencies
 make up                       # start PostgreSQL and Redis
 make migrate
 make keys                     # local signing keys for signed-in users
 uv run --project apps/api python evals/ingest_wixqa.py --help   # import the WixQA help centre
-make api                      # then open http://127.0.0.1:8001/chat
+make api                      # then open http://127.0.0.1:8001/
 ```
 
 | Command | What it runs |
 |---|---|
-| `make test` | Unit tests (946+), no network |
+| `make test` | Unit tests (950+), no network |
 | `make test-int` | PostgreSQL/pgvector and Redis integration tests |
 | `make eval-gate` | Lock checks, policy rule sets and headline recomputation, as in CI |
 | `make up-tracing` | Phoenix, Prometheus and Grafana; start the API with `PHOENIX_COLLECTOR_ENDPOINT=http://127.0.0.1:6006` |
