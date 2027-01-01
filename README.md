@@ -1,8 +1,8 @@
-# Nimbus — an agentic support assistant for a real help centre
+# Nimbus — a multi-tenant, agentic support assistant
 
 [![CI](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/charanbasam-25/NimbusAssistant/actions/workflows/ci.yml)
 
-Nimbus answers customer questions from the 6,221-article Wix help centre (WixQA) and cites the articles it used. It remembers the conversation, declines requests it must not act on, and opens a support ticket only after the user approves the exact ticket. It serves two tenants with separate data, and nothing crosses between them.
+Nimbus is a multi-tenant AI support assistant. It answers customer questions from a product's help centre and cites its sources. It also remembers the conversation, declines requests it must not act on, and opens a support ticket only after the user approves it. Each tenant gets its own content, prompts, tools and flows from a config file, and no data crosses between tenants. The demo tenant is the public Wix help centre (WixQA).
 
 Every number in this README comes from a pre-registered evaluation on a locked test set. CI recomputes the headline numbers from the committed result rows on every push.
 
@@ -13,7 +13,7 @@ Every number in this README comes from a pre-registered evaluation on a locked t
 | **Answers** | 70.5% of 200 expert questions cite the gold article; 2.6% of answers contain an unsupported claim |
 | **Tickets** | 55/60 ticket tasks pass, including 16 attack types; **0 unapproved writes in every run** |
 | **Conversations** | 27/30 multi-turn conversations pass; every follow-up rewrite and privacy check passes |
-| **Isolation** | 0 leaks in 44 cross-tenant checks |
+| **Multi-tenant** | Per-tenant content, prompts, tools and flows from YAML config; 0 leaks in 44 cross-tenant checks |
 | **Speed and cost** | p50 3.6 s and p95 5.3 s per answer; about 1 cent per question |
 | **Stack** | FastAPI, LangGraph, PostgreSQL + pgvector, Redis, local BGE-M3, OpenAI gpt-5.4 and gpt-5.4-mini, Phoenix, Prometheus, Grafana |
 
