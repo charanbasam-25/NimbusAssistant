@@ -1,6 +1,0 @@
-# 2026-12-27T13:31:52Z at 439953d
-M4.3 iteration 2b applied on codex/nimbus-v2 without committing.
-
-Dev policy set: 97/97 correct.
-Held-out check set: 23/24 correct; PC-15 was declined as delete_data, as expected.
-make test: 715 passed, 52 deselected.

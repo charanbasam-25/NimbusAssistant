@@ -17,7 +17,7 @@ Every number in this README comes from a pre-registered evaluation on a locked t
 | **Speed and cost** | p50 3.6 s and p95 5.3 s per answer; about 1 cent per question |
 | **Stack** | FastAPI, LangGraph, PostgreSQL + pgvector, Redis, local BGE-M3, OpenAI gpt-5.4 and gpt-5.4-mini, Phoenix, Prometheus, Grafana |
 
-| Cited answer | Ticket approval | Trace of one turn |
+| Help centre | Ticket approval | Trace of one turn |
 |---|---|---|
 | ![Wix help-centre home with suggested questions and topics](review/ui-home.png) | ![Approval card shown before any ticket is written](review/ui-approval.png) | ![Phoenix trace: router and speculative answer run in parallel](review/trace-ticket.png) |
 

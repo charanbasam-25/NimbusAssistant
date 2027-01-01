@@ -1,7 +1,0 @@
-# 2026-12-27T15:31:15Z at 0540c96
-    message = self._complete(messages, max_tokens=max_tokens)
-              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-  File "/Users/charankumar/.codex/worktrees/nimbus-v2/Nimbus/apps/api/src/nimbus_api/llm.py", line 166, in _complete
-    raise ChatServiceError(f"Chat service returned HTTP {error.code}") from error
-nimbus_api.llm.ChatServiceError: Chat service returned HTTP 429
-key set: True
