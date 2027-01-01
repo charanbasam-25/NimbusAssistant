@@ -310,8 +310,6 @@ Each experiment had a pre-registered gate: at least +3 points of Recall@5 on bot
 - Serving costs about 1 cent per question.
 - The ticket tasks, known issues and multi-turn conversations are synthetic. The answer sets come from WixQA.
 
-[All open issues](docs/OPEN_ISSUES.md)
-
 ---
 
 ## Run locally
@@ -345,7 +343,7 @@ make api                      # then open http://127.0.0.1:8001/chat
 | `config/tenants/` | Per-tenant settings: answer flow, ticket mode, retrieval, tools |
 | `evals/` | Runners, datasets, locked fixtures and the CI gate scripts |
 | `evals/reports/` | Plans, reports and committed result rows |
-| `docs/` | System design, decision records, project log and open issues |
+| `docs/` | System design, decision records and project log |
 
 ## More detail
 
