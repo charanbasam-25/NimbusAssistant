@@ -1,5 +1,7 @@
 # Nimbus implementation plan
 
+> v1 capstone document, December 2026. For the current system, see the [README](../README.md) and [System design](SYSTEM_DESIGN.md).
+
 Nimbus is a four-week capstone effort, planned at about 8-10 hours per week.
 Milestones are complete only after their acceptance checks have actually run.
 Track verified outcomes in `PROJECT_LOG.md`; work in progress and the current

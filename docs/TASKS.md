@@ -231,7 +231,7 @@ any session.
   - **Done**: These replay tests pass:
     - A multi-doc question triggers 2 or more searches.
     - Going over budget gives answer_found=false.
-    - An injected doc is ignored. [Research and router tests](../apps/api/tests/test_research.py, ../apps/api/tests/test_router.py).
+    - An injected doc is ignored. [Research tests](../apps/api/tests/test_research.py) and [router tests](../apps/api/tests/test_router.py).
 - [-] M2.6 Clarify and resume (moved to M4; requires thread memory)
   - **Goal**:
     - ask_user through interrupt().

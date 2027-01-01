@@ -1,5 +1,7 @@
 # ADR 004 · Keep capstone orchestration in Python and FastAPI
 
+Status: Superseded by [ADR 005](005-agent-orchestration.md)
+
 Recorded 2026-12-11 for the submitted React/Nimbus design.
 
 ## Context
@@ -36,4 +38,4 @@ the server releases the answer text.
 Any framework trial must preserve access filtering before evidence reaches the
 model and keep the confirmed ticket write under server control. Compare task
 outcomes, permission isolation and latency on the same cases before switching.
-[System design](../SYSTEM_DESIGN.md)
+[System design](../v1/SYSTEM_DESIGN_V1.md)

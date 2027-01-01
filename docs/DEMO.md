@@ -1,6 +1,8 @@
 # Nimbus demo
 
-[Watch the recorded browser walkthrough in the README](../README.md#demo)
+> v1 capstone document, December 2026. For the current system, see the [README](../README.md) and [System design](SYSTEM_DESIGN.md).
+
+[Watch the v1 walkthrough GIF](demo/nimbus-walkthrough.gif)
 
 The walkthrough was captured in Chrome with PostgreSQL, Redis, Ollama embeddings, signed-in regional accounts, and the actual ticket endpoints. The demonstration uses a deterministic answer fixture. The [capstone report](FINAL_REPORT.md) separately reports the hosted-model results.
 

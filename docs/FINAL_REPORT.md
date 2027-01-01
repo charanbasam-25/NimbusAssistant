@@ -1,5 +1,7 @@
 # Nimbus Support Assistant — Capstone report
 
+> v1 capstone document, December 2026. For the current system, see the [README](../README.md) and [System design](SYSTEM_DESIGN.md).
+
 **Submission snapshot · 10 December 2026** · Evidence audit, judge results and assisted ticket verification added 11 December 2026.
 
 Nimbus is a browser-based support assistant for users who need to find and verify answers across product guides and policies. It searches documentation the caller is permitted to see, cites the sources behind its answers, and lets signed-in users review and confirm a support ticket when they need more help. The capstone tested those workflows on 51 pinned Learn React guides and 38 fictional Nimbus Cloud policies, totaling 1,137 passages. The GIF shows a public documentation answer, a guest abstention, a signed-in regional answer, and a ticket submitted after confirmation. [GIF and walkthrough](DEMO.md) · [Corpus and attribution](data-card.md)

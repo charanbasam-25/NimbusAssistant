@@ -1,8 +1,10 @@
 # Nimbus Support Assistant · Problem definition, data processing and evaluation criteria
 
+> v1 capstone document, December 2026. For the current system, see the [README](../README.md) and [System design](SYSTEM_DESIGN.md).
+
 ## Problem definition
 
-A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. The evaluation goal is cited answers with 0 access leaks and p95 answer latency under 6 s. [System design](SYSTEM_DESIGN.md) · [Demo](DEMO.md)
+A workspace user needs to find a verified answer in the product docs and policies they can access, or escalate with a confirmed support ticket. The evaluation goal is cited answers with 0 access leaks and p95 answer latency under 6 s. [System design](v1/SYSTEM_DESIGN_V1.md) · [Demo](DEMO.md)
 
 It supports three workflows: guests ask about public docs, signed-in users also ask about
 policies for their region, and signed-in users can submit a ticket only after confirming it.

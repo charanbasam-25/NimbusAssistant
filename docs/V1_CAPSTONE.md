@@ -32,10 +32,10 @@ flowchart TD
    (injection, unsafe URLs, abuse), PII masking, and access scope from the signed token.
    Query rewriting was tested and rejected because it lowered Recall@5 from 94.44% to 72.22%.
    [Query rewriting results](../evals/reports/react-answers-25.md#row-count-passage-diagnosis)
-3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](../docs/SYSTEM_DESIGN.md)
+3. **Generate and check the answer.** The model receives numbered passages. The API checks the response and may request one targeted revision for a recognized missing code citation. Chat shows progress while the API works, then releases the validated answer and its sources. [System design](v1/SYSTEM_DESIGN_V1.md)
 4. **Draft and confirm tickets.** Server rules handle explicit takeover reports and unprioritized billing/deploy conflicts. The model can propose a catalog topic and pre-fill supported fields for other issues. Redis stores an editable draft. PostgreSQL receives a ticket only after the verified owner confirms the reviewed revision. [Ticket specification](../docs/specs/ticket-agent.md)
 
-FastAPI and plain Python coordinate retrieval, permission checks, and confirmation. Redis enforces request limits as well as storing drafts. Opt-in trace review masks sensitive text and expires review records after 14 days. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](../docs/adr/004-orchestration-framework.md) · [Observability](../docs/SYSTEM_DESIGN.md#observability)
+FastAPI and plain Python coordinate retrieval, permission checks, and confirmation. Redis enforces request limits as well as storing drafts. Opt-in trace review masks sensitive text and expires review records after 14 days. Prometheus collects aggregate service metrics, and Grafana shows human-review pass rates and failure categories. [Framework decision](../docs/adr/004-orchestration-framework.md) · [Observability](v1/SYSTEM_DESIGN_V1.md#observability)
 
 ## Evaluation results
 

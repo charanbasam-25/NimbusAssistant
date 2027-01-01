@@ -1,5 +1,7 @@
 # Nimbus corpus data card
 
+> v1 capstone document, December 2026. For the current system, see the [README](../README.md) and [System design](SYSTEM_DESIGN.md).
+
 The primary support corpus is the English Learn React guide from the React documentation contributors. Its source revision and license are recorded in the [manifest](corpus-manifest.json). The scope includes nested React Compiler pages and excludes the internal RSC sandbox test. Public reference pages outside Learn, translated docs, and Stack Overflow posts are outside the search index.
 
 React documentation is licensed under [CC BY 4.0](https://github.com/reactjs/react.dev/blob/15653c0f9b95d6c4845e614e5bcc94c7ee2128f6/LICENSE-DOCS.md). Nimbus reads titles from front matter, cleans presentation markup, labels inline fenced examples, masks sensitive patterns and splits content into heading-aware passages. Pages link to react.dev and retain their origin revision, source path and content hash. The snapshot yielded 51 pages and 1,099 passages; the masker recorded 60 email matches and 3 secret-pattern matches. No React passage was flagged.
