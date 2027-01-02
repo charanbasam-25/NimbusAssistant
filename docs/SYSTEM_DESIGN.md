@@ -107,7 +107,7 @@ Forget-me deletes the user's checkpoints, Redis drafts, query logs and answer fe
 | `wix` | Agentic, hybrid tickets | Public grounded answer prompt, v2 router, retrieval, ticket catalog, draft and submit tools |
 | `nimbus-cloud` | Direct | Regional grounded answer prompt, retrieval, ticket catalog, draft, assist and submit tools |
 
-YAML under [config/tenants](../config/tenants/) controls product identity, suggestions, retrieval settings, prompts, ticket catalog, enabled tools and flow. `MODE` can override the answer flow. Verified claims supply signed-in tenancy and region. Guests default to Wix through `NIMBUS_GUEST_TENANT`, receive public global evidence and use stateless chat. Private threads and ticket actions require sign-in.
+YAML under [config/tenants](../config/tenants/) controls product identity, suggestions, retrieval settings, prompts, ticket catalog, enabled tools and flow. `MODE` can override the answer flow. Verified claims supply signed-in tenancy and region. Guests default to Wix and can switch to another configured public workspace through `NIMBUS_GUEST_TENANT`, receive public global evidence and use stateless chat. Private threads and ticket actions require sign-in.
 
 ## Safety layers, observability, evaluation and CI gate
 
@@ -128,4 +128,4 @@ The [README evaluation section](../README.md#evaluation) describes datasets, rev
 ## Scope
 
 - Ticket tasks, known issues and multi-turn conversations are synthetic; the answer sets come from WixQA.
-- Policy declines are deterministic phrase rules. A phrasing they miss still cannot cause a write, because every tool checks ownership.
+- Policy rules cover specific phrasings. Ticket writes also require explicit approval, ownership checks and a valid draft. See [open issues](OPEN_ISSUES.md) for known gaps.

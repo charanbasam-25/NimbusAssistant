@@ -70,7 +70,7 @@ Resolved
 - [x] Problem statement scope. Defined the workspace user, the verified
   answer or confirmed ticket workflow, and the measurable goal.
 - [x] Demo. The inline README GIF is the capstone demo.
-  [Watch the walkthrough](../README.md#demo)
+  [Watch the walkthrough](DEMO.md)
 - [x] Optional ticket follow-up. Extended takeover wording, scoped the
   app-name blocklist to model pre-fill, and documented rejected confirmation
   separately from the browser draft-close check.

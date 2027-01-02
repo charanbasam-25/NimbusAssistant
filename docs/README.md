@@ -2,6 +2,8 @@
 
 ## Current system
 
+[Run the Wix demo](../README.md#run-locally) · [Watch the v2 walkthrough](demo/nimbus-v2-light.gif) · [API reference](../apps/api/README.md) · [Evaluation commands](../evals/README.md)
+
 | Document | What it is |
 |---|---|
 | [System design](SYSTEM_DESIGN.md) | Current v2 architecture and request flows |
@@ -35,7 +37,7 @@
 | [Data card](data-card.md) | Original corpus documentation |
 | [V1 archive](v1/) | Preserved v1 system design |
 
-## Build notes used by the coding agents
+## Development notes
 
 | Document | What it is |
 |---|---|

@@ -45,7 +45,7 @@ uv run --project apps/api python evals/run_access.py
 The runner evaluates the best five distinct pages from up to 20 passages. Code hit@5 checks the first five passages for a labeled example. Production search uses the AND query. An example guest request:
 
 ```bash
-curl http://localhost:8000/v1/retrieval/search -H 'Content-Type: application/json' -d '{"query":"state snapshot","limit":5}'
+curl http://127.0.0.1:8001/v1/retrieval/search -H 'Content-Type: application/json' -d '{"query":"state snapshot","limit":5}'
 ```
 
 ## Real React questions

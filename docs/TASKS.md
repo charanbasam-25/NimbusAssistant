@@ -95,7 +95,7 @@ M1 · WixQA corpus, tenant hooks, hybrid baseline
   - Done:
     - The report has numbers split by provenance and the failure triage.
     - The README has a "v2 baseline" section.
-M1 follow-up · Wix baseline improvements
+## M1 follow-up · Wix baseline improvements
 - [x] Test passage selection and dense candidate depth on development questions.
   Report Recall@5, gold coverage in selected context, and p95 retrieval latency.
   Use the frozen expert questions for regression verification after tuning.

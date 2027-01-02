@@ -1,46 +1,33 @@
 # Nimbus API
 
-## Run the ingestion and retrieval pipeline
+For the current Wix demo, follow the [root setup guide](../../README.md#run-locally). It covers Ollama, the pinned WixQA corpus, migrations and sign-in. The API listens on port 8001 with `make api`. Visit [the help center](http://127.0.0.1:8001/) or [the chat page](http://127.0.0.1:8001/chat).
 
-Run these commands from the repository root with the root `.env` configured, PostgreSQL and Redis available through Docker Compose, and Ollama running on localhost.
+## Nimbus Cloud and React
 
-```sh
-uv sync --project apps/api --all-groups
-docker compose up -d postgres redis
-(cd apps/api && uv run alembic upgrade head)
-ollama pull bge-m3:567m
-apps/api/.venv/bin/python evals/ingest_corpus.py --all
-```
+To try the regional workspace, finish the shared setup through `make migrate`, then run `make ingest-v1` from the root. It fetches the pinned React checkout, imports React and the synthetic Nimbus Cloud corpus, and embeds eligible passages. With an existing clean checkout, use `apps/api/.venv/bin/python evals/ingest_corpus.py --all --source-dir data/raw/react-docs` instead. Indexing resumes after interruption. A partial index or mismatched embedding digest can trigger HTTP 503.
 
-The combined import fetches the pinned React checkout, imports React and the synthetic Nimbus corpus, and embeds eligible chunks. With an existing clean checkout, add `--source-dir data/raw/react-docs` to use it offline. Each corpus import commits atomically. Indexing commits in batches and resumes after interruption. If a caller's visible index is partially built or uses another embedding digest, dense search returns HTTP 503 until indexing finishes.
+Use `NIMBUS_GUEST_TENANT=nimbus-cloud make api` for public React questions. For regional policies, sign in with a seeded regional account. The configured model receives the masked question and selected passages, including authorized regional content.
 
 ## Start the answer service
 
-The measured hosted configuration uses the following launch command. Supply the credential through the existing local environment or ignored root `.env`. A hosted model receives the masked query and selected passages, including region-specific content when serving an authorized regional caller.
+Run `make api` from the repository root after indexing the chosen corpus.
+
+## Chat and direct answers
+
+The Wix client uses `POST /v1/chat/stream` for agentic chat. Signed-in users can resume a saved thread or approve a ticket through chat. Guest chat is stateless. See the [request lifecycle](../../docs/SYSTEM_DESIGN.md#request-lifecycle-for-one-chat-turn) for routing, evidence and approval.
+
+The examples below exercise the direct answer and search endpoints with the React corpus loaded and the guest tenant set to `nimbus-cloud`.
 
 ```sh
-LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-5.4-2026-03-05 \
-  LLM_REASONING_EFFORT=none ROUTER_MODEL=gpt-5.4-mini-2026-03-17 \
-  ROUTER_REASONING_EFFORT=low \
-  apps/api/.venv/bin/uvicorn nimbus_api.main:app --host 127.0.0.1 --port 8000
-```
-
-`OPENAI_API_KEY` is used only with the explicit official OpenAI base URL. Other compatible providers use `LLM_API_KEY`. For fully local generation, install `llama3.2:latest` with Ollama and start the same server without the two environment overrides. The answer-quality measurements in the [pipeline report](../../evals/reports/serving-pipeline.md) apply to the pinned hosted model.
-
-Open [Nimbus chat](http://127.0.0.1:8001/chat) after starting the API. Guests can ask public documentation questions immediately. To try regional access, generate local signing keys and seed the fictional accounts using the commands in the [local setup](../../README.md#run-locally). Sign in with the seeded account and its local password. Click a citation to expand its numbered source passage. The conversation is local to the page, and each request sends the current question.
-
-For an existing database, run `(cd apps/api && uv run alembic upgrade head)` before using chat feedback. Choose **Helpful** or **Not helpful** below a response. Selecting another option updates that response's vote.
-
-```sh
-curl -sS http://127.0.0.1:8000/v1/answers -H 'Content-Type: application/json' \
+curl -sS http://127.0.0.1:8001/v1/answers -H 'Content-Type: application/json' \
   -d '{"query":"How can I focus an input after it mounts?"}'
-curl -sS http://127.0.0.1:8000/v1/retrieval/search -H 'Content-Type: application/json' \
+curl -sS http://127.0.0.1:8001/v1/retrieval/search -H 'Content-Type: application/json' \
   -d '{"query":"focus an input after mount","mode":"dense","limit":5}'
 ```
 
 - `POST /v1/answers` returns the answer, status, model, prompt version, reported usage and numbered source passages. Each passage has a chunk ID, heading, page and URL. The answer can cite any supplied passage.
 - `answered` means the completion contains recognized, in-range citation numbers. Checking whether the cited text supports the claim requires content review. `abstained` means there was no evidence or the model declined. `withheld` means the output failed a citation or completion check.
-- `POST /v1/retrieval/search` supports keyword search by default and dense search by request. Dense search returns up to the requested number of distinct pages from 20 candidates. The answer endpoint may also cite a second passage from a selected page.
+- `POST /v1/retrieval/search` uses the tenant default unless a mode is supplied. Wix defaults to hybrid search and Nimbus Cloud to keyword search. Answer selection can include related passages from the selected articles.
 - Requests without a bearer token use the guest scope. Use the token from `POST /auth/login` for regional access. Both search and generation derive the scope from the verified token. `GET /health/live` reports process liveness.
 - `POST /v1/answers/stream` accepts the same question and credentials as the JSON endpoint. Its newline-delimited JSON events report retrieval and checking progress. Answer text is sent in `delta` events after the full completion passes the citation checks. The `complete` event includes the answer ID, status and available numbered sources. Abstentions and withheld responses finish without text deltas. Invalid requests return an HTTP error before streaming, and failures during work send an `error` event.
 - `PUT /v1/answers/{answer_id}/feedback` accepts `{"vote":"helpful"}` or `{"vote":"unhelpful"}`. A guest uses the unguessable answer ID to rate a guest response. A signed-in vote also requires the original user and region. The feedback table keeps the scope, response outcome and vote without saving questions, answers or source text.
@@ -48,10 +35,12 @@ curl -sS http://127.0.0.1:8000/v1/retrieval/search -H 'Content-Type: application
 ## Readiness, metrics and answer limits
 
 - `GET /health/ready` returns 200 when PostgreSQL has the feedback schema, Redis responds, Ollama has the embedding model, the indexed passages match the model, and the answer provider lists the configured model. It returns 503 with the failing checks otherwise. The model check reads its inventory, without generating an answer. `GET /health/live` only checks whether the server is running.
-- `GET /metrics` exports Prometheus answer counts by delivery, caller type and outcome, duration histograms, and model token totals. The endpoint exposes process-local totals with no question text or account identifiers. The Compose Prometheus configuration already points to port 8000.
+- `GET /metrics` exports Prometheus answer counts by delivery, caller type and outcome, duration histograms, and model token totals. The endpoint exposes process-local totals with no question text or account identifiers. Compose Prometheus targets `host.docker.internal:8000`. For monitoring, follow the [monitoring instructions](../../README.md#monitoring).
 - The JSON and streaming answer routes share the Redis budget. Defaults are 30 requests per guest IP and 60 requests per signed-in user in a 60-second window that starts with the first request. Configure `ANSWER_GUEST_LIMIT`, `ANSWER_USER_LIMIT`, `ANSWER_RATE_WINDOW_SECONDS` and `REDIS_URL` if needed. Rejections return 429 with `Retry-After`. If Redis is unavailable, answer requests return 503 before retrieval. When using a proxy, configure Uvicorn to trust only the intended forwarding peers so the guest limit uses the correct client address.
 
 ## Ticket drafts and confirmation
+
+These form endpoints describe Nimbus Cloud. Wix uses the [chat approval flow](../../docs/SYSTEM_DESIGN.md#tickets-with-human-approval). The form confirmation endpoint returns HTTP 409 for agentic tenants.
 
 In chat, choose **Open a ticket**, or choose **Still need help?** after an abstention or a negative vote. Sign in and pick a topic manually or select **Describe my issue**. **Find a topic** sends the masked issue to the configured answer model. The assistant proposes a catalog topic and asks up to two questions for required fields. You can edit the form at any point. **Review ticket** shows the saved draft. **Confirm submission** submits the reviewed revision.
 
