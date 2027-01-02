@@ -108,5 +108,3 @@ The citation metric measures whether the expected article appeared. The separate
 | `make test-int` | Test against migrated PostgreSQL and Redis |
 | `make eval-gate` | Verify dataset locks, policy checks and published scores |
 | `make lint` | Check Python code |
-
-[Evaluation commands](evals/README.md) · [Milestone results](evals/reports/m5-report.md) · [Decision records](docs/adr/) · [Original capstone](docs/V1_CAPSTONE.md)

@@ -7,6 +7,7 @@
 | Document | What it is |
 |---|---|
 | [System design](SYSTEM_DESIGN.md) | Current v2 architecture and request flows |
+| [Decision records](adr/) | Architecture decisions and their history |
 | [ADR 005](adr/005-agent-orchestration.md) | Agent orchestration and safeguards |
 | [ADR 006](adr/006-corpus-and-tenancy.md) | Corpus and tenancy decision |
 | [ADR 007](adr/007-models-and-mac-budget.md) | Model decision history, with current defaults described in the system design |
@@ -24,6 +25,7 @@
 | [Wix holdout answer review](WIX_HOLDOUT_V2_ANSWER_REVIEW.md) | Holdout answer assessment |
 | [Wix retrieval plan](WIX_RETRIEVAL_PLAN.md) | Retrieval evaluation plan |
 | [Evaluation reports](../evals/reports/) | Saved reports and supporting evidence |
+| [M5 milestone report](../evals/reports/m5-report.md) | Wix chat, ticket approval, observability and model migration |
 
 ## v1 history
 
