@@ -101,10 +101,10 @@ from each of the first five distinct pages, from up to 20 access-scoped
 candidates. Its code-example metrics used those same passages. The current serving selector can also include up to two sibling passages. Older vector
 answer traces used the first five raw chunks, which could include siblings.
 
-Install the optional evaluation dependency in the API environment:
+Install the locked reranking dependencies in the API environment from the repository root:
 
 ```sh
-uv pip install --python apps/api/.venv/bin/python -r evals/requirements-rerank.txt
+make setup-rerank
 ```
 
 Run a comparison from the repository root. Choose a new output filename for
