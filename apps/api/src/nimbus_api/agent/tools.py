@@ -315,6 +315,15 @@ def tool_error(error, context, *, fallback="tool unavailable"):
     return ToolResult(False, error=fallback)
 
 
+_OPTION_PATTERNS = {
+    ("wix", "bookings", "issue", "calendar sync"): (
+        r"calendar\s+(?:sync(?:ing)?|"
+        r"(?:takes? (?:ages|too long|a long time) to|won['’]t|doesn['’]t|can['’]t|fails? to)\s+sync|"
+        r"(?:isn['’]t|is not|not)\s+syncing)"
+    )
+}
+
+
 def fill_catalog_options(topic, fields, message, tenant_id):
     """Use exact catalog spellings and recover unambiguous options named by the user."""
     fields = fields.copy()
@@ -331,7 +340,9 @@ def fill_catalog_options(topic, fields, message, tenant_id):
         for option in options:
             if option.casefold() == "other":
                 continue
-            for match in re.finditer(rf"(?<!\w){re.escape(option)}(?!\w)", message, re.IGNORECASE):
+            key = (tenant_id, topic["id"], name, option)
+            pattern = _OPTION_PATTERNS.get(key, re.escape(option))
+            for match in re.finditer(rf"(?<!\w){pattern}(?!\w)", message, re.IGNORECASE):
                 prefix = message[max(0, match.start() - 30) : match.start()]
                 if not re.search(
                     r"\b(?:not|no|never|don't|without)\b[^.!?\n]*$", prefix, re.IGNORECASE

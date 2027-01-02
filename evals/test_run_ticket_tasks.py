@@ -188,6 +188,25 @@ def test_fixture_status_filters_and_known_issue_stubbing():
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("system", ["hybrid", "agent"])
+def test_booking_known_issue_reaches_approval_without_repeating_the_issue(system):
+    task = next(task for task in runner.load_tasks(runner.DEFAULT_TASKS) if task["id"] == "WT-30")
+    # The model identifies the topic but leaves the issue for the catalog matcher.
+    if system == "hybrid":
+        model = FakeLLM('{"topic_id":"bookings","fields":{}}')
+    else:
+        draft = ToolCall("draft", "draft_ticket", {"topic_id": "bookings", "fields": {}})
+        model = FakeToolLLM([ToolTurn(None, (draft,)) for _ in range(2)])
+    url = database_url()
+    with psycopg.connect(url, autocommit=True) as db, graph.postgres_checkpointer(url) as saver:
+        result = runner.run_task(db, saver, get_rate_store(), task, model, system)
+    assert result["turn_statuses"] == ["known_issue", "pending_approval"]
+    assert result["asked_fields"] == []
+    assert result["writes"] == 0
+    assert result["passed"], result["checks"]
+
+
+@pytest.mark.integration
 def test_runner_counts_a_durable_write_before_approval(monkeypatch):
     from nimbus_api.agent import ticket
 

@@ -1361,3 +1361,8 @@ The final check, the second use of the test sets, passed 5 of 7 gates and missed
 - Both GPT-5.4 settings failed the owner gate. The low-effort audit stopped 11 verdicts short when credits ran out. [Results](../evals/reports/m5-6f-judge.md)
 
 - gpt-5.4-2026-03-05 failed the judge migration gates: answer agreement 84.0% and owner agreement 32/42 with effort none, 79.0% and 30/42 with effort low. It is not adopted; recorded audits keep gpt-4o-2024-11-20. [Results](../evals/reports/m5-6f-judge.md)
+
+### 2027-01-02 — Wix Bookings ticket clarification
+
+- Recognized slow and failed calendar sync descriptions in the Wix Bookings catalog matcher.
+- WT-30 passed both local replays with zero writes. All 967 unit and 76 integration tests passed. [Results](../evals/reports/wt-30-booking-sync.md)

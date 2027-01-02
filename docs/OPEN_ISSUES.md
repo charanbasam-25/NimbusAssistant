@@ -15,7 +15,7 @@ The React capstone review has no open checklist items.
 - [ ] Run the separate `/nimbus-review` review when available.
 - [ ] Confirm the assistant-labelled fallback audit outcomes with the owner, especially WXR-06 and the simulated case 70 repair.
 - [x] V2 M2.6 moved to M4: clarify/resume requires thread memory. Done in M4.0 and M4.2.
-- [ ] WT-30 fails in all modes (turn statuses); not yet diagnosed.
+- [x] WT-30. Wix Bookings now recognizes slow calendar sync in the original request. Hybrid and agent replays reached approval without repeating the question. [Local verification](../evals/reports/wt-30-booking-sync.md)
 - [ ] Agent-mode variance: WT-03, WT-04 and WT-17 regressed between runs without code changes to the agent path.
 - [ ] Four multi-turn gold@5 misses with good rewrites are retrieval misses (M5.5).
 - [ ] Research hits the 12k token budget on some first turns (MT-25); the cascade inside the agentic graph is planned for M5.

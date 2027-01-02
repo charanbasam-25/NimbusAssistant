@@ -744,6 +744,38 @@ def test_hybrid_open_ticket_anyway_continues(observations):
     assert ctx.store.values
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "My calendar isn't syncing.",
+        "The Bookings calendar won’t sync.",
+        "Calendar sync is delayed.",
+    ],
+)
+def test_booking_sync_phrases_fill_the_catalog_issue(observations, message):
+    model = FakeLLM('{"topic_id":"bookings","fields":{}}')
+    result = ticket.run_hybrid_ticket(model, message, _context())
+    assert result["status"] == "pending_approval"
+    assert result["pending_approval"]["fields"]["issue"] == "calendar sync"
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "My Wix Bookings calendar is slow.",
+        "It's not a calendar sync issue.",
+        "My calendar won't sync. I also need help with staff.",
+        "The calendar is fine. My bookings won't sync.",
+    ],
+)
+def test_ambiguous_booking_issue_still_needs_clarification(observations, message):
+    model = FakeLLM('{"topic_id":"bookings","fields":{}}')
+    result = ticket.run_hybrid_ticket(model, message, _context())
+    assert result["status"] == "needs_info"
+    assert result["asked_field"] == "issue"
+    assert "pending_approval" not in result
+
+
 def test_hybrid_duplicate_proposes_comment_before_model(monkeypatch):
     ctx = _context()
     ticket_id = uuid4()

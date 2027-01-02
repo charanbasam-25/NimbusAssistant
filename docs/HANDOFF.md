@@ -7,8 +7,10 @@ checkout. The published v1-capstone tag points to that commit.
 - [Decisions](adr/)
 ## Next step
 
-Both GPT-5.4 claim audits failed the owner agreement gate. The low-effort run lacked 11 verdicts after the API credit balance ran out. [Results](../evals/reports/m5-6f-judge.md)
-Next, review the disagreements with the owner before the January 14 judge retirement.
+WT-30 now reaches approval in two turns in hybrid and agent replays. [Local results](../evals/reports/wt-30-booking-sync.md)
+The hosted ticket score remains 55/60 pending a fresh evaluation.
+Next, review the [claim judge disagreements](../evals/reports/m5-6f-judge.md) with the owner before January 14.
+Both GPT-5.4 audits missed the agreement target. The low-effort run stopped 11 verdicts short when credits ran out.
 
 ## Done in v2
 
